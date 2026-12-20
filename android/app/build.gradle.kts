@@ -35,7 +35,7 @@ android {
         applicationId = "io.github.matrixmatrix.cozyting.link"
         minSdk = 29
         targetSdk = 36
-        versionCode = 60
+        versionCode = 61
         versionName = "0.9.14"
         ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -92,7 +92,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             // A local build of this release, not a prerelease of the upstream version.
-            versionNameSuffix = "+smart.17"
+            versionNameSuffix = "+smart.18"
             val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile?.exists() == true && !releaseSigning.storePassword.isNullOrEmpty()) {
                 signingConfig = releaseSigning

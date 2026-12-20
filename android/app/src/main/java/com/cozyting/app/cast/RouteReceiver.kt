@@ -6,37 +6,53 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.widget.RemoteViews
-import com.cozyting.app.QuickCastPanelActivity
+import android.app.KeyguardManager
+import android.widget.Toast
+import com.cozyting.app.ui.AppLocaleManager
 import com.cozyting.app.R
 import com.cozyting.app.link.OutputChoice
 import com.cozyting.app.link.RouteControls
 
-/** Private, explicit PendingIntents only. Starting capture always uses a visible activity. */
+/** Only immutable, explicit notification PendingIntents enter here. No activity
+ * is started: consent/setup, if required, remains an explicit tap on the title. */
 class RouteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val target = RouteControls.read(intent) ?: return
         val state = RouteControls.live()
-        if (!state.matches(intent) || state.needsForeground(target)) return
-        RouteControls.choose(context, target, expected = intent, keepShortcut = true)
+        if (!state.acceptsButton(intent, target) || target == state.selected) return
+        fun message(id: Int) = Toast.makeText(context, AppLocaleManager.localizedContext(context).getString(id),
+            Toast.LENGTH_SHORT).show()
+        if ((state.startsPhone(target) || target == OutputChoice.BOTH) &&
+            context.getSystemService(KeyguardManager::class.java).isDeviceLocked) {
+            message(R.string.inline_cast_locked)
+            return
+        }
+        try {
+            RouteControls.choose(context, target, expected = intent, keepShortcut = true) { mix ->
+                InlineCast.start(context.applicationContext, state, mix)?.let { message(it) }
+            }
+        } catch (_: IllegalStateException) {
+            message(R.string.inline_cast_rejected)
+        } catch (_: SecurityException) {
+            message(R.string.inline_cast_rejected)
+        }
     }
 }
 
 internal object NoticeRoutes {
     private val ids = intArrayOf(R.id.notice_phone, R.id.notice_second)
 
-    internal fun shortcut(ctx: Context, controls: RouteControls, target: OutputChoice): PendingIntent {
-        val ui = controls.needsForeground(target)
-        val intent = (if (ui) QuickCastPanelActivity.createLaunchIntent(ctx) else Intent(ctx, RouteReceiver::class.java))
+    internal fun shortcut(ctx: Context, controls: RouteControls, target: OutputChoice?): PendingIntent {
+        val intent = Intent(ctx, RouteReceiver::class.java)
             .setAction(RouteControls.ACTION)
-            .putExtra(RouteControls.TARGET, target.name)
+            .putExtra(RouteControls.TARGET, target?.name)
             .putExtra(RouteControls.EXPECT_FROM, controls.selected?.name)
             .putExtra(RouteControls.EXPECT_PC, controls.linked)
         // Distinguish old cards even if System UI is still animating the previous state.
         val code = 320 + (if (controls.linked) 40 else 0) +
-            (controls.selected?.ordinal ?: 4) * 5 + target.ordinal
+            (controls.selected?.ordinal ?: 4) * 5 + (target?.ordinal ?: 4)
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        return if (ui) PendingIntent.getActivity(ctx, code, intent, flags)
-            else PendingIntent.getBroadcast(ctx, code, intent, flags)
+        return PendingIntent.getBroadcast(ctx, code, intent, flags)
     }
 
     fun view(ctx: Context, controls: RouteControls, quick: PendingIntent, heading: String): RemoteViews {
@@ -62,8 +78,9 @@ internal object NoticeRoutes {
                 // System UI resolves this on every reapply, including night-mode changes.
                 if (Build.VERSION.SDK_INT >= 31) setColor(id, "setTextColor", color)
                 else setTextColor(id, ctx.getColor(color))
-                setOnClickPendingIntent(id, if (disabled || target == null || target == controls.selected) quick
-                    else shortcut(ctx, controls, target))
+                // Even an unavailable or already-selected switch must consume its
+                // own tap so it cannot inherit the control panel action.
+                setOnClickPendingIntent(id, shortcut(ctx, controls, target))
             }
         }
     }

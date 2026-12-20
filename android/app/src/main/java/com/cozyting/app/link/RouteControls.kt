@@ -61,9 +61,11 @@ internal data class RouteControls(
         else -> null
     }
 
-    // The broadcast path must never start capture or send a new phone stream.
-    fun needsForeground(target: OutputChoice) = target == OutputChoice.BOTH ||
-        (target == OutputChoice.PHONE && (selected == OutputChoice.PC || selected == OutputChoice.LOCAL))
+    fun startsPhone(target: OutputChoice) = selected?.phone == false && target.phone
+
+    // A pending intent belongs to exactly one of the controls that was rendered.
+    fun acceptsButton(intent: Intent, target: OutputChoice) =
+        matches(intent) && read(intent) == target && keys.any { it.target == target }
 
     fun matches(intent: Intent) = intent.hasExtra(EXPECT_PC) && intent.getBooleanExtra(EXPECT_PC, false) == linked &&
         selected != null && intent.getStringExtra(EXPECT_FROM) == selected.name
@@ -102,8 +104,8 @@ internal data class RouteControls(
                 DeskLink.canMix && DeskLink.mode != 2, s.optBoolean("ready", true))
         }
 
-        /** All entry points use the same transition table. Only an activity with a
-         * live user gesture supplies beginPhone. Notifications are revalidated on receipt. */
+        /** Route changes must come from a live user gesture. A notification start
+         * supplies its own local, prevalidated request without opening an activity. */
         fun choose(ctx: Context, target: OutputChoice, expected: Intent? = null,
                    keepShortcut: Boolean = false, beginPhone: ((Boolean) -> Unit)? = null): Boolean {
             val now = live()
@@ -111,11 +113,11 @@ internal data class RouteControls(
                 Toast.makeText(ctx, label, Toast.LENGTH_SHORT).show()
                 return false
             }
-            if (expected != null && !now.matches(expected)) return fail(R.string.notice_route_changed)
+            if (expected != null && !now.acceptsButton(expected, target)) return fail(R.string.notice_route_changed)
             now.block(target)?.let { return fail(it) }
             val from = now.selected ?: return false
             if (target == from) return false
-            if (now.needsForeground(target) && beginPhone == null) return false
+            if (now.startsPhone(target) && beginPhone == null) return false
             if (now.linked) {
                 DeskLink.invitation = ""
                 DeskLink.service?.refreshNotice()

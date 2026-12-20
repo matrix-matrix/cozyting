@@ -771,4 +771,9 @@
     <string name="notice_device_count">%1$s ほか計 %2$d 台</string>
     <string name="notice_pc_source">PC 配信</string>
     <string name="notice_receiver">スピーカー</string>
+    <string name="inline_cast_permission">システムの許可が必要です。通知タイトルをタップして配信を開始してください。</string>
+    <string name="inline_cast_setup">通知タイトルをタップしてペア設定と音源を確認してください。</string>
+    <string name="inline_cast_receiver">通知タイトルをタップしてスピーカーを選んでください。</string>
+    <string name="inline_cast_rejected">配信を開始できません。通知タイトルをタップして再試行してください。</string>
+    <string name="inline_cast_locked">スマホのロックを解除してから音声を配信してください。</string>
 </resources>

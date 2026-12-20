@@ -771,4 +771,9 @@
     <string name="notice_device_count">%1$s 等 %2$d 台</string>
     <string name="notice_pc_source">电脑投送</string>
     <string name="notice_receiver">音箱</string>
+    <string name="inline_cast_permission">本次投送需要系统授权。请点通知标题，再选择投送。</string>
+    <string name="inline_cast_setup">请点通知标题，检查无感模式配对和音源设置。</string>
+    <string name="inline_cast_receiver">请点通知标题，选择在线音箱。</string>
+    <string name="inline_cast_rejected">系统未启动投送。请点通知标题后重试。</string>
+    <string name="inline_cast_locked">请先解锁，再点通知开关投送手机声音。</string>
 </resources>

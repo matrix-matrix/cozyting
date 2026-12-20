@@ -163,7 +163,6 @@ internal class SessionNotice {
             .setContentTitle(title)
             .setContentText(desk?.invitation?.takeIf { it.isNotBlank() } ?: text)
             .setSubText(if (cast?.paused == true) ctx.getString(R.string.notice_route_paused, status) else status)
-            .setContentIntent(quick)
             .setStyle(Notification.DecoratedCustomViewStyle())
             .setCustomContentView(NoticeRoutes.view(ctx, controls, quick, title))
             .setCustomBigContentView(NoticeRoutes.view(ctx, controls, quick, title))

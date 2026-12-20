@@ -1,14 +1,14 @@
 # CozyTing Link · Windows と Android の連携版
 
-[简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.1) · [ビルド手順](docs/link/build.md)
+[简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.2) · [ビルド手順](docs/link/build.md)
 
 スマートフォンで朗読を、PC で音楽を再生。CozyTing Link は二つの音声を Windows でミックスし、家庭内 LAN を通じて各部屋の MiPlay 対応スピーカーやスマートディスプレイに配信できます。
 
-[Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.9.14+smart.17 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Link-Android-0.9.14-smart17-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/SHA256SUMS.txt)
+[Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.9.14+smart.18 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Link-Android-0.9.14-smart18-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/SHA256SUMS.txt)
 
 Windows インストーラーは未署名です。インストールする前に SHA-256 の値を照合してください。
 
-Android の通知では、PC との連携時に「スマホ」と「PC」の配信先を個別に切り替えられます。青いチェックは配信中を示します。再生状態、音源、接続先を示す通知タイトルをタップすると、四つの配信先と説明が表示されます。PC と連携していないときは「スマホ配信」「端末で再生」の二択です。ホーム画面や通知から開く操作パネルで、歯車をタップすると PC 連携の設定を開けます。[画面例](docs/link/android.md#图标和电脑协同入口)
+Android の通知では、PC との連携時に「スマホ」と「PC」の配信先を個別に切り替えられます。青いチェックは配信中を示します。ペア設定済みのワイヤレス デバッグで配信する場合は、通知を開いたまま切り替えられます。新たに画面共有の許可が必要な場合は通知タイトルから操作します。再生状態、音源、接続先を示す通知タイトルをタップすると、四つの配信先と説明が表示されます。PC と連携していないときは「スマホ配信」「端末で再生」の二択です。ホーム画面や通知から開く操作パネルで、歯車をタップすると PC 連携の設定を開けます。[画面例](docs/link/android.md#图标和电脑协同入口)
 
 ## 使い方
 

@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T15:55:21Z",
+  "generated_at": "2026-12-20T16:12:06Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
-      "tag": "link-v0.7.1",
-      "version": "0.9.14+smart.17",
+      "tag": "link-v0.7.2",
+      "version": "0.9.14+smart.18",
       "prerelease": false,
-      "published_at": "2026-12-20T15:55:21Z",
-      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.1",
-      "notes": "通知首行显示投送状态、音源和接收设备，下面一排两个开关，深色模式文字改为浅色。连接电脑并允许遥控时，手机和电脑可独立切换投送或本地。点开面板保留四种播放去向与说明。仅使用手机时显示手机投送和手机本地。修复手动重新连接后未记住协同偏好的问题。",
+      "published_at": "2026-12-20T16:12:06Z",
+      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.2",
+      "notes": "通知栏开关可直接在投送和本地播放间切换。使用已配对的无感模式时无需打开控制卡。只有点击标题才打开控制卡。需要系统授权时会提示下一步，不自动弹窗。",
       "android": {
         "min_sdk": 29,
         "assets": [
           {
             "abi": "arm64-v8a",
-            "name": "CozyTing-Link-Android-0.9.14-smart17-arm64-v8a.apk",
-            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Link-Android-0.9.14-smart17-arm64-v8a.apk",
-            "size_bytes": 3273984,
-            "sha256": "e3200ae5711a35b9637506f81058bdbac5aa887bc2a4ff0fd922dac0c3d8bbc8",
+            "name": "CozyTing-Link-Android-0.9.14-smart18-arm64-v8a.apk",
+            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Link-Android-0.9.14-smart18-arm64-v8a.apk",
+            "size_bytes": 3278080,
+            "sha256": "a309973fbcdb7c84b70811cadd9a6a5ddd476a0244685f7fa4db35830709487f",
             "signed": true
           }
         ]

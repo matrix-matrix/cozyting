@@ -52,7 +52,7 @@ class SessionNoticeTest {
     private val ids = listOf(R.id.notice_phone, R.id.notice_second)
     private fun assertRoutes(n: Notification, linked: Boolean, phoneOn: Boolean?, pcOn: Boolean?) {
         assertTrue(n.actions.isNullOrEmpty())
-        assertEquals(QuickCastPanelActivity::class.java.name, shadowOf(n.contentIntent).savedIntent.component?.className)
+        assertNull(n.contentIntent)
         @Suppress("DEPRECATION")
         for (rv in listOf(n.contentView, n.bigContentView)) {
             val root = requireNotNull(rv).apply(phone, FrameLayout(phone))
@@ -164,11 +164,61 @@ class SessionNoticeTest {
         assertTrue(manager.activeNotifications.isEmpty())
     }
 
+    @Test fun everyOutputTapIsABroadcastAndOnlyTheHeaderOpensThePanel() {
+        for (route in OutputChoice.entries) {
+            val state = RouteControls(true, route, false, true, true, false, route.pc)
+            for (key in state.keys) {
+                val pending = NoticeRoutes.shortcut(phone, state, key.target)
+                assertTrue(pending.isBroadcast)
+                assertTrue(pending.isImmutable)
+                val action = shadowOf(pending).savedIntent
+                assertTrue(state.acceptsButton(action, requireNotNull(key.target)))
+                assertFalse(state.acceptsButton(action, route))
+                assertEquals(RouteReceiver::class.java.name, action.component?.className)
+            }
+        }
+        startCast()
+        val n = one()
+        @Suppress("DEPRECATION")
+        val row = n.contentView.apply(phone, FrameLayout(phone))
+        assertNull(n.contentIntent)
+        assertTrue(row.findViewById<View>(R.id.notice_heading).performClick())
+        assertEquals(QuickCastPanelActivity::class.java.name, shadowOf(phone.application).nextStartedActivity.component?.className)
+        hub.finish(phone)
+    }
+
+    @Test fun selectedOfflineButtonAndUnreadyActionsNeverLaunchActivities() {
+        val idle = RouteControls(false, OutputChoice.LOCAL, false, false, false, false, false)
+        val pending = NoticeRoutes.shortcut(phone, idle, OutputChoice.LOCAL)
+        assertTrue(pending.isBroadcast)
+        RouteReceiver().onReceive(phone,shadowOf(pending).savedIntent)
+        val handoff = idle.copy(linked = true, selected = null, busy = true)
+        for (key in handoff.keys) {
+            val stub = NoticeRoutes.shortcut(phone, handoff, key.target)
+            assertTrue(stub.isBroadcast)
+            assertNull(RouteControls.read(shadowOf(stub).savedIntent))
+        }
+        assertNull(shadowOf(phone.application).nextStartedActivity)
+    }
+
+    @Test fun notificationCannotSubstituteAnUnrelatedRoomOrStartProjection() {
+        val speaker = CastRouteSelection.Device("one", "One", CastRouteSelection.Kind.SPEAKER, true)
+        assertEquals(setOf("one"), InlineCast.destination(listOf(speaker),listOf("one"),emptyList()))
+        assertTrue(InlineCast.destination(listOf(speaker),listOf("one"),listOf("two")).isEmpty())
+        assertTrue(InlineCast.destination(listOf(speaker),listOf("one"),listOf("one","two")).isEmpty())
+        val idle = RouteControls(false, OutputChoice.LOCAL, false, false, false, false, false)
+        val settings = com.cozyting.app.ui.PrefsCastSettingsStore(phone)
+        settings.sourceMode = "app"
+        settings.captureEngineMode = com.cozyting.app.capture.CaptureEngineMode.STANDARD
+        assertEquals(R.string.inline_cast_permission, InlineCast.start(phone, idle, false))
+        assertNull(shadowOf(phone.application).nextStartedActivity)
+    }
+
     @Test fun actionIntentsRequireMatchingConnectionAndOutput() {
         val opts = RouteControls.state(false,false,true,true,true,false,false,false,true,true)
         val start = NoticeRoutes.shortcut(phone, opts, OutputChoice.PHONE)
         val saved = shadowOf(start).savedIntent
-        assertEquals(QuickCastPanelActivity::class.java.name, saved.component?.className)
+        assertEquals(RouteReceiver::class.java.name, saved.component?.className)
         assertTrue(start.isImmutable)
         assertTrue(opts.matches(saved))
         assertFalse(opts.copy(linked = false).matches(saved))
@@ -222,8 +272,8 @@ class SessionNoticeTest {
         assertEquals(R.string.route_block, opts.block(OutputChoice.BOTH))
         assertEquals(R.string.route_wait, opts.copy(busy = true).block(OutputChoice.LOCAL))
         assertEquals(R.string.route_paused, opts.copy(paused = true, mixAllowed = true).block(OutputChoice.BOTH))
-        assertTrue(opts.needsForeground(OutputChoice.BOTH))
-        assertFalse(opts.needsForeground(OutputChoice.LOCAL))
+        assertTrue(opts.copy(selected = OutputChoice.PC).startsPhone(OutputChoice.BOTH))
+        assertFalse(opts.startsPhone(OutputChoice.LOCAL))
         assertEquals(R.string.route_pc_no_sink, opts.copy(pcReady=false).block(OutputChoice.PC))
     }
 }

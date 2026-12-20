@@ -1,19 +1,19 @@
-# 构建与校验 · link-v0.7.1
+# 构建与校验 · link-v0.7.2
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.1) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.2) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `link-v0.7.1`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `link-v0.7.2`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.0-x64-Setup.exe
-Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.9.14-smart17-arm64-v8a.apk
+Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.9.14-smart18-arm64-v8a.apk
 ```
 
-Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 60，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
+Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 61，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
 
 ```text
 6E:CA:AA:90:5E:CD:B7:26:12:AC:C8:35:04:70:A7:D0:10:43:79:D8:7B:A4:BF:95:1F:41:0D:9F:CC:27:08:4A
@@ -72,9 +72,11 @@ Windows 安装程序沿用已验证的 0.7.0，客户端代码未变。Windows �
 | 配对与传输 | 8 项通过 |
 | 界面 | 5 项通过，包括双栏、矮屏滚动和窄屏换行 |
 | 两个模拟接收端 | 21 项通过 |
-| Android 标准调试版单元测试 | 319 项通过，无失败或跳过 |
+| Android 标准调试版单元测试 | 322 项通过，无失败或跳过 |
 | Android Lint | 0 个错误，84 条警告，包含本地化和证书校验等提示 |
 
 在一部 Android 手机上撤销旧权限后，通过 Link 本机配对完成授权、撤销和再次授权，逐次核对系统结果。验证了从无线调试、音量键辅助均关闭的状态启动双端投送，两个开关按需启用。Windows 上核对了实际双栏主窗口。四种去向通过手机、电脑到同一台智能家庭屏 10 的连接状态及系统输出进行核对。多台实体音箱之间的声学同步仍需现场确认。覆盖安装后，配对与原按需设置均保留。
+
+**通知栏验证**　在一部 Android 16 手机上，让 Link 退到后台后下拉一次通知栏，分别从双端投送、仅电脑投送、仅手机投送、各自本地切换手机或电脑，共八种单步切换。逐次核对通知栏是否保持展开、快捷面板是否被唤起、手机服务和两端到家庭屏的连接。随后断开协同，复测手机停止、重复点当前选项和从快捷通知恢复。只有点标题时打开快捷面板。其他厂商系统和需要新投屏授权的会话不在此次实机验证范围内。
 
 [Windows 主窗口预览](windows-rooms.png)由布局测试在独立配置目录里生成，使用模拟房间。正式安装包不包含测试配对资料。手机通知预览由 Android 测试直接渲染，示例使用模拟设备名。首次配对请核对指纹并使用可信网络。

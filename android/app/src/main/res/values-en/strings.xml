@@ -771,4 +771,9 @@
     <string name="notice_device_count">%1$s (group of %2$d)</string>
     <string name="notice_pc_source">PC casting</string>
     <string name="notice_receiver">Speaker</string>
+    <string name="inline_cast_permission">Android needs consent. Tap the notification title and start casting.</string>
+    <string name="inline_cast_setup">Tap the title to check wireless pairing and your audio source.</string>
+    <string name="inline_cast_receiver">Tap the title and select an available speaker.</string>
+    <string name="inline_cast_rejected">Casting did not start. Tap the title and try again.</string>
+    <string name="inline_cast_locked">Unlock your phone before sharing phone audio.</string>
 </resources>

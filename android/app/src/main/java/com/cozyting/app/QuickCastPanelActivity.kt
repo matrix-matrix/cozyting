@@ -46,6 +46,8 @@ import com.cozyting.app.capture.PrefsTargetAppStore
 import com.cozyting.app.capture.shell.PairingNotificationGuide
 import com.cozyting.app.capture.shell.WirelessDebugGuideActivity
 import com.cozyting.app.cast.CastRouteSelection
+import com.cozyting.app.cast.CastStartRequest
+import com.cozyting.app.cast.InlineCast
 import com.cozyting.app.link.DeskLink
 import com.cozyting.app.link.OutputChoice
 import com.cozyting.app.link.RouteControls
@@ -161,7 +163,6 @@ class QuickCastPanelActivity : Activity() {
     private var displayed: Pair<RouteControls, Boolean>? = null
     private var awaiting: OutputChoice? = null
     private var expires = 0L
-    private var pendingTap: Intent? = null
     private var discoverInFlight = false
     private var refreshSpinnerAnim: ObjectAnimator? = null
     private var volumeConfirmDialog: Dialog? = null
@@ -216,7 +217,6 @@ class QuickCastPanelActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         actionBar?.hide()
-        if (savedInstanceState == null) pendingTap = intent.takeIf { RouteControls.read(it) != null }
         AppLog.init(applicationContext)
         targetStore = PrefsTargetAppStore(this)
         deviceStore = PrefsDiscoveredDeviceStore(this)
@@ -285,34 +285,9 @@ class QuickCastPanelActivity : Activity() {
         bindNowPlaying()
         renderDevices()
         updateChoices()
-        consumeTap()
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        pendingTap = intent.takeIf { RouteControls.read(it) != null }
-        consumeTap()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) consumeTap()
-    }
-
-    private fun consumeTap() {
-        val tap = pendingTap ?: return
-        if (!hasWindowFocus() || dismissing || isFinishing || isDestroyed || !::choices.isInitialized) return
-        pendingTap = null
-        val target = RouteControls.read(tap) ?: return
-        if (!RouteControls.live().matches(tap)) {
-            showAlert(getString(R.string.notice_route_changed))
-            return
-        }
-        chooseRoute(target, tap)
     }
 
     override fun onPause() {
-        pendingTap = null
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(false)
         volumeKeyController.cancel()
         super.onPause()
@@ -711,24 +686,22 @@ class QuickCastPanelActivity : Activity() {
         choices.addOutputChoices(palette, controls, waiting, compact = true) { chooseRoute(it) }
     }
 
-    private fun chooseRoute(target: OutputChoice, tap: Intent? = null) {
+    private fun chooseRoute(target: OutputChoice) {
         if (dismissing || !hasWindowFocus() || awaiting != null || castRequested || pendingStart != null) return
         val controls = RouteControls.live()
         if (controls.selected == target) return
         controls.block(target)?.let { showAlert(getString(it)); return }
-        val needStart = controls.needsForeground(target) && !CastService.running.get()
+        val needStart = controls.startsPhone(target)
         val pcRooms = if (controls.linked) DeskLink.state.rooms().filter { it.optBoolean("on") }
             .map { it.optString("id") }.filter { it.isNotBlank() } else emptyList()
-        val speakers = CastRouteSelection.resolveRestorableSpeakerIds(
-            routeState.devices, pcRooms.ifEmpty { lastSelectedSpeakerIds }
-        ).toSet()
+        val speakers = InlineCast.destination(routeState.devices, lastSelectedSpeakerIds, pcRooms)
         // Never release a playing PC and silently cast to a different room.
-        if (needStart && (speakers.isEmpty() || !speakers.containsAll(pcRooms))) {
+        if (needStart && speakers.isEmpty()) {
             showAlert(getString(R.string.notice_pick_receiver))
             if (!discoverInFlight) discover(forceRefreshNames = false)
             return
         }
-        val started = RouteControls.choose(this, target, tap, keepShortcut = true) { mix ->
+        val started = RouteControls.choose(this, target, keepShortcut = true) { mix ->
             if (!dismissing && !isFinishing && !isDestroyed && hasWindowFocus() &&
                     !CastService.running.get() && controls.linked == DeskLink.canControl &&
                     (!mix || DeskLink.canMix && DeskLink.mode != 2)) {
@@ -1246,33 +1219,13 @@ class QuickCastPanelActivity : Activity() {
             return
         }
 
-        val ips = speakerIds.joinToString(",")
         speakerIds.forEach { id ->
             if (id !in speakerVolume) speakerVolume[id] = masterVolume
         }
-        val initialPremute = if (speakerIds.size == 1) {
-            speakerVolume[speakerIds.first()] ?: masterVolume
-        } else {
-            masterVolume
-        }
-        val speakerVolumesJson = JSONObject().apply {
-            speakerIds.forEach { id -> speakerVolume[id]?.let { put(id, it) } }
-        }.toString()
-        val base = Intent(this, CastService::class.java).setAction(CastService.ACTION_START)
-            .putExtra(CastService.EXTRA_DESKTOP_MIX,linked==true)
-            .putExtra(CastService.EXTRA_IPS, ips)
-            .putExtra(CastService.EXTRA_DELAY, settingsStore.delayMs)
-            .putExtra(CastService.EXTRA_PREMUTE, initialPremute)
-            .putExtra(CastService.EXTRA_SPEAKER_VOLUMES, speakerVolumesJson)
-            .putExtra(CastService.EXTRA_VOLUME_CONFIRMED, masterVolumeConfirmedHigh)
-            .putExtra(CastService.EXTRA_REF, settingsStore.refFunction)
-            .putExtra(CastService.EXTRA_AUTH, AuthModeResolve.coerceMode(settingsStore.authMode))
-            .putExtra(
-                CastService.EXTRA_LOCAL_MUTE_POLICY,
-                if (settingsStore.keepLocalOutput) "keep_local" else "global_mute",
-            )
-            .putExtra(CastService.EXTRA_CAPTURE_ENGINE, allowed.effectiveEngine.id)
-            .putExtra(CastService.EXTRA_CAPTURE_SCOPE, allowed.effectiveScope.id)
+        val base = CastStartRequest.create(
+            this, settingsStore, speakerIds, allowed.effectiveEngine, allowed.effectiveScope, linked == true,
+            masterVolume, speakerVolume, masterVolumeConfirmedHigh,
+        )
 
         if (appMode) com.cozyting.app.cast.VolumeKeyServiceControl.prepareCast(
             this, settingsStore, base, userGesture = true,
