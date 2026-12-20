@@ -1,10 +1,16 @@
 # 双端协同版变更记录
 
-**2026-12-20 · link-v0.6.1**
+**2026-12-20 · link-v0.6.2**
 
 发布者为 [matrix-matrix](https://github.com/matrix-matrix)。本次从 [JasirVoriya/cozyting 的 a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb) 派生。该提交承接 [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14)，含上游对停止投屏时误报撤销的修复。保留原项目的版权、贡献历史和 [AGPL-3.0-only](../../LICENSE) 许可。
 
-## Android 0.9.14+smart.14.1
+## Android 0.9.14+smart.14.2
+
+- 使用独立应用 ID `io.github.matrixmatrix.cozyting.link`、独立的文件提供器地址和「窝爱听 Link」名称。保留原 Kotlin 命名空间及 JNI 接口。原版可同时安装，已存在的设置不受替换，Link 需要独立授权。
+- 投送和电脑协同共用同一个前台通知编号和渠道。独立保留 Android 要求的服务类型，合并状态和控制按钮。退出其中一项时切换到另一项，旧会话的迟到更新不会覆盖当前通知。
+- 本次更新仅改变手机端及文档，Windows 0.6.1 安装程序与上次发布相同。
+
+### 延续的手机端功能
 
 - 增加 Google Play 版番茄免费小说默认候选。切换到播放中的旧音轨时检测采集状态，按音源记住智能、仅单 App 或兼容静音策略。静音时保留应用筛选条件。
 - 兼容投屏固定为全局媒体，改善跨 App 一起播放。Android 13 以上无感采集仍支持单应用隔离。

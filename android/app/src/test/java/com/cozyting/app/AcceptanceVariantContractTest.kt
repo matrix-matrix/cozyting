@@ -40,14 +40,9 @@ class AcceptanceVariantContractTest {
 
     @Test
     fun buildConfig_acceptanceFlag_matchesApplicationId() {
-        // standard：IS_ACCEPTANCE=false / com.cozyting.app*
-        // acceptance：IS_ACCEPTANCE=true / com.cozyting.app.acceptance*
-        if (BuildConfig.IS_ACCEPTANCE) {
-            assertTrue(BuildConfig.APPLICATION_ID.startsWith("com.cozyting.app.acceptance"))
-        } else {
-            assertFalse(BuildConfig.APPLICATION_ID.startsWith("com.cozyting.app.acceptance"))
-            assertTrue(BuildConfig.APPLICATION_ID.startsWith("com.cozyting.app"))
-        }
+        val base = "io.github.matrixmatrix.cozyting.link"
+        assertEquals(if (BuildConfig.IS_ACCEPTANCE) "$base.acceptance" else base, BuildConfig.APPLICATION_ID)
+        assertFalse(BuildConfig.APPLICATION_ID.startsWith("com.cozyting.app"))
     }
 
     @Test
@@ -62,7 +57,7 @@ class AcceptanceVariantContractTest {
             Regex("""(storePassword|keyPassword)\s*=\s*"[^"]+"""").containsMatchIn(text),
         )
         assertFalse(
-            "Release buildType must not append .release applicationIdSuffix to official com.cozyting.app package",
+            "Release buildType must not append .release applicationIdSuffix to the Link package",
             Regex("""applicationIdSuffix\s*=\s*"\.release"""").containsMatchIn(text),
         )
         assertTrue(

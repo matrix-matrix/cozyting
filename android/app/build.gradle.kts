@@ -32,10 +32,10 @@ android {
     namespace = "com.cozyting.app"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.cozyting.app"
+        applicationId = "io.github.matrixmatrix.cozyting.link"
         minSdk = 29
         targetSdk = 36
-        versionCode = 55
+        versionCode = 56
         versionName = "0.9.14"
         ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -76,7 +76,7 @@ android {
         }
         create("acceptance") {
             dimension = "channel"
-            applicationId = "com.cozyting.app.acceptance"
+            applicationId = "io.github.matrixmatrix.cozyting.link.acceptance"
             versionNameSuffix = "-acceptance"
             buildConfigField("boolean", "IS_ACCEPTANCE", "true")
             val acceptanceSigning = signingConfigs.getByName("acceptance")
@@ -92,7 +92,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             // A local build of this release, not a prerelease of the upstream version.
-            versionNameSuffix = "+smart.14.1"
+            versionNameSuffix = "+smart.14.2"
             val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile?.exists() == true && !releaseSigning.storePassword.isNullOrEmpty()) {
                 signingConfig = releaseSigning

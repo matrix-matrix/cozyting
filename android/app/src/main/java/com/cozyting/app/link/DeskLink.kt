@@ -8,6 +8,7 @@ import android.widget.Toast
 import com.cozyting.app.*
 import com.cozyting.app.cast.PrefsDiscoveredDeviceStore
 import com.cozyting.app.cast.CastVolumeSession
+import com.cozyting.app.cast.SessionNotice
 import com.cozyting.app.cast.CastLevels
 import com.cozyting.app.cast.VolumeKeyCastSession
 import com.cozyting.app.cast.VolumeKeyServiceControl
@@ -121,7 +122,6 @@ internal class DeskService:Service(){
     @Volatile private var pairing:Pair<LinkWire.Host,String>?=null
     private var peerSince=0L
     private var task:Thread?=null
-    private var lastNotice=""
     private var remoteKeys:CastVolumeSession?=null
     private var keysSession:VolumeKeyCastSession?=null
     private var unwatch:(()->Unit)?=null
@@ -152,10 +152,8 @@ internal class DeskService:Service(){
     override fun onBind(intent:Intent?)=null
     override fun onCreate(){
         super.onCreate()
-        val nm=getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("cozy_desktop","电脑协同",NotificationManager.IMPORTANCE_LOW))
         DeskLink.service=this
-        refreshNotice()
+        SessionNotice.shared.startDesktop(this, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE, desktopNotice())
         main.post(pulse)
         task=thread(name="cozy-desktop"){runLink()}
     }
@@ -165,30 +163,27 @@ internal class DeskService:Service(){
             "toggle"->if(DeskLink.canControl) send(packet(if(DeskLink.pcLive)"stop" else "start"))
             "back"->DeskLink.castAction?.invoke("requestBack")
             "suspend"->DeskLink.castAction?.invoke("suspend")
+            "resumeTransfer"->if(DeskLink.relay && DeskLink.suspended)DeskLink.castAction?.invoke("suspend")
         }
         return START_NOT_STICKY
     }
+    private fun desktopNotice() = SessionNotice.Desktop(
+        online = DeskLink.online,
+        canControl = DeskLink.canControl,
+        pcLive = DeskLink.pcLive,
+        mixing = DeskLink.relay,
+        suspended = DeskLink.suspended,
+        recovering = DeskLink.recovering,
+        invitation = DeskLink.invitation,
+        connectionStatus = DeskLink.status,
+    )
     fun refreshNotice(){
-        if(!live)return
-        val open=PendingIntent.getActivity(this,82,Intent(this,DeskActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        fun action(title:String,name:String,id:Int)=Notification.Action.Builder(null as android.graphics.drawable.Icon?,title,
-            PendingIntent.getService(this,id,Intent(this,DeskService::class.java).setAction(name),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()
-        val text=DeskLink.invitation.ifBlank{when{
-            DeskLink.recovering->"正在恢复手机直投"
-            DeskLink.relay && DeskLink.suspended->"手机声音已暂停传输"
-            DeskLink.relay->"手机声音正发送到电脑"
-            DeskLink.pcLive->"电脑正在投送 · 可用手机遥控"
-            DeskLink.online->"电脑已连接 · 未发送手机声音"
-            else->DeskLink.status
-        }}
-        if(lastNotice==text)return
-        lastNotice=text
-        val n=Notification.Builder(this,"cozy_desktop").setContentTitle("窝爱听 · 电脑协同").setSmallIcon(R.drawable.ic_stat_miplay)
-            .setContentText(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
-        if(DeskLink.relay)n.addAction(action("手机接管","back",91))
-        else if(DeskLink.canControl)n.addAction(action(if(DeskLink.pcLive)"停止电脑投送" else "电脑投送","toggle",92))
-        n.addAction(action("断开协同","disconnect",93))
-        startForeground(17,n.build(),android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        if (!live) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { refreshNotice() }
+            return
+        }
+        SessionNotice.shared.updateDesktop(this, desktopNotice())
     }
     fun pair(host:LinkWire.Host,code:String){
         if(DeskLink.paired(this)||!code.matches(Regex("[0-9]{6}")))return
@@ -411,6 +406,7 @@ internal class DeskService:Service(){
     }
     override fun onDestroy(){
         live=false
+        SessionNotice.shared.finish(this)
         releaseRemoteKeys()
         runCatching{socket?.close()};task?.interrupt();main.removeCallbacks(pulse)
         if(DeskLink.service===this){

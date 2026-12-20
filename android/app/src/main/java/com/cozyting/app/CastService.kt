@@ -1,10 +1,6 @@
 package com.cozyting.app
 
 import android.app.Activity
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -46,6 +42,7 @@ import com.cozyting.app.capture.shell.ShellCaptureBackend
 import com.cozyting.app.cast.ActiveMediaSessionSelector
 import com.cozyting.app.cast.AndroidStreamMusicVolume
 import com.cozyting.app.cast.CastNotificationFormatter
+import com.cozyting.app.cast.SessionNotice
 import com.cozyting.app.cast.CastStopDiagnostics
 import com.cozyting.app.cast.LocalOutputMute
 import com.cozyting.app.cast.MediaProjectionLifecycleGuard
@@ -120,8 +117,6 @@ class CastService : Service() {
         const val STOP_SOURCE_NOTIFICATION = CastStopDiagnostics.SOURCE_NOTIFICATION
         const val STOP_SOURCE_AUTOMATION = CastStopDiagnostics.SOURCE_AUTOMATION
         const val STOP_SOURCE_UNSPECIFIED = CastStopDiagnostics.SOURCE_UNSPECIFIED
-        private const val CHANNEL = "cast"
-        private const val NOTIF_ID = 1
         private const val MAX_RECENT_EVENTS = 80
         private const val MAX_OPS_LOG_BYTES = 64 * 1024L
         private val eventsLock = Any()
@@ -355,7 +350,6 @@ class CastService : Service() {
     private lateinit var targetStore: PrefsTargetAppStore
     private lateinit var deviceStore: PrefsDiscoveredDeviceStore
     @Volatile private var activeInitialIps: List<String> = emptyList()
-    @Volatile private var lastNotificationSignature: String = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -1078,70 +1072,23 @@ class CastService : Service() {
         )
     }
 
-    private fun buildNotification(copy: CastNotificationFormatter.NotificationCopy = formatNotificationCopy()): Notification {
-        val locCtx = com.cozyting.app.ui.AppLocaleManager.localizedContext(this)
-        val pi = { action: String, code: Int ->
-            PendingIntent.getService(
-                this, code,
-                Intent(this, CastService::class.java).setAction(action),
-                PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-        val stopPi = PendingIntent.getService(
-            this,
-            1,
-            Intent(this, CastService::class.java)
-                .setAction(ACTION_STOP)
-                .putExtra(EXTRA_STOP_SOURCE, STOP_SOURCE_NOTIFICATION),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val openQuickPanel = PendingIntent.getActivity(
-            this,
-            9,
-            QuickCastPanelActivity.createLaunchIntent(this),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val openDevicesAction = PendingIntent.getActivity(
-            this,
-            3,
-            QuickCastPanelActivity.createLaunchIntent(this),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val builder = Notification.Builder(this, CHANNEL)
-            .setContentTitle(copy.title)
-            .setContentText(copy.collapsedText)
-            .setSmallIcon(if (paused) android.R.drawable.ic_media_pause else R.drawable.ic_stat_miplay)
-            .setContentIntent(openQuickPanel)
-            .addAction(
-                Notification.Action.Builder(
-                    null,
-                    locCtx.getString(R.string.cast_action_devices_volume),
-                    openDevicesAction,
-                ).build(),
-            )
-            .addAction(
-                Notification.Action.Builder(
-                    null,
-                    if (paused) locCtx.getString(R.string.cast_action_resume) else locCtx.getString(R.string.cast_action_pause),
-                    pi(if (paused) ACTION_RESUME else ACTION_PAUSE, 2),
-                ).build(),
-            )
-            .addAction(Notification.Action.Builder(null, locCtx.getString(R.string.cast_action_stop), stopPi).build())
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-        if (!copy.expandedText.isNullOrBlank()) {
-            builder.setStyle(Notification.BigTextStyle().bigText(copy.expandedText))
-        }
-        return builder.build()
-    }
+    private fun castNotice() = SessionNotice.Cast(formatNotificationCopy(), paused)
 
     private fun updateNotification(force: Boolean = true) {
         if (!running.get()) return
-        val copy = formatNotificationCopy()
-        val signature = "${paused}|${copy.title}|${copy.collapsedText}|${copy.expandedText.orEmpty()}"
-        if (!force && signature == lastNotificationSignature) return
-        lastNotificationSignature = signature
-        getSystemService(NotificationManager::class.java).notify(NOTIF_ID, buildNotification(copy))
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { updateNotification(force) }
+            return
+        }
+        SessionNotice.shared.updateCast(this, castNotice(), force)
+    }
+
+    private fun finishCastNotice() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            SessionNotice.shared.finish(this)
+        } else {
+            main.post { if (!running.get()) SessionNotice.shared.finish(this) }
+        }
     }
 
     private fun resolveAppLabel(pkg: String): String =
@@ -1679,9 +1626,8 @@ class CastService : Service() {
         lastStats = ""
         activeInitialIps = emptyList()
         clearActiveReceiverIps()
-        lastNotificationSignature = ""
         releaseLocks()
-        runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIF_ID) }
+        finishCastNotice()
         QuickSettingsTileCompat.requestListeningState(this)
         stopSelf()
         main.post { targetChangeListener?.invoke() }
@@ -1738,7 +1684,6 @@ class CastService : Service() {
         lastStats = ""
         activeInitialIps = emptyList()
         clearActiveReceiverIps()
-        lastNotificationSignature = ""
         if (h != 0L) {
             Thread {
                 val finalStats = NativeBridge.stats(h)
@@ -1751,8 +1696,7 @@ class CastService : Service() {
         activeGrantSession = null
         captureUid = -1
         releaseLocks()
-        // 通知可被用户关掉后仍可通过 App 停止；这里主动取消 ongoing
-        runCatching { getSystemService(NotificationManager::class.java).cancel(NOTIF_ID) }
+        finishCastNotice()
         QuickSettingsTileCompat.requestListeningState(this)
         main.post { targetChangeListener?.invoke() }
     }
@@ -1765,6 +1709,7 @@ class CastService : Service() {
             AppLog.i(TAG, "STOP_TRIGGER trigger=${CastStopDiagnostics.TRIGGER_ON_DESTROY} running=false")
         }
         stopCast(CastStopDiagnostics.TRIGGER_ON_DESTROY)
+        finishCastNotice()
         synchronized(captureLock) { finishOnDemandSettingsLocked() }
         stopAutoSourceMonitor()
         switchExecutor.shutdownNow()
@@ -1797,17 +1742,12 @@ class CastService : Service() {
     }
 
     private fun startForegroundCompat() {
-        val locCtx = com.cozyting.app.ui.AppLocaleManager.localizedContext(this)
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, locCtx.getString(R.string.cast_channel_name), NotificationManager.IMPORTANCE_LOW))
         val type = if (projectionType) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         } else {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         }
-        val copy = formatNotificationCopy()
-        lastNotificationSignature = "${paused}|${copy.title}|${copy.collapsedText}|${copy.expandedText.orEmpty()}"
-        startForeground(NOTIF_ID, buildNotification(copy), type)
+        SessionNotice.shared.startCast(this, type, castNotice())
         QuickSettingsTileCompat.requestListeningState(this)
     }
 }

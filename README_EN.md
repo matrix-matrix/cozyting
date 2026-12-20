@@ -1,12 +1,12 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.1) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.2) · [Build instructions](docs/link/build.md)
 
 This unofficial fork of [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) builds on [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14) plus the upstream projection fix at [a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb). It adds a Windows sender and a local phone-to-PC mixer. Most new controls use Chinese labels.
 
-[Windows 0.6.1 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.1/CozyTing-Windows-0.6.1-x64-Setup.exe) · [Android 0.9.14+smart.14.1 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.1/CozyTing-Link-Android-0.9.14-smart14.1-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.1/SHA256SUMS.txt)
+[Windows 0.6.1 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/CozyTing-Windows-0.6.1-x64-Setup.exe) · [Android 0.9.14+smart.14.2 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/CozyTing-Link-Android-0.9.14-smart14.2-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/SHA256SUMS.txt)
 
-The Android package uses the original package name and a separate signing certificate. Android will refuse an in-place update from a differently signed build. Uninstalling clears settings and pairings. The Windows installer is unsigned. Verify the files before installing.
+CozyTing Link uses `io.github.matrixmatrix.cozyting.link` and installs alongside the original `com.cozyting.app`. Keep the original app installed. Pair and grant permissions separately in Link. One ongoing notification handles casting and PC control in Link. Stop the other app before casting to the same room. The Windows installer is unsigned. Verify the files before installing.
 
 ## Getting started
 

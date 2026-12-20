@@ -1,6 +1,26 @@
 # Android 采集、音量键与首次授权
 
-[返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.1)
+[返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.2)
+
+## 新旧版本并存
+
+从 0.9.14+smart.14.2 开始，找桌面上的「窝爱听 Link」。应用 ID 是 `io.github.matrixmatrix.cozyting.link`。上游原版和上一版协同客户端使用 `com.cozyting.app`。**无需卸载旧包，也不会替换旧包的设置。** 如果你已经装了旧包，请从本 Fork 的发布页手动下载安装新版。之后同包名、同发布签名的 Link 版本可以按系统规则覆盖更新。
+
+- 新包不读取旧包的私有数据。按需要重新选择音源、授权通知、配对调试助手和电脑。以下授权命令仅适用于「窝爱听 Link」。
+- 同一台 Windows 客户端一次记住一个配对端。需要切换时，先在旧手机端停止投送并断开协同，再在电脑解除旧配对并和 Link 重新配对。原来的手机应用可以继续独立投送。
+- 在「通知使用权」「无障碍」和控制中心中，选择带有 Link 的项目。避免同时为两个应用开启音量键辅助或让两端同时直投同一台音箱。
+
+### 通知栏怎么用
+
+| Link 正在运行的功能 | 常驻通知和操作 |
+| --- | --- |
+| 只投送 | 查看音源和房间，点正文打开设备与音量面板，或直接暂停、恢复和停止 |
+| 只连接电脑 | 点正文进入协同页，按授权控制电脑投送或断开协同 |
+| 手机直投并保持电脑协同 | 同一张卡显示投送和连接状态，保留电脑协同入口 |
+| 手机与电脑混音 | 在同一张通知里查看双端混音状态，使用手机接管、暂停或恢复、停止。点正文调整设备或进协同页 |
+| 两项都停止 | 常驻通知消失 |
+
+只停投送时，若仍维持电脑遥控，原通知会切换到遥控状态。**这个合并只针对 Link 的两项常驻服务。** Android 的投屏提示、配对码输入通知、正在播放的音乐 App 和独立运行的旧客户端仍可能各自显示。
 
 ## 先决定需要哪种投送
 
@@ -28,7 +48,7 @@
 
 | 希望的行为 | 打开方式 | 所需权限 |
 | --- | --- | --- |
-| 手动开启辅助 | 系统「无障碍」中选择「窝爱听 · 投送音量键辅助」，自行确认 | Android 系统的无障碍服务授权。无需为此额外授予写安全设置权限 |
+| 手动开启辅助 | 系统「无障碍」中选择「窝爱听 Link · 投送音量键辅助」，自行确认 | Android 系统的无障碍服务授权。无需为此额外授予写安全设置权限 |
 | 在 App 内直接开启或按投送状态开关 | 保留「后台音量键控制音箱」，再打开「投送时按需开启音量键辅助」 | 需要下文的 `WRITE_SECURE_SETTINGS`，并且系统允许写入并绑定服务。个别系统还会要求手动确认 |
 | 手机仅作为电脑遥控器，仍想用侧键 | 电脑允许手机遥控，手机打开「电脑协同 → 授权与连接 → 遥控电脑时使用手机音量键」 | 按需辅助可在电脑实际投送时临时启用。关闭此选项仍可用屏幕滑块 |
 
@@ -46,7 +66,7 @@
 
 ```sh
 adb devices
-adb shell pm grant com.cozyting.app android.permission.WRITE_SECURE_SETTINGS
+adb shell pm grant io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
 ```
 
 3. 回到窝爱听设置，按需选择两项开关。完成后可以关闭 USB 调试。无线调试的首次配对仍需单独完成，授权不会自动信任新网络。
@@ -57,7 +77,7 @@ adb shell pm grant com.cozyting.app android.permission.WRITE_SECURE_SETTINGS
 **撤销授权**　先正常结束投送，关闭两个按需选项，确认系统开关状态，再从已授权的可信电脑运行下方命令。撤销写权限本身不会替你关闭已启用的服务。
 
 ```sh
-adb shell pm revoke com.cozyting.app android.permission.WRITE_SECURE_SETTINGS
+adb shell pm revoke io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
 ```
 
 首次授权通常可在同签名覆盖更新后保留。卸载重装、重置配对、系统撤权或换设备后请重新检查。手机连接本机无线调试与手机连接电脑协同是两套独立配对，**不可互用配对码**。详情可参考 [Android 无线调试说明](https://developer.android.com/tools/adb#wireless-android11-command-line)。

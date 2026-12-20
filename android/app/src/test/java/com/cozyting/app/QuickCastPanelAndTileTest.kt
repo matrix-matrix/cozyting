@@ -65,8 +65,8 @@ class QuickCastPanelAndTileTest {
         }
         assertEquals(3, actions.size)
         assertEquals(3, settingsTitles.size)
-        assertTrue(labels.contains("窝爱听"))
-        assertTrue(labels.contains("CozyTing"))
+        assertTrue(labels.contains("窝爱听 Link"))
+        assertTrue(labels.contains("CozyTing Link"))
         AppLocaleManager.saveSelectedLanguage(app, AppLanguage.SYSTEM)
     }
 

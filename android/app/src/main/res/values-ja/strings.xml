@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App & Manifest -->
-    <string name="app_name">CozyTing</string>
+    <string name="app_name">CozyTing Link</string>
     <string name="app_brand_name">CozyTing</string>
-    <string name="notification_listener_label">CozyTing · 再生中メディア取得</string>
-    <string name="wireless_pairing_accessibility_label">CozyTing · ワイヤレスデバッグ自動ペアリング補助</string>
+    <string name="notification_listener_label">CozyTing Link · 再生中メディア取得</string>
+    <string name="wireless_pairing_accessibility_label">CozyTing Link · ワイヤレスデバッグ自動ペアリング補助</string>
     <string name="wireless_pairing_accessibility_desc">初回のワイヤレスデバッグによるサイレントキャプチャ設定時のみ使用します。システムの「ワイヤレスデバッグ」画面上部に 6 桁ペアリングコード入力パッドを表示し、コードを読み取ってローカルペアリングを完了します。完了後は自動で休止し、個人データは収集しません。</string>
     <string name="title_app_picker">音源アプリを選択</string>
     <string name="title_settings">設定</string>
@@ -518,7 +518,7 @@
     <string name="pairing_receiver_saved">証明書を保存しました。CozyTing に戻ってサイレントキャプチャを有効化できます。</string>
 
     <!-- Cast Service & Foreground Notification -->
-    <string name="cast_channel_name">CozyTing · キャスト状態</string>
+    <string name="cast_channel_name">キャストと PC 連携</string>
     <string name="cast_action_pause">一時停止</string>
     <string name="cast_action_resume">再開</string>
     <string name="cast_action_stop">停止</string>
@@ -621,7 +621,7 @@
     <string name="status_banner_dismiss_cd">通知を閉じる</string>
 
     <!-- Quick Settings tile & floating Quick Cast panel -->
-    <string name="qs_tile_label">CozyTing</string>
+    <string name="qs_tile_label">CozyTing Link</string>
     <string name="qs_tile_sub_idle">タップしてスピーカー選択</string>
     <string name="qs_tile_sub_casting_fmt">%1$d 台 · %2$d%%</string>
     <string name="qs_tile_sub_paused_fmt">%1$d 台 · 一時停止</string>
@@ -653,7 +653,7 @@
     <string name="smart_retry_failed">互換モードへの切り替えに失敗しました。音源を確認してください。</string>
     <string name="cast_remote_title">バックグラウンド音量操作</string>
     <string name="cast_remote_help">キャスト中はロック画面でも音量キーでスピーカーを操作できます。5% 刻みで音量上限を守ります。</string>
-    <string name="cast_key_service_label">CozyTing · キャスト音量キー補助</string>
+    <string name="cast_key_service_label">CozyTing Link · キャスト音量キー補助</string>
     <string name="cast_key_service_title">キャスト音量キー補助（任意）</string>
     <string name="cast_key_service_help">オフ。このユーザー補助サービスを有効にすると、キャスト中に他のアプリから音量キーでスピーカーを操作できます。</string>
     <string name="cast_keys_on">オン。キャスト中の音量キーのみを処理し、画面の内容は読み取りません。</string>
@@ -689,4 +689,16 @@
     <string name="cast_keys_auto_failed">補助を有効にできません。キャストは続行します。補助の設定を確認してください。</string>
     <string name="cast_keys_restore_failed">音量キー補助を元に戻せません。CozyTing の設定を確認してください。</string>
     <string name="desktop_link">PC 連携・リモコンとミキサー</string>
+    <string name="link_notice_desktop">PC 連携</string>
+    <string name="link_notice_takeover">スマホに戻す</string>
+    <string name="link_notice_disconnect">接続解除</string>
+    <string name="link_notice_pc_stop">PC 配信を停止</string>
+    <string name="link_notice_pc_start">PC から配信</string>
+    <string name="link_notice_recovering">スマホ配信に復帰中</string>
+    <string name="link_notice_suspended">転送一時停止</string>
+    <string name="link_notice_mixing">PC とミックス中</string>
+    <string name="link_notice_pc_live">PC をスマホから操作できます</string>
+    <string name="link_notice_linked">PC に接続中、音声は未送信</string>
+    <string name="link_notice_online">PC 接続中</string>
+    <string name="link_notice_waiting">PC を待機中</string>
 </resources>

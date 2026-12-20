@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App & Manifest -->
-    <string name="app_name">窝爱听</string>
+    <string name="app_name">窝爱听 Link</string>
     <string name="app_brand_name">窝爱听</string>
-    <string name="notification_listener_label">窝爱听 · 正在播放读取</string>
-    <string name="wireless_pairing_accessibility_label">窝爱听 · 无线调试自动配对助手</string>
+    <string name="notification_listener_label">窝爱听 Link · 正在播放读取</string>
+    <string name="wireless_pairing_accessibility_label">窝爱听 Link · 无线调试自动配对助手</string>
     <string name="wireless_pairing_accessibility_desc">仅在首次开启无线调试无感采集配对期间使用：用于在系统「无线调试」页面顶部展示 6 位配对码浮动数字键盘，并自动读取配对码弹窗完成本机配对；配对完成后自动休眠，不收集任何个人数据。</string>
     <string name="title_app_picker">选择投送的 App</string>
     <string name="title_settings">设置</string>
@@ -518,7 +518,7 @@
     <string name="pairing_receiver_saved">已保存本机配对证书，返回窝爱听即可启用无感采集</string>
 
     <!-- Cast Service & Foreground Notification -->
-    <string name="cast_channel_name">窝爱听 · 投送状态</string>
+    <string name="cast_channel_name">投送与电脑协同</string>
     <string name="cast_action_pause">暂停</string>
     <string name="cast_action_resume">恢复</string>
     <string name="cast_action_stop">停止</string>
@@ -621,7 +621,7 @@
     <string name="status_banner_dismiss_cd">关闭提示</string>
 
     <!-- Quick Settings tile & floating Quick Cast panel -->
-    <string name="qs_tile_label">窝爱听</string>
+    <string name="qs_tile_label">窝爱听 Link</string>
     <string name="qs_tile_sub_idle">点击选择音箱</string>
     <string name="qs_tile_sub_casting_fmt">%1$d 台 · %2$d%%</string>
     <string name="qs_tile_sub_paused_fmt">%1$d 台 · 已暂停</string>
@@ -653,7 +653,7 @@
     <string name="smart_retry_failed">未能切换到兼容方式，请检查音源</string>
     <string name="cast_remote_title">后台音量键控制音箱</string>
     <string name="cast_remote_help">投送时，在后台和锁屏下用音量键调节音箱。每次 5%，高音量保护开启时不越过上限。</string>
-    <string name="cast_key_service_label">窝爱听 · 投送音量键辅助</string>
+    <string name="cast_key_service_label">窝爱听 Link · 投送音量键辅助</string>
     <string name="cast_key_service_title">投送音量键辅助（可选）</string>
     <string name="cast_key_service_help">已关闭。打开此无障碍服务后，投送时可在其他应用中用音量键控制音箱。</string>
     <string name="cast_keys_on">已开启。投送时仅处理音量键，不读取屏幕内容。</string>
@@ -689,4 +689,16 @@
     <string name="cast_keys_auto_failed">未能开启音量键辅助，投送会继续。请检查辅助开关。</string>
     <string name="cast_keys_restore_failed">未能恢复音量键辅助，请在窝爱听设置中检查。</string>
     <string name="desktop_link">电脑协同 · 遥控与混音</string>
+    <string name="link_notice_desktop">电脑协同</string>
+    <string name="link_notice_takeover">手机接管</string>
+    <string name="link_notice_disconnect">断开协同</string>
+    <string name="link_notice_pc_stop">停止电脑投送</string>
+    <string name="link_notice_pc_start">电脑投送</string>
+    <string name="link_notice_recovering">恢复手机直投中</string>
+    <string name="link_notice_suspended">手机传输暂停</string>
+    <string name="link_notice_mixing">双端混音</string>
+    <string name="link_notice_pc_live">电脑正在投送，可用手机遥控</string>
+    <string name="link_notice_linked">电脑已连接，未发送手机声音</string>
+    <string name="link_notice_online">电脑已连接</string>
+    <string name="link_notice_waiting">等待电脑</string>
 </resources>
