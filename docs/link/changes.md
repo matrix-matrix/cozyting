@@ -1,5 +1,14 @@
 # 双端协同版变更记录
 
+## [link-v0.7.3](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.3) · 2026-12-21
+
+**Android 0.7.3（62）**
+
+- 手机首页「输出设备」根据电脑连接和遥控权限显示四种播放去向或「本机播放」。四键沿用协同页的说明和选中状态。
+- 通知展开和折叠时均保留标题和两个播放开关。点标题进入控制卡调音量。
+- 关于页和更新检查采用 [matrix-matrix/cozyting](https://github.com/matrix-matrix/cozyting/releases) 的 Link 版本，移除 Android 赞赏入口和支付资源。
+- Windows 保持 0.7.0。[操作说明](android.md#通知栏怎么用)
+
 ## [link-v0.7.2](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.2) · 2026-12-21
 
 **Android 0.9.14+smart.18（61）**

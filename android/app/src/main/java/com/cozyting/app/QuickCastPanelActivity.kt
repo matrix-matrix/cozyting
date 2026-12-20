@@ -52,7 +52,6 @@ import com.cozyting.app.link.DeskLink
 import com.cozyting.app.link.OutputChoice
 import com.cozyting.app.link.RouteControls
 import com.cozyting.app.link.addOutputChoices
-import com.cozyting.app.link.rooms
 import com.cozyting.app.cast.CastRouteSelection.Effect
 import com.cozyting.app.cast.CastRouteSelection.Kind
 import com.cozyting.app.cast.NowPlayingInfo
@@ -692,9 +691,7 @@ class QuickCastPanelActivity : Activity() {
         if (controls.selected == target) return
         controls.block(target)?.let { showAlert(getString(it)); return }
         val needStart = controls.startsPhone(target)
-        val pcRooms = if (controls.linked) DeskLink.state.rooms().filter { it.optBoolean("on") }
-            .map { it.optString("id") }.filter { it.isNotBlank() } else emptyList()
-        val speakers = InlineCast.destination(routeState.devices, lastSelectedSpeakerIds, pcRooms)
+        val speakers = InlineCast.destination(routeState.devices, lastSelectedSpeakerIds, controls)
         // Never release a playing PC and silently cast to a different room.
         if (needStart && speakers.isEmpty()) {
             showAlert(getString(R.string.notice_pick_receiver))

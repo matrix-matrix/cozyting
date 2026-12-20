@@ -75,10 +75,9 @@
    - **独立「关于」二级页（Android `AboutActivity` / iOS SwiftUI `NavigationLink` → `AboutView`）**：
      - 顶部独立居中品牌头：`64dp/pt` 圆角 App 图标 + 品牌名 + 版本号（自动剥离 `-release` 构建后缀，预览版/验收版附状态标注）。
      - 单张 Style B 无框分割线卡片平铺多行：
-       1. `检查更新`（整行点击原地触发手动检查或弹出更新详情弹窗；右侧展示 `已是最新` / `vX.Y.Z` 胶囊 / `检测中…` + `›`）；冷启动自动检查更新默认常开（每 24h 向 Cloudflare 边缘 `update.json` 发起一次只读 HTTPS + ETag 304，失败回退 GitHub raw / Releases API；零遥测、绝不冷启动强弹窗），不提供冗余开关。
+       1. 在「检查更新」中按 matrix-matrix/cozyting 的 Link 发布标签比较版本。自动检查间隔 24 小时。优先读取最新发行版的 update.json，失败时尝试分支清单和 GitHub Releases。
        2. `接收测试版更新`（平铺无框 Switch 开关：关闭 = 稳定版 `Stable`，开启 = 预览版 `Preview (RC)`，切换后立即基于本地缓存重算状态）。
        3. `版本发布与更新日志`（外链打开公开 GitHub Releases 页面）。
-       4. `赞赏支持`（由构建开关 `ENABLE_SPONSOR_ENTRY` 控制，开源直装发行版默认开启；严禁引入第三方支付 SDK、统计埋点或弹窗推销）：点击弹出 Style B 纯静态赞赏弹窗，明确声明所有功能永久免费开源、纯属自愿，提供支付宝直达外链以及本地打包的微信赞赏码 / 支付宝收款码（Android 通过 API 29+ 原生 `MediaStore` 一键保存至相册、无需存储权限）；**iOS 端平台边界**：自签/开源 IPA 分发版在 `AboutView` 对等提供 `.sheet` 纯静态赞赏卡片（使用 `PHPhotoLibrary` / `ShareLink` 保存二维码），App Store 商店分发版受 App Store Review Guidelines 3.1.1 约束默认通过编译开关关闭外部赞赏入口。
        - 注：`问题反馈` 入口已上移至设置页顶部（见本节第 0 条），关于页不再重复。
      - 底部居中展示极轻开源与纯局域网声明（`纯局域网 · 零云端 · AGPL-3.0`；投送仍零云端，更新检查 / 安装包下载 / 用户主动反馈允许出网至公开边缘网关）。
    - **Style B 更新详情弹窗（Android `Dialog` / iOS `.sheet`）**：消费 L1 Rust `cozyting_update_evaluate_json` 返回的 `(current_version, target_version]` **跨版本区间更新日志**——相邻版本直出条目，跨多版本升级按新到旧分节展示各版本变更（版本胶囊 + 预览徽标 + 右对齐发布日期；正式版自动过滤已被汇总覆盖的中间 RC）；**更新日志结构化渲染（双端同步）**：L1 Rust `clean_release_notes` 保留列表嵌套缩进，客户端严禁裸露原始 Markdown 符号，须将 `> ` 摘要渲染为左侧带语义色条的导语块、将 `### Added / Changed / Fixed / Removed / Security` 映射为三语语义色分组徽标（`新增 / 优化与变更 / 问题修复 / 移除 / 安全`）、将父级功能点加粗提亮（`textPrimary`）并以左侧细竖线缩进承接子级说明（`textSecondary`）、并将行内 `**加粗**` / `` `code` `` / `[文案](url)` 转为原生富文本（Android 由零依赖 `ChangelogMarkdownRenderer` + `SpannableStringBuilder` 渲染，iOS SwiftUI 使用对应块级 `VStack` + `AttributedString` 渲染）；中部更新日志滚动区必须硬性限高（`≤ 260dp/pt` 且 `≤ 屏高 40%`，并开启垂直边缘渐隐提示可滚动；Android 通过自定义 `MaxHeightScrollView` 在 `onMeasure()` 首轮即完成钳制，iOS SwiftUI 使用 `ScrollView { ... }.frame(maxHeight: 260)`），确保长日志绝不将底部操作按钮顶出屏幕；Android 支持应用内流式下载（`4dp` 胶囊进度条）+ 强制 SHA-256 与签名证书双重校验 + `FileProvider` 调起系统安装，并保留「前往浏览器下载」「稍后提醒」「跳过此版本」；iOS App Store 分发版走商店更新、自签/IPA 分发版跳转 Safari 打开 Release 页。
@@ -106,7 +105,7 @@
 
 ## 双端协同与局域网发现
 
-Windows 0.7.0 与 Android 0.9.14+smart.18 通过局域网配对。Android 在首页、协同通知及快捷设置磁贴提供入口。协同面板显示期间响应同一局域网的搜索。Windows 主窗口常驻手机协同，托盘提供定位入口，搜索结果为单台时自动选中，多台时保留选择权，提供手动输入和更新地址。配对前显示指纹和临时验证码，已配对后显示连接状态和撤销入口。遥控及音频接收分别授权。
+Windows 0.7.0 与 Android 0.7.3 通过局域网配对。Android 首页「输出设备」下在电脑在线且允许遥控时显示两行四键，保留每个选项的说明，以对勾标记已确认的播放去向。电脑断开或关闭遥控后恢复「本机播放」。协同面板显示期间响应同一局域网的搜索。Windows 主窗口常驻手机协同，托盘提供定位入口，搜索结果为单台时自动选中，多台时保留选择权，提供手动输入和更新地址。配对前显示指纹和临时验证码，已配对后显示连接状态和撤销入口。遥控及音频接收分别授权。
 
 手机显示当前投送方和可用的交接动作，接着显示混音比例、两路延迟、自动压低、限幅、空闲停投、协商模式、输出设备及权限。调节滑块时保留当前操作位置。电脑右栏依次显示播放去向、音源混音、遥控手机和配对权限。混音时在左栏控制各房间。电脑混合两路音频后统一投送。仅遥控时不启动手机采音。手机恢复直投时结束电脑到同一台音箱的传输。失联时依赖家庭网络可达和系统允许继续后台采音。
 
@@ -151,7 +150,7 @@ Windows 0.7.0 与 Android 0.9.14+smart.18 通过局域网配对。Android 在首
 
 - **Android 端入口与生命周期（API 29–36 全兼容）**：
   - **控制中心快捷磁贴（`CastTileService`）**：复用与新版品牌图标（F2 深夜亮灯小屋 + 垂尾小猫 + 音符）同源的 `24dp` 纯白 `evenOdd` 真镂空单色矢量 `ic_stat_miplay`（同步用于状态栏常驻通知小图标与悬浮控制卡跳转圆钮）；空闲为 `STATE_INACTIVE`（副标题 `点击选择音箱`），投送中为 `STATE_ACTIVE`（副标题 `%d 台 · %d%%` 或 `%d 台 · 已暂停`；小米 HyperOS 等 1×1 圆形磁贴以图标亮/暗反显状态）。点击通过 `compat/QuickSettingsTileCompat.startActivityAndCollapse`（API 34+ 自动走 `PendingIntent` 重载，锁屏经 `unlockAndRun` 解锁后触发）收起系统栏并弹出透明悬浮控制卡，不拉起主界面；`MainActivity` 注册 `android.service.quicksettings.action.QS_TILE_PREFERENCES`，**长按磁贴直达 App 首页**（不再兜底跳转系统应用信息页）。
-  - **通知栏直达入口（`CastService`）**：投送中常驻通知正文与首枚按钮 `设备与音量` 均直达同一悬浮控制卡。
+  - **通知栏入口**　点第一行标题打开控制卡。两个播放开关只切换播放去向。展开和收起通知时都保留相同布局。
   - **状态感知与首页/设置页双入口引导**：`CastTileService` 在 `onTileAdded` / `onStartListening` / `onTileRemoved` 与 `requestAddTileService` 回调中自动同步 `qsTileAdded` 状态；首页 `MainActivity` 输出设备卡片底部在「未添加且未手动关闭」时展示一条紧凑可关闭的 Style B 轻引导条（API 33+ 一键调起系统添加确认，API 29–32 弹出 3 步引导并支持试弹悬浮卡），添加成功或点击 `×` 后自动隐藏不再打扰；设置页「控制中心快捷磁贴」同步展示 `已添加` / `一键添加` 状态徽标。
 - **悬浮控制卡视觉与复用结构（`QuickCastPanelActivity`）**：
   - 独立透明任务栈（`Theme.CozyTing.QuickPanel`、`taskAffinity=""`、`excludeFromRecents="true"`），左右外边距保持单侧 **`24dp`**（`screenW - 48dp` 且最大宽 `360dp`、小屏保底 `280dp`），确保在各尺寸手机屏幕上保持舒展的居中悬浮呼吸感；关闭主题自带黑幕（`backgroundDimEnabled=false`）避免双重压暗：Android 12+（API 31+）启用 `FLAG_BLUR_BEHIND` 窗口背景毛玻璃模糊配合轻透遮罩与磨砂玻璃卡面（深色 ~58% 透黑 / 浅色 ~70% 透白 + 细玻璃描边），API 29–30 自动提高不透明度回退以保障无模糊时的文字对比度；点击空白遮罩或返回键直接关闭并留在原音乐 App。

@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * 进程级 App 更新检测协调器：
  * - 单飞（single-flight）去重，避免主界面与设置页并发重复发起网络请求；
- * - 优先请求 Cloudflare 边缘清单，其次 GitHub raw `update.json`（均支持 ETag 304），再回退 Releases API；
+ * - 优先请求 Link 的 GitHub Release 清单，其次 GitHub raw `update.json`（均支持 ETag 304），再回退 Releases API；
  * - 全部版本号比较、通道过滤与跨版本区间日志聚合均委托给 L1 Rust `NativeBridge.evaluateUpdateJson`；
  * - 严格遵守「自动检测 24h 节流」「验收包禁止自动弹窗」「零遥测」与「不打扰投送」边界。
  */
@@ -43,7 +43,7 @@ object AppUpdateManager {
     }
 
     private val defaultEvaluator = Evaluator { cur, ch, pl, ab, os, ig, raw ->
-        NativeBridge.evaluateUpdateJson(cur, ch, pl, ab, os, ig, raw)
+        NativeBridge.evaluateUpdateJson(cur, ch, pl, ab, os, ig, LinkUpdateFeed.prepare(raw))
     }
 
     private val executor = Executors.newSingleThreadExecutor { r ->

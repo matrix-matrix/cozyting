@@ -55,6 +55,12 @@ internal object InlineCast {
         return if (ids.containsAll(fromPc)) ids else emptySet()
     }
 
+    fun destination(known: List<CastRouteSelection.Device>, saved: List<String>, controls: RouteControls): Set<String> {
+        val pcRooms = if (controls.linked) DeskLink.state.rooms().filter { it.optBoolean("on") }
+            .map { it.optString("id") }.filter { it.isNotBlank() } else emptyList()
+        return destination(known, saved, pcRooms)
+    }
+
     fun start(ctx: Context, controls: RouteControls, mix: Boolean): Int? {
         if (CastService.running.get() || controls.linked != DeskLink.canControl ||
             (mix && (!DeskLink.canMix || DeskLink.mode == 2))) return R.string.notice_route_changed
@@ -65,9 +71,7 @@ internal object InlineCast {
             return R.string.inline_cast_permission
 
         val devices = PrefsDiscoveredDeviceStore(ctx)
-        val pcRooms = if (controls.linked) DeskLink.state.rooms().filter { it.optBoolean("on") }
-            .map { it.optString("id") }.filter { it.isNotBlank() } else emptyList()
-        val ids = destination(devices.loadDevices(), devices.loadLastSelectedSpeakerIds(), pcRooms)
+        val ids = destination(devices.loadDevices(), devices.loadLastSelectedSpeakerIds(), controls)
         if (ids.isEmpty()) return R.string.inline_cast_receiver
 
         val paired = !silent && PairingNotificationGuide.keyStore(ctx).isPaired()

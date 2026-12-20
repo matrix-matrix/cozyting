@@ -64,7 +64,12 @@ import com.cozyting.app.cast.CastProtocol
 import com.cozyting.app.cast.CastRouteSelection
 import com.cozyting.app.cast.CastRouteSelection.Effect
 import com.cozyting.app.cast.CastRouteSelection.Kind
+import com.cozyting.app.cast.InlineCast
 import com.cozyting.app.cast.NowPlayingInfo
+import com.cozyting.app.link.DeskLink
+import com.cozyting.app.link.OutputChoice
+import com.cozyting.app.link.RouteControls
+import com.cozyting.app.link.addOutputChoices
 import com.cozyting.app.cast.NowPlayingTracker
 import com.cozyting.app.cast.PrefsDiscoveredDeviceStore
 import com.cozyting.app.cast.ProtocolBadge
@@ -257,6 +262,7 @@ class MainActivity : Activity() {
         override fun run() {
             syncRemoteKeys()
             syncCastStateFromService(forceSyncRoute = false)
+            refreshHomeRoutes()
             val stats = runCatching { JSONObject(CastService.lastStats) }.getOrNull()
             updateLatencyAndSubtitleIndicators(stats)
             updateHeaderStatusPill()
@@ -413,12 +419,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        com.cozyting.app.link.DeskLink.start(this)
-        val linkRequest = com.cozyting.app.link.DeskLink.mixGestureUntil
+        DeskLink.start(this)
+        val linkRequest = DeskLink.mixGestureUntil
         if (linkRequest != 0L) {
-            com.cozyting.app.link.DeskLink.mixGestureUntil = 0
+            DeskLink.mixGestureUntil = 0
             window.decorView.postDelayed({
-                val link = com.cozyting.app.link.DeskLink
+                val link = DeskLink
                 if (!isFinishing && !isDestroyed && hasWindowFocus() && !CastService.running.get() &&
                     kotlin.math.abs(linkRequest) > android.os.SystemClock.elapsedRealtime() && link.online) {
                     val known=routeState.devices.filter { it.isCastSink }.map { it.id }.toSet()
@@ -458,6 +464,7 @@ class MainActivity : Activity() {
         refreshTargetFromStore()
         VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
         syncCastStateFromService(forceSyncRoute = true)
+        refreshHomeRoutes()
         updateLatencyCapsuleUi()
         refreshUpdateUi()
         refreshQsTileTipUi()
@@ -925,7 +932,7 @@ class MainActivity : Activity() {
         topBar.addView(settingsWrap)
         content.addView(topBar)
         content.addView(UiComponents.desktopLinkButton(this, palette) {
-            com.cozyting.app.link.DeskLink.open(this)
+            DeskLink.open(this)
         })
 
         // —— 非阻塞版本更新轻提示条（仅非投送态发现新版本时展示，可一键关闭，绝不抢焦点） ——
@@ -1286,6 +1293,14 @@ class MainActivity : Activity() {
         devHeader.addView(restoreLastBtn)
         devHeader.addView(refreshBtn)
         mainCard.addView(devHeader)
+        homeRoutes = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        mainCard.addView(homeRoutes, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        localPlaybackRow = null
+        displayedRoutes = null
+        refreshHomeRoutes()
 
         deviceList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         mainCard.addView(deviceList)
@@ -1865,6 +1880,7 @@ class MainActivity : Activity() {
     private fun renderDevices() {
         if (!::deviceList.isInitialized) return
         pendingDeviceListRender = false
+        localPlaybackRow = null
         deviceList.removeAllViews()
         latencyIndicators.clear()
         speakerSubtitles.clear()
@@ -1881,7 +1897,12 @@ class MainActivity : Activity() {
             getString(R.string.main_multiroom_support)
         }
         visible.forEachIndexed { idx, d ->
-            deviceList.addView(deviceRow(d, isLast = idx == visible.lastIndex))
+            val row = deviceRow(d, isLast = idx == visible.lastIndex)
+            if (d.kind == Kind.THIS_DEVICE) {
+                localPlaybackRow = row
+                row.visibility = if (homeRoutes.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }
+            deviceList.addView(row)
         }
         suppressRoute = false
         val stats = runCatching { JSONObject(CastService.lastStats) }.getOrNull()
@@ -2240,8 +2261,71 @@ class MainActivity : Activity() {
         }
     }
 
+    // Keep the local route in the device model and in its usual position in
+    // the list. Only its presentation changes when a controllable PC connects.
+    private var localPlaybackRow: View? = null
+    private lateinit var homeRoutes: LinearLayout
+    private var displayedRoutes: Pair<RouteControls, Boolean>? = null
+    private var awaitingRoute: OutputChoice? = null
+    private var routeDeadline = 0L
+
+    private fun refreshHomeRoutes() {
+        if (!::homeRoutes.isInitialized) return
+        val controls = RouteControls.live()
+        localPlaybackRow?.visibility = if (controls.linked) View.GONE else View.VISIBLE
+        if (!controls.linked) {
+            homeRoutes.visibility = View.GONE
+            awaitingRoute = null
+            displayedRoutes = null
+            return
+        }
+        if (awaitingRoute == controls.selected) awaitingRoute = null
+        if (awaitingRoute != null && android.os.SystemClock.elapsedRealtime() > routeDeadline) {
+            awaitingRoute = null
+            if (hasWindowFocus()) showActionAlert(getString(R.string.route_failed))
+        }
+        val waiting = awaitingRoute != null || pendingStart != null || castRequested || stopRequested
+        if (displayedRoutes == (controls to waiting)) return
+        displayedRoutes = controls to waiting
+        homeRoutes.removeAllViews()
+        homeRoutes.addOutputChoices(palette, controls, waiting, compact = true, choose = ::chooseHomeRoute)
+        homeRoutes.visibility = View.VISIBLE
+    }
+
+    private fun chooseHomeRoute(target: OutputChoice) {
+        if (!hasWindowFocus() || isFinishing || isDestroyed || awaitingRoute != null ||
+            pendingStart != null || castRequested || stopRequested) return
+        val controls = RouteControls.live()
+        if (!controls.linked || controls.selected == target) return
+        controls.block(target)?.let { showActionAlert(getString(it)); return }
+        val start = controls.startsPhone(target)
+        val ids = if (start) InlineCast.destination(routeState.devices, lastSelectedSpeakerIds, controls) else emptySet()
+        // Validate every selected room before asking a playing PC to release it.
+        if (start && ids.isEmpty()) {
+            showActionAlert(getString(R.string.notice_pick_receiver))
+            discover()
+            return
+        }
+        val sent = RouteControls.choose(this, target) { mix ->
+            if (hasWindowFocus() && !isFinishing && !isDestroyed && DeskLink.canControl &&
+                !CastService.running.get() && (!mix || DeskLink.canMix && DeskLink.mode != 2)) {
+                var next = CastRouteSelection.selectThisDevice(routeState).state
+                ids.forEach { next = CastRouteSelection.setSpeakerChecked(next, it, true).state }
+                routeState = next
+                rememberSelectedSpeakers(ids)
+                renderDevices()
+                startCastTo(ids, userGesture = true, linked = mix)
+            }
+        }
+        if (sent && (!start || castRequested || pendingStart != null || controls.selected == OutputChoice.PC)) {
+            awaitingRoute = target
+            routeDeadline = android.os.SystemClock.elapsedRealtime() + 18000
+            refreshHomeRoutes()
+        }
+    }
+
     private fun startCastTo(speakerIds: Set<String>, userGesture: Boolean = false, linked: Boolean? = null) {
-        val desk = com.cozyting.app.link.DeskLink
+        val desk = DeskLink
         if(linked==null && desk.pcLive && !CastService.running.get()){
             if(userGesture) desk.offerRoute(this){usePc->
                 window.decorView.postDelayed({if(!isFinishing && !isDestroyed && hasWindowFocus())startCastTo(speakerIds,true,usePc)},240)
@@ -2593,8 +2677,8 @@ class MainActivity : Activity() {
                 val deadline = returnToDeskUntil
                 returnToDeskUntil = 0L
                 if (android.os.SystemClock.elapsedRealtime() < deadline && hasWindowFocus() &&
-                    !isFinishing && !isDestroyed && com.cozyting.app.link.DeskLink.online) {
-                    com.cozyting.app.link.DeskLink.open(this)
+                    !isFinishing && !isDestroyed && DeskLink.online) {
+                    DeskLink.open(this)
                 }
             }
             wasServiceRunning = true

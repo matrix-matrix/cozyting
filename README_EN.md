@@ -1,12 +1,14 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.2) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.3) · [Build instructions](docs/link/build.md)
 
 Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
-[Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.9.14+smart.18 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Link-Android-0.9.14-smart18-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/SHA256SUMS.txt)
+[Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.7.3 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Link-Android-0.7.3-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/SHA256SUMS.txt)
 
 The Windows installer is unsigned. Verify the file against the published SHA-256 checksum before installing.
+
+Once the PC is online and allows remote control, the phone's **Output devices** section replaces the local playback row with four choices. Select both devices, only the PC, only the phone, or local playback on both. Disconnecting the PC restores the local row. Check for updates under **Settings → About**. Link follows [matrix-matrix/cozyting releases](https://github.com/matrix-matrix/cozyting/releases).
 
 With PC control connected, the Android notification has two switches. Tap **Phone** or **PC** to switch that source between casting and local playback. A blue check means casting. The first line shows playback status, source and receiver. Only the title opens the four-choice panel. The switches work directly in the shade with paired wireless capture. For a new screen-sharing session, tap the title to confirm system consent. Without PC control, the two options are **Cast phone** and **Play locally**. Tap the gear on the home screen or notification panel to open PC settings. [See the phone controls](docs/link/android.md#图标和电脑协同入口).
 

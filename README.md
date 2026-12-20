@@ -8,9 +8,9 @@
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.0 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Windows-0.7.0-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.9.14+smart.18 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Link-Android-0.9.14-smart18-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Windows-0.7.0-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/CozyTing-Android-smart18-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.2) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.2/SHA256SUMS.txt) |
+| Windows | [下载 0.7.0 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Windows-0.7.0-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.3 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Link-Android-0.7.3-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Windows-0.7.0-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Android-0.7.3-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.3) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
 
@@ -41,7 +41,7 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 1. 手机打开「电脑协同 · 遥控与混音」，留在这个页面。电脑在主窗口右侧找到「手机协同」，在下方选择手机。只有一台响应时会自动选中，找不到时可点「搜索手机」或手填手机的 Wi-Fi 地址。
 2. 电脑点「开始配对」。按提示允许指定手机在专用网络回连。核对两端指纹后，将电脑显示的 6 位临时码输入手机。如果手机地址变化，可在电脑上点「搜索手机 → 更新地址」。
 3. 电脑勾选「允许手机遥控电脑」和「允许接收手机声音」，手机按需开启「允许电脑控制手机播放」。在电脑左侧勾选在线音箱，手机也要能发现目标音箱。只用手机遥控电脑时无需采集手机声音。
-4. 在任一端的「播放去向」选一项。电脑发出需要新增手机采音或发送手机声音的邀请时，**在手机的「电脑协同」里点相同选项确认**。以两端实际显示的对勾为准。
+4. 在手机首页的「输出设备」下或 Windows 主窗口右栏，选择一种播放去向。电脑在线并允许遥控时，首页四键替换「本机播放」。断开后恢复「本机播放」。电脑发出需要新增手机采音或发送手机声音的邀请时，**在手机的「电脑协同」里点相同选项确认**。以两端实际显示的对勾为准。
 
 | 播放去向 | 手机选定音源 | 电脑全局声音 | 适合的场景 |
 | --- | --- | --- | --- |
@@ -81,16 +81,22 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 3. 想投番茄同时在手机听其他声音，可在 Android 13 及以上选择「无感模式 → 单 App 隔离」。先按引导完成本机无线调试配对，再选「番茄免费小说」和「智能」静音策略。需要自动跟随正在播放的应用时，再开启通知使用权。
 4. 在桌面、锁屏或其他应用中按音量键，先试「后台音量键控制音箱」。部分系统优先调手机，可另开「投送音量键辅助」。**侧键调当前音箱组总音量，单个房间用分音量滑块。**
 
-**通知栏怎样切换播放去向**
+**怎样在通知栏切换播放和调音量**
 
 第一行显示投送状态、音源和接收设备。**点标题打开控制卡，点下方的开关直接切换声音去向。** 在已配对的无感模式下，可以留在通知栏连续操作。
 
-<p><img src="docs/link/notification-dark.png" width="380" alt="深色通知栏中的手机与电脑独立开关"></p>
+<p><img src="docs/link/notification-dark.png" width="350" alt="连接电脑时，手机和电脑各有一个切换开关"></p>
+
+要调音量，点第一行标题进入控制卡。也可使用[手机音量键](docs/link/android.md#手动路径)。
 
 - **已连接电脑并允许遥控**　通知只有「手机」和「电脑」两个开关。蓝色加对勾表示该端正在投送。想让电脑留在音箱、手机恢复本地播放，点「手机 · 投送」即可。再点「手机 · 本地」可重新混音。
 - **手机单独使用**　通知显示「手机投送」和「手机本地」。从通知切回本地后，采音停止，快捷通知可以划掉。
 - **需要系统授权时**　兼容模式新建采集会话需要手动确认。通知按钮只显示提示。请点第一行标题，选择去向并按系统提示授权。
 - **查看完整面板**　点通知标题。连接电脑时面板保留四种播放去向和小字说明，可调设备音量、暂停或恢复投送。点齿轮进入电脑协同设置。[查看手机界面](docs/link/android.md#图标和电脑协同入口) · [通知栏操作](docs/link/android.md#通知栏怎么用)
+
+**在哪里检查更新**
+
+手机打开「设置 → 关于窝爱听 → 检查更新」。应用按 [matrix-matrix/cozyting 的 Link 版本](https://github.com/matrix-matrix/cozyting/releases) 检查更新，下载时验证 APK 的 SHA-256 和签名。
 
 ## 手动和自动授权
 

@@ -11,13 +11,12 @@ import java.net.URI
 object UpdateConfig {
     const val PUBLIC_RELEASE_REPO = "matrix-matrix/cozyting"
 
-    /** 公开版的独立分支。 */
+    /** The published release is authoritative. The branch can briefly lead the release. */
     const val MANIFEST_PRIMARY_URL =
-        "https://raw.githubusercontent.com/$PUBLIC_RELEASE_REPO/cozyting-link/update.json"
-
-    /** Release 中保留同一份清单。 */
-    const val MANIFEST_SECONDARY_URL =
         "https://github.com/$PUBLIC_RELEASE_REPO/releases/latest/download/update.json"
+
+    const val MANIFEST_SECONDARY_URL =
+        "https://raw.githubusercontent.com/$PUBLIC_RELEASE_REPO/cozyting-link/update.json"
 
     /** 兜底源：公开仓库 GitHub Releases 列表 API（返回最近 30 版，支持跨版本区间日志聚合）。 */
     const val RELEASES_FALLBACK_API_URL =
