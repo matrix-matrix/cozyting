@@ -131,44 +131,11 @@ class DeskActivity:Activity() {
 
     private fun chooseOutput(choice: OutputChoice) {
         if (isFinishing || !hasWindowFocus() || !DeskLink.canControl || requested != null) return
-        val from = selectedOutput() ?: return
-        if (DeskLink.state.optBoolean("busy") || DeskLink.recovering || choice == from) return
-        if (choice == OutputChoice.BOTH && (!DeskLink.canMix || DeskLink.mode == 2)) return
-        if (choice == OutputChoice.PC && !DeskLink.pcLive && !DeskLink.state.optBoolean("ready",true)) {
-            Toast.makeText(this, R.string.route_pc_no_sink, Toast.LENGTH_LONG).show()
-            return
+        if (RouteControls.choose(this, choice, beginPhone = ::beginPhone)) {
+            requested = choice
+            waitUntil = SystemClock.elapsedRealtime() + 18000
+            signature = ""
         }
-        if (from == OutputChoice.PHONE && choice == OutputChoice.BOTH && CastService.paused) {
-            Toast.makeText(this, R.string.route_paused, Toast.LENGTH_LONG).show()
-            return
-        }
-        requested = choice
-        waitUntil = SystemClock.elapsedRealtime() + 18000
-        DeskLink.invitation = ""
-        DeskLink.service?.refreshNotice()
-        signature = ""
-        when (from.transitionTo(choice)) {
-            OutputChoice.Transition.KEEP -> Unit
-            OutputChoice.Transition.START_PC -> command("start")
-            OutputChoice.Transition.STOP_PC -> command("output","virtual" to false)
-            OutputChoice.Transition.START_PHONE -> beginPhone(false)
-            OutputChoice.Transition.RELEASE_TO_PHONE -> DeskLink.requestRelease { beginPhone(false) }
-            OutputChoice.Transition.YIELD_TO_PC -> DeskLink.castAction?.invoke("yield")
-            OutputChoice.Transition.STOP_PHONE -> stopPhone()
-            OutputChoice.Transition.JOIN -> {
-                if (CastService.running.get()) DeskLink.castAction?.invoke("mix") else beginPhone(true)
-            }
-            OutputChoice.Transition.HAND_BACK -> DeskLink.castAction?.invoke("requestBack")
-            OutputChoice.Transition.KEEP_PC -> DeskLink.castAction?.invoke("pcOnly")
-            OutputChoice.Transition.STOP_BOTH -> {
-                DeskLink.castAction?.invoke("bothLocal")
-                if (!DeskLink.state.optBoolean("routes")) command("output","virtual" to false)
-            }
-        }
-    }
-
-    private fun stopPhone() {
-        startService(Intent(this, CastService::class.java).setAction(CastService.ACTION_STOP))
     }
 
     private fun trimDialog(room:JSONObject,delay:Int){
@@ -211,13 +178,17 @@ class DeskActivity:Activity() {
             if(DeskLink.service==null)button(current,"搜索电脑",true){DeskLink.start(this,true)}
         }else{
             if(!DeskLink.online && DeskLink.service==null)
-                button(current,"重新连接",true){DeskLink.start(this,true)}
+                button(current,"重新连接",true) {
+                    // Explicit reconnect reverses the existing "disconnect" preference.
+                    prefs.edit().putBoolean("enabled",true).apply()
+                    DeskLink.start(this,true)
+                }
             if(DeskLink.invitation.isNotEmpty())label(current,DeskLink.invitation,15f,true)
             if(DeskLink.online && DeskLink.canControl){
                 val selected = selectedOutput()
                 val waiting = requested != null || DeskLink.recovering || s.optBoolean("busy") || selected == null
                 val allowMix = DeskLink.canMix && DeskLink.mode != 2
-                current.addOutputChoices(palette, selected, waiting, allowMix, ::chooseOutput)
+                current.addOutputChoices(palette, RouteControls.live(), waiting, choose = ::chooseOutput)
                 val hint = when {
                     requested != null -> R.string.route_busy
                     waiting -> R.string.route_wait

@@ -6,9 +6,13 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
-import com.cozyting.app.CastService
 import com.cozyting.app.QuickCastPanelActivity
-import com.cozyting.app.link.DeskActivity
+import android.view.View
+import android.widget.TextView
+import android.widget.FrameLayout
+import com.cozyting.app.R
+import com.cozyting.app.link.OutputChoice
+import com.cozyting.app.link.RouteControls
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,47 +49,75 @@ class SessionNoticeTest {
 
     private fun startCast() = hub.startCast(phone, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK, playing)
     private fun startLink() = hub.startDesktop(pc, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE, linked)
-    private fun action(n: Notification, i: Int) = shadowOf(n.actions[i].actionIntent).savedIntent.action
+    private val ids = listOf(R.id.notice_phone, R.id.notice_second)
+    private fun assertRoutes(n: Notification, linked: Boolean, phoneOn: Boolean?, pcOn: Boolean?) {
+        assertTrue(n.actions.isNullOrEmpty())
+        assertEquals(QuickCastPanelActivity::class.java.name, shadowOf(n.contentIntent).savedIntent.component?.className)
+        @Suppress("DEPRECATION")
+        for (rv in listOf(n.contentView, n.bigContentView)) {
+            val root = requireNotNull(rv).apply(phone, FrameLayout(phone))
+            val visible = ids.map { root.findViewById<TextView>(it) }.filter { it.visibility == View.VISIBLE }
+            assertEquals(2, visible.size)
+            assertEquals(2, (root as android.widget.LinearLayout).childCount)
+            val heading = root.findViewById<TextView>(R.id.notice_heading)
+            assertEquals(n.extras.getCharSequence(Notification.EXTRA_TITLE).toString(), heading.text.toString())
+            assertTrue(heading.isClickable)
+            assertEquals(2, root.findViewById<android.widget.LinearLayout>(R.id.notice_switches).childCount)
+            val context = com.cozyting.app.ui.AppLocaleManager.localizedContext(phone)
+            val labels = if (!linked) listOf(R.string.notice_phone_route, R.string.notice_local_route)
+                else listOf(when (phoneOn) { true -> R.string.route_phone_on; false -> R.string.route_phone_off; null -> R.string.route_phone_pending },
+                            when (pcOn) { true -> R.string.route_pc_on; false -> R.string.route_pc_off; null -> R.string.route_pc_pending })
+            assertEquals(labels.map { context.getString(it) }, visible.map { it.contentDescription.toString().substringBeforeLast(" · ") })
+            assertTrue(visible.all { it.isClickable && !it.contentDescription.isNullOrBlank() })
+            val chosen = visible.filter { it.text.toString().startsWith("✓") }
+            assertEquals(listOfNotNull(
+                if (phoneOn == true) R.id.notice_phone else null,
+                if (pcOn == true || (!linked && phoneOn == false)) R.id.notice_second else null
+            ), chosen.map { it.id })
+            root.measure(View.MeasureSpec.makeMeasureSpec(236, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(900, View.MeasureSpec.AT_MOST))
+            root.layout(0, 0, root.measuredWidth, root.measuredHeight)
+            assertTrue(visible.all { it.width > 0 && it.height > 0 })
+        }
+    }
 
     @Test fun deskThenCastAndBackToRemote() {
-        startLink()
-        assertEquals(DeskActivity::class.java.name, shadowOf(one().contentIntent).savedIntent.component?.className)
+        val pcOnly = linked.copy(mixing = false, receiving = false)
+        hub.startDesktop(pc, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE, pcOnly)
+        assertRoutes(one(), true, false, true)
         startCast()
-        val n = one()
-        assertEquals(3, n.actions.size)
-        assertEquals(QuickCastPanelActivity::class.java.name, shadowOf(n.contentIntent).savedIntent.component?.className)
-        assertEquals("back", action(n, 0))
-        assertEquals(CastService.ACTION_PAUSE, action(n, 1))
-        assertEquals(CastService.ACTION_STOP, action(n, 2))
+        hub.updateDesktop(pc, linked)
+        assertRoutes(one(), true, true, true)
         hub.finish(phone)
+        hub.updateDesktop(pc, pcOnly)
         hub.updateCast(phone, playing.copy(paused = true))
-        assertEquals(listOf("toggle", "disconnect"), one().let { listOf(action(it, 0), action(it, 1)) })
+        assertRoutes(one(), true, false, true)
         hub.finish(pc)
         assertTrue(manager.activeNotifications.isEmpty())
     }
 
     @Test fun castThenDeskAndBackToCast() {
         startCast()
+        assertRoutes(one(), false, true, false)
         startLink()
-        assertEquals("back", action(one(), 0))
+        assertRoutes(one(), true, true, true)
         hub.updateCast(phone, playing.copy(paused = true))
         hub.finish(pc)
         hub.updateDesktop(pc, linked.copy(pcLive = false))
-        assertEquals(CastService.ACTION_RESUME, action(one(), 1))
-        assertNull(one().extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+        assertRoutes(one(), false, true, false)
         hub.finish(phone)
         assertEquals(0, manager.activeNotifications.size)
     }
 
-    @Test fun deskAndCastUpdatesOnlyReplaceTheSharedCard() {
+    @Test fun invitationAndBusyHandoffsDoNotCreateExtraCards() {
         startLink()
         startCast()
         hub.updateDesktop(pc, linked.copy(suspended = true))
-        assertEquals("resumeTransfer", action(one(), 1))
-        hub.updateDesktop(pc, linked.copy(mixing = false, invitation = "Request"))
+        assertRoutes(one(), true, true, true)
+        hub.updateDesktop(pc, linked.copy(receiving = false, invitation = "Request"))
         val n = one()
-        assertEquals(DeskActivity::class.java.name, shadowOf(n.actions[0].actionIntent).savedIntent.component?.className)
-        assertTrue(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString().contains("Request"))
+        assertRoutes(n, true, null, null)
+        assertEquals("Request", n.extras.getCharSequence(Notification.EXTRA_TEXT))
         assertEquals("Reader", n.extras.getCharSequence(Notification.EXTRA_TITLE))
         hub.finish(pc)
         hub.finish(phone)
@@ -99,7 +131,99 @@ class SessionNoticeTest {
         hub.startCast(next, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION, playing.copy(paused = true))
         hub.finish(phone)
         hub.updateCast(phone, playing)
-        assertEquals(CastService.ACTION_RESUME, action(one(), 1))
+        assertRoutes(one(), false, true, false)
+        assertFalse(one().extras.getCharSequence(Notification.EXTRA_SUB_TEXT).isNullOrBlank())
         hub.finish(next)
+    }
+
+    @Test fun offlineDeskAndReconnectionReuseSameNotification() {
+        val idle = linked.copy(pcLive = false, mixing = false, receiving = false)
+        hub.startDesktop(pc, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE, idle)
+        assertRoutes(one(), true, false, false)
+        hub.updateDesktop(pc, idle.copy(online = false))
+        assertRoutes(one(), false, false, false)
+        startCast()
+        assertRoutes(one(), false, true, false)
+        hub.updateDesktop(pc, idle)
+        assertRoutes(one(), true, true, false)
+        hub.updateDesktop(pc, idle.copy(canControl = false))
+        assertRoutes(one(), false, true, false)
+        hub.finish(pc)
+        hub.finish(phone)
+    }
+
+    @Test fun offlineLocalShortcutCanBeDismissedAndReused() {
+        startCast()
+        hub.keepPhoneShortcut()
+        hub.finish(phone)
+        assertRoutes(one(), false, false, false)
+        assertEquals(0, one().flags and Notification.FLAG_ONGOING_EVENT)
+        startCast()
+        assertRoutes(one(), false, true, false)
+        hub.finish(phone)
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test fun actionIntentsRequireMatchingConnectionAndOutput() {
+        val opts = RouteControls.state(false,false,true,true,true,false,false,false,true,true)
+        val start = NoticeRoutes.shortcut(phone, opts, OutputChoice.PHONE)
+        val saved = shadowOf(start).savedIntent
+        assertEquals(QuickCastPanelActivity::class.java.name, saved.component?.className)
+        assertTrue(start.isImmutable)
+        assertTrue(opts.matches(saved))
+        assertFalse(opts.copy(linked = false).matches(saved))
+        assertFalse(opts.copy(selected = OutputChoice.LOCAL).matches(saved))
+        val stop = NoticeRoutes.shortcut(phone, opts, OutputChoice.LOCAL)
+        assertEquals(RouteReceiver::class.java.name, shadowOf(stop).savedIntent.component?.className)
+        assertTrue(stop.isImmutable)
+        assertEquals(OutputChoice.LOCAL, RouteControls.read(shadowOf(stop).savedIntent))
+        assertNull(RouteControls.read(Intent()))
+    }
+
+    @Test @Config(qualifiers = "night")
+    fun darkShadeHasOneTitleAndOneRowWithLightText() {
+        val pcOnly = linked.copy(mixing = false, receiving = false)
+        hub.startDesktop(pc, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE, pcOnly)
+        val n = one()
+        @Suppress("DEPRECATION")
+        for (rv in listOf(n.contentView,n.bigContentView)) {
+            val root = rv.apply(phone, FrameLayout(phone)) as android.widget.LinearLayout
+            assertEquals(android.widget.LinearLayout.VERTICAL, root.orientation)
+            assertEquals(2, root.childCount)
+            val switches = root.findViewById<android.widget.LinearLayout>(R.id.notice_switches)
+            assertEquals(android.widget.LinearLayout.HORIZONTAL, switches.orientation)
+            assertEquals(2, switches.childCount)
+            val dp = phone.resources.displayMetrics.density
+            root.measure(View.MeasureSpec.makeMeasureSpec((286*dp).toInt(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec((48*dp).toInt(), View.MeasureSpec.AT_MOST))
+            assertTrue(root.measuredHeight <= 43*dp+1)
+            for (id in ids + R.id.notice_heading) {
+                val button = root.findViewById<TextView>(id)
+                assertTrue(android.graphics.Color.luminance(button.currentTextColor) > 0.8f)
+                assertEquals(1,button.maxLines)
+            }
+        }
+        hub.finish(pc)
+    }
+
+    @Test fun headerFollowsTheActualSenderAndCountsSelectedRooms() {
+        val direct = playing.copy(copy = playing.copy.copy(receiverNames = listOf("Bedroom")))
+        val group = linked.copy(roomNames = listOf("Kitchen", "Studio"))
+        assertEquals("Reader → Bedroom", hub.heading(phone, direct, null))
+        val combined = hub.heading(phone, direct, group)
+        assertTrue(combined.contains("Reader") && combined.contains("Kitchen") && combined.contains("2"))
+        assertFalse(combined.contains("Bedroom"))
+        assertTrue(hub.heading(phone, null, group.copy(mixing=false)).contains("Kitchen"))
+        assertEquals("Reader → Bedroom", hub.heading(phone, direct, group.copy(online=false)))
+    }
+
+    @Test fun disabledMixAndRecoveryNeverInitiateCapture() {
+        val opts = RouteControls.state(true,false,true,true,false,false,false,false,false,true)
+        assertEquals(R.string.route_block, opts.block(OutputChoice.BOTH))
+        assertEquals(R.string.route_wait, opts.copy(busy = true).block(OutputChoice.LOCAL))
+        assertEquals(R.string.route_paused, opts.copy(paused = true, mixAllowed = true).block(OutputChoice.BOTH))
+        assertTrue(opts.needsForeground(OutputChoice.BOTH))
+        assertFalse(opts.needsForeground(OutputChoice.LOCAL))
+        assertEquals(R.string.route_pc_no_sink, opts.copy(pcReady=false).block(OutputChoice.PC))
     }
 }

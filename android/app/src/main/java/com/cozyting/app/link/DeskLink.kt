@@ -177,6 +177,15 @@ internal class DeskService:Service(){
         recovering = DeskLink.recovering,
         invitation = DeskLink.invitation,
         connectionStatus = DeskLink.status,
+        receiving = DeskLink.state.optBoolean("receiving"),
+        mixAllowed = DeskLink.canMix && DeskLink.mode != 2,
+        busy = DeskLink.state.optBoolean("busy"),
+        pcReady = DeskLink.state.optBoolean("ready", true),
+        roomNames = if (DeskLink.pcLive && DeskLink.canControl) DeskLink.state.rooms()
+            .filter { it.optBoolean("on") && it.optString("phase") != "idle" }
+            .sortedBy { it.optString("phase") != "streaming" }
+            .map { it.optString("name").takeUnless { name -> name == it.optString("id") }.orEmpty() }
+        else emptyList(),
     )
     fun refreshNotice(){
         if (!live) return
@@ -284,6 +293,7 @@ internal class DeskService:Service(){
     private fun lost(){
         DeskLink.afterRelease=null;DeskLink.invitation=""
         if(DeskLink.relay)DeskLink.castAction?.invoke("lost")
+        refreshNotice()
     }
     private fun localState():JSONObject{
         val direct=CastService.running.get() && !DeskLink.relay
@@ -330,6 +340,7 @@ internal class DeskService:Service(){
             "state"->{
                 DeskLink.state=msg
                 if(DeskLink.relay)DeskLink.castAction?.invoke("sync")
+                refreshNotice()
                 return
             }
             "releaseOK"->{val go=DeskLink.afterRelease;DeskLink.afterRelease=null;go?.invoke();return}

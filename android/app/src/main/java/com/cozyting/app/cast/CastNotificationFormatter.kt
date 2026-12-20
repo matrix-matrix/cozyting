@@ -5,14 +5,8 @@ import com.cozyting.app.R
 import com.cozyting.app.capture.CaptureScopeMode
 import org.json.JSONObject
 
-/**
- * 投送前台常驻通知文案格式化器（纯逻辑，零 Android Framework 依赖，供单测直接覆盖）。
- *
- * 设计原则（方案 2）：
- * - 标题直指状态与音源名（如「正在投送 · 汽水音乐」），不再暴露「无感/选定 App/配置延迟/E2E估」等工程术语；
- * - 锁屏/收起态严格单行定长：1 台直接显示真实音箱名；≥ 2 台统一用简洁计数（如「2 台设备同步播放」），
- *   仅在存在重连或断开设备时聚合提醒异常数量；
- * - 下拉展开态（BigTextStyle）列出具体设备清单，异常设备置顶，最多显示 5 台并折叠余量。
+/** Builds the source, status and receiver list for the compact notification.
+ * Keep device names separate from technical addresses and legacy fallback text.
  */
 object CastNotificationFormatter {
     const val MAX_EXPANDED_DEVICES = 5
@@ -47,7 +41,6 @@ object CastNotificationFormatter {
         val partConnecting: (Int) -> String,
         val statusLabel: (ReceiverStatus) -> String,
         val moreDevices: (Int) -> String,
-        val collapsedWithTapHint: (String) -> String = { "$it · 点击打开控制卡" },
     ) {
         companion object {
             val DEFAULT_ZH = Strings(
@@ -72,7 +65,6 @@ object CastNotificationFormatter {
                 partConnecting = { "${it} 台连接中" },
                 statusLabel = { it.labelZh },
                 moreDevices = { "…等共 $it 台设备" },
-                collapsedWithTapHint = { "$it · 点击打开控制卡" },
             )
 
             fun fromContext(context: Context): Strings = Strings(
@@ -105,7 +97,6 @@ object CastNotificationFormatter {
                     }
                 },
                 moreDevices = { context.getString(R.string.cast_notif_more_devices, it) },
-                collapsedWithTapHint = { context.getString(R.string.cast_notif_tap_to_control, it) },
             )
         }
     }
@@ -120,6 +111,7 @@ object CastNotificationFormatter {
         val title: String,
         val collapsedText: String,
         val expandedText: String?,
+        val receiverNames: List<String> = emptyList(),
     )
 
     fun format(
@@ -151,6 +143,8 @@ object CastNotificationFormatter {
             title = title,
             collapsedText = collapsed,
             expandedText = expanded,
+            receiverNames = receivers.sortedBy { it.status != ReceiverStatus.PLAYING }
+                .map { if (it.displayName == it.ip) "" else it.displayName },
         )
     }
 
@@ -198,7 +192,7 @@ object CastNotificationFormatter {
                 ReceiverStatus.CONNECTING -> strings.singleConnecting(only.displayName)
                 ReceiverStatus.PAUSED, ReceiverStatus.PLAYING -> only.displayName
             }
-            return strings.collapsedWithTapHint(base)
+            return base
         }
         val total = receivers.size
         val errorCount = receivers.count { it.status == ReceiverStatus.ERROR }
@@ -219,7 +213,7 @@ object CastNotificationFormatter {
             connectingCount > 0 -> strings.multiAbnormal(total, strings.partConnecting(connectingCount))
             else -> strings.multiSynced(total)
         }
-        return strings.collapsedWithTapHint(base)
+        return base
     }
 
     private fun formatExpanded(receivers: List<ReceiverSnapshot>, strings: Strings): String? {

@@ -1,14 +1,14 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.0) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.1) · [Build instructions](docs/link/build.md)
 
 Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
-[Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.9.14+smart.15 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Link-Android-0.9.14-smart15-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/SHA256SUMS.txt)
+[Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.9.14+smart.17 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Link-Android-0.9.14-smart17-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/SHA256SUMS.txt)
 
 The Windows installer is unsigned. Verify the file against the published SHA-256 checksum before installing.
 
-On Android, one ongoing notification covers casting and PC control. Tap the gear on the home screen or notification panel to open PC settings. [See the phone controls](docs/link/android.md#图标和电脑协同入口).
+With PC control connected, the Android notification has two switches. Tap **Phone** or **PC** to switch that source between casting and local playback. A blue check means casting. The first line shows playback status, source and receiver. Tap the title to open the four-choice panel. Without PC control, the two options are **Cast phone** and **Play locally**. Tap the gear on the home screen or notification panel to open PC settings. [See the phone controls](docs/link/android.md#图标和电脑协同入口).
 
 ## Getting started
 

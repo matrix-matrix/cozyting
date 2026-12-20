@@ -6,6 +6,24 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OutputChoiceTest {
+    @Test fun eitherButtonFlipsExactlyOneOutputAndCanUndoIt() {
+        for (from in OutputChoice.entries) {
+            val phone = from.togglePhone()
+            val pc = from.togglePc()
+            assertEquals(!from.phone, phone.phone)
+            assertEquals(from.pc, phone.pc)
+            assertEquals(from.phone, pc.phone)
+            assertEquals(!from.pc, pc.pc)
+            assertEquals(from, phone.togglePhone())
+            assertEquals(from, pc.togglePc())
+            assertEquals(phone.togglePc(), pc.togglePhone())
+            val state = RouteControls(true, from, false, true, true, false, from.pc)
+            assertEquals(listOf(BOTH,PC,PHONE,LOCAL), state.panelKeys.map { it.target })
+            assertEquals(listOf(PHONE,LOCAL), state.copy(linked = false).panelKeys.map { it.target })
+            assertEquals(listOf(phone, pc), state.keys.map { it.target })
+            assertEquals(listOf(from.phone, from.pc), state.keys.map { it.active })
+        }
+    }
     @Test fun fourStatesAreDistinct() {
         assertEquals(LOCAL,OutputChoice.current(false,false,false,false))
         assertEquals(PC,OutputChoice.current(false,true,false,false))

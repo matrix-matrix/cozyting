@@ -2,15 +2,15 @@
 
 **手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。
 
-[**下载安装包**](#下载) · [四种播放去向](#一起播放) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
+[**下载安装包**](#下载) · [四种播放去向](#一起播放) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
 
 ## 下载
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.0 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Windows-0.7.0-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.9.14+smart.15 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Link-Android-0.9.14-smart15-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Windows-0.7.0-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Android-smart15-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.0) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/SHA256SUMS.txt) |
+| Windows | [下载 0.7.0 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Windows-0.7.0-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.9.14+smart.17 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Link-Android-0.9.14-smart17-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Windows-0.7.0-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/CozyTing-Android-smart17-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.1) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.1/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
 
@@ -81,7 +81,15 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 3. 想投番茄同时在手机听其他声音，可在 Android 13 及以上选择「无感模式 → 单 App 隔离」。先按引导完成本机无线调试配对，再选「番茄免费小说」和「智能」静音策略。需要自动跟随正在播放的应用时，再开启通知使用权。
 4. 在桌面、锁屏或其他应用中按音量键，先试「后台音量键控制音箱」。部分系统优先调手机，可另开「投送音量键辅助」。**侧键调当前音箱组总音量，单个房间用分音量滑块。**
 
-**通知与快捷入口**　手机投送和电脑协同共用一张常驻通知。点通知正文调整设备和音量，或在手机首页和快捷面板点「电脑协同」进入遥控与混音设置。[查看手机界面](docs/link/android.md#图标和电脑协同入口) · [通知栏操作](docs/link/android.md#通知栏怎么用)
+**通知栏怎样切换播放去向**
+
+第一行显示投送状态、音源和接收设备，下面一排是两个开关。点标题可以打开快捷面板。
+
+<p><img src="docs/link/notification-dark.png" width="380" alt="深色通知栏中的手机与电脑独立开关"></p>
+
+- **已连接电脑并允许遥控**　通知只有「手机」和「电脑」两个开关。蓝色加对勾表示该端正在投送。想让电脑留在音箱、手机恢复本地播放，点「手机 · 投送」即可。再点「手机 · 本地」可重新混音。
+- **手机单独使用**　通知显示「手机投送」和「手机本地」。从通知切回本地后，采音停止，快捷通知可以划掉。
+- **查看完整面板**　点通知标题。连接电脑时面板保留四种播放去向和小字说明，可调设备音量、暂停或恢复投送。点齿轮进入电脑协同设置。[查看手机界面](docs/link/android.md#图标和电脑协同入口) · [通知栏操作](docs/link/android.md#通知栏怎么用)
 
 ## 手动和自动授权
 

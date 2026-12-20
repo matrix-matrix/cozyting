@@ -46,6 +46,11 @@ import com.cozyting.app.capture.PrefsTargetAppStore
 import com.cozyting.app.capture.shell.PairingNotificationGuide
 import com.cozyting.app.capture.shell.WirelessDebugGuideActivity
 import com.cozyting.app.cast.CastRouteSelection
+import com.cozyting.app.link.DeskLink
+import com.cozyting.app.link.OutputChoice
+import com.cozyting.app.link.RouteControls
+import com.cozyting.app.link.addOutputChoices
+import com.cozyting.app.link.rooms
 import com.cozyting.app.cast.CastRouteSelection.Effect
 import com.cozyting.app.cast.CastRouteSelection.Kind
 import com.cozyting.app.cast.NowPlayingInfo
@@ -151,6 +156,12 @@ class QuickCastPanelActivity : Activity() {
     private var draggingSpeakerVolume = false
     private var pendingDeviceListRender = false
     private var pendingStart: Intent? = null
+    private lateinit var choices: LinearLayout
+    private lateinit var transfer: TextView
+    private var displayed: Pair<RouteControls, Boolean>? = null
+    private var awaiting: OutputChoice? = null
+    private var expires = 0L
+    private var pendingTap: Intent? = null
     private var discoverInFlight = false
     private var refreshSpinnerAnim: ObjectAnimator? = null
     private var volumeConfirmDialog: Dialog? = null
@@ -162,11 +173,13 @@ class QuickCastPanelActivity : Activity() {
     private val poll = object : Runnable {
         override fun run() {
             syncRemoteKeys()
+            updateChoices()
             if (CastService.running.get()) {
                 castRequested = false
                 stopRequested = false
             }
             if (!CastService.running.get() && !castRequested && CastService.lastFailMessage.isNotBlank()) {
+                awaiting = null
                 showAlert(CastService.lastFailMessage)
                 CastService.lastFailMessage = ""
                 if (routeState.selectedSpeakerIds.isNotEmpty()) {
@@ -203,6 +216,7 @@ class QuickCastPanelActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         actionBar?.hide()
+        if (savedInstanceState == null) pendingTap = intent.takeIf { RouteControls.read(it) != null }
         AppLog.init(applicationContext)
         targetStore = PrefsTargetAppStore(this)
         deviceStore = PrefsDiscoveredDeviceStore(this)
@@ -270,9 +284,35 @@ class QuickCastPanelActivity : Activity() {
         nowPlayingTracker?.refresh()
         bindNowPlaying()
         renderDevices()
+        updateChoices()
+        consumeTap()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pendingTap = intent.takeIf { RouteControls.read(it) != null }
+        consumeTap()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) consumeTap()
+    }
+
+    private fun consumeTap() {
+        val tap = pendingTap ?: return
+        if (!hasWindowFocus() || dismissing || isFinishing || isDestroyed || !::choices.isInitialized) return
+        pendingTap = null
+        val target = RouteControls.read(tap) ?: return
+        if (!RouteControls.live().matches(tap)) {
+            showAlert(getString(R.string.notice_route_changed))
+            return
+        }
+        chooseRoute(target, tap)
     }
 
     override fun onPause() {
+        pendingTap = null
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(false)
         volumeKeyController.cancel()
         super.onPause()
@@ -327,6 +367,8 @@ class QuickCastPanelActivity : Activity() {
                 castRequested = false
                 routeState = CastRouteSelection.selectThisDevice(routeState).state
                 renderDevices()
+                awaiting = null
+                updateChoices()
                 showAlert(getString(R.string.main_status_projection_cancelled))
             }
         } else if (requestCode == REQ_APP_PICKER) {
@@ -391,7 +433,6 @@ class QuickCastPanelActivity : Activity() {
         val cardMaxW = dp(360)
         val screenW = resources.displayMetrics.widthPixels
         val cardW = (screenW - dp(48)).coerceAtMost(cardMaxW).coerceAtLeast(dp(280))
-        val maxDeviceListH = (resources.displayMetrics.heightPixels * 0.44f).toInt().coerceAtLeast(dp(220))
 
         val cardFill = when {
             palette.isDark && supportsBlur -> Color.argb(148, 18, 24, 36)
@@ -520,6 +561,12 @@ class QuickCastPanelActivity : Activity() {
         volRow.addView(volumePctView)
         card.addView(volRow)
 
+        choices = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(10))
+        }
+        card.addView(choices)
+
         // 3. 输出设备标题栏（样式 B：左标题 + 右计数/恢复上次/刷新按钮）
         val deviceHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -544,6 +591,24 @@ class QuickCastPanelActivity : Activity() {
             ).apply { marginEnd = dp(6) }
         }
         deviceHeader.addView(deviceCountView)
+        transfer = TextView(this).apply {
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(palette.accentBright)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+            isFocusable = true
+            setOnClickListener {
+                if (CastService.running.get()) {
+                    if (DeskLink.relay && DeskLink.suspended && !CastService.paused) {
+                        DeskLink.castAction?.invoke("suspend")
+                    } else {
+                        val action = if (CastService.paused) CastService.ACTION_RESUME else CastService.ACTION_PAUSE
+                        startService(Intent(this@QuickCastPanelActivity, CastService::class.java).setAction(action))
+                    }
+                }
+            }
+        }
+        deviceHeader.addView(transfer)
 
         restoreLastBtn = TextView(this).apply {
             text = getString(R.string.main_restore_last_speakers)
@@ -587,19 +652,7 @@ class QuickCastPanelActivity : Activity() {
         deviceList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        val listScroll = object : ScrollView(this) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                super.onMeasure(
-                    widthMeasureSpec,
-                    MeasureSpec.makeMeasureSpec(maxDeviceListH, MeasureSpec.AT_MOST),
-                )
-            }
-        }.apply {
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            addView(deviceList)
-        }
-        card.addView(listScroll)
+        card.addView(deviceList)
 
         // 按需轻量提示条
         alertBanner = LinearLayout(this).apply {
@@ -628,8 +681,70 @@ class QuickCastPanelActivity : Activity() {
         alertBanner.addView(alertText)
         card.addView(alertBanner)
 
-        scrim.addView(card)
+        // Scroll the entire card on a small display instead of clipping the new rows.
+        val viewport = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            layoutParams = FrameLayout.LayoutParams(cardW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
+                setMargins(0, dp(20), 0, dp(20))
+            }
+            addView(card, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        }
+        scrim.addView(viewport)
         setContentView(scrim)
+        updateChoices()
+    }
+
+    private fun updateChoices() {
+        if (!::choices.isInitialized) return
+        val controls = RouteControls.live()
+        if (awaiting != null && (awaiting == controls.selected || android.os.SystemClock.elapsedRealtime() > expires)) {
+            if (awaiting != controls.selected) showAlert(getString(R.string.route_failed))
+            awaiting = null
+        }
+        transfer.visibility = if (CastService.running.get()) View.VISIBLE else View.GONE
+        transfer.setText(if (CastService.paused || DeskLink.suspended) R.string.cast_action_resume else R.string.cast_action_pause)
+        val waiting = awaiting != null || pendingStart != null || castRequested
+        if (displayed == (controls to waiting)) return
+        displayed = controls to waiting
+        choices.removeAllViews()
+        choices.addOutputChoices(palette, controls, waiting, compact = true) { chooseRoute(it) }
+    }
+
+    private fun chooseRoute(target: OutputChoice, tap: Intent? = null) {
+        if (dismissing || !hasWindowFocus() || awaiting != null || castRequested || pendingStart != null) return
+        val controls = RouteControls.live()
+        if (controls.selected == target) return
+        controls.block(target)?.let { showAlert(getString(it)); return }
+        val needStart = controls.needsForeground(target) && !CastService.running.get()
+        val pcRooms = if (controls.linked) DeskLink.state.rooms().filter { it.optBoolean("on") }
+            .map { it.optString("id") }.filter { it.isNotBlank() } else emptyList()
+        val speakers = CastRouteSelection.resolveRestorableSpeakerIds(
+            routeState.devices, pcRooms.ifEmpty { lastSelectedSpeakerIds }
+        ).toSet()
+        // Never release a playing PC and silently cast to a different room.
+        if (needStart && (speakers.isEmpty() || !speakers.containsAll(pcRooms))) {
+            showAlert(getString(R.string.notice_pick_receiver))
+            if (!discoverInFlight) discover(forceRefreshNames = false)
+            return
+        }
+        val started = RouteControls.choose(this, target, tap, keepShortcut = true) { mix ->
+            if (!dismissing && !isFinishing && !isDestroyed && hasWindowFocus() &&
+                    !CastService.running.get() && controls.linked == DeskLink.canControl &&
+                    (!mix || DeskLink.canMix && DeskLink.mode != 2)) {
+                var next = CastRouteSelection.selectThisDevice(routeState).state
+                speakers.forEach { id -> next = CastRouteSelection.setSpeakerChecked(next, id, true).state }
+                routeState = next
+                rememberSelectedSpeakers(speakers)
+                renderDevices()
+                startCastTo(speakers, mix)
+            }
+        }
+        if (started && (!needStart || castRequested || pendingStart != null || controls.selected == OutputChoice.PC)) {
+            awaiting = target
+            expires = android.os.SystemClock.elapsedRealtime() + 18000
+            updateChoices()
+        }
     }
 
     private fun scheduleEnterAnimation() {
@@ -760,8 +875,9 @@ class QuickCastPanelActivity : Activity() {
         } else {
             getString(R.string.main_multiroom_support)
         }
-        visible.forEachIndexed { idx, d ->
-            deviceList.addView(deviceRow(d, isLast = idx == visible.lastIndex))
+        val speakers = visible.filter { it.kind != Kind.THIS_DEVICE }
+        speakers.forEachIndexed { idx, d ->
+            deviceList.addView(deviceRow(d, isLast = idx == speakers.lastIndex))
         }
         suppressRoute = false
         val stats = runCatching { JSONObject(CastService.lastStats) }.getOrNull()

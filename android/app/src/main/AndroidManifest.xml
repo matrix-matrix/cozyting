@@ -40,6 +40,7 @@
         android:usesCleartextTraffic="true"
         tools:targetApi="33">
         <activity android:name=".link.DeskActivity" android:exported="false" android:launchMode="singleTop" />
+        <receiver android:name=".cast.RouteReceiver" android:exported="false" />
         <service android:name=".link.DeskService" android:foregroundServiceType="connectedDevice" android:exported="false" />
         <service android:name=".link.DeskTileService" android:exported="true"
             android:icon="@drawable/ic_stat_miplay" android:label="@string/desktop_link"

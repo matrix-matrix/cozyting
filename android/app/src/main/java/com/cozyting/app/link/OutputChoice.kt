@@ -1,6 +1,5 @@
 package com.cozyting.app.link
 
-import android.content.Context
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
@@ -11,11 +10,14 @@ import com.cozyting.app.R
 import com.cozyting.app.ui.UiComponents
 import com.cozyting.app.ui.UiPalette
 
-internal enum class OutputChoice(val title: Int, val detail: Int) {
-    BOTH(R.string.route_mix, R.string.route_mix_detail),
-    PC(R.string.route_pc, R.string.route_pc_detail),
-    PHONE(R.string.route_phone, R.string.route_phone_detail),
-    LOCAL(R.string.route_local, R.string.route_local_detail);
+internal enum class OutputChoice(val title: Int, val detail: Int, val phone: Boolean, val pc: Boolean) {
+    BOTH(R.string.route_mix, R.string.route_mix_detail, true, true),
+    PC(R.string.route_pc, R.string.route_pc_detail, false, true),
+    PHONE(R.string.route_phone, R.string.route_phone_detail, true, false),
+    LOCAL(R.string.route_local, R.string.route_local_detail, false, false);
+
+    fun togglePhone() = from(!phone, pc)
+    fun togglePc() = from(phone, !pc)
 
     enum class Transition {
         KEEP, START_PC, STOP_PC, RELEASE_TO_PHONE, START_PHONE, YIELD_TO_PC,
@@ -37,6 +39,8 @@ internal enum class OutputChoice(val title: Int, val detail: Int) {
     }
 
     companion object {
+        private fun from(phone: Boolean, pc: Boolean) = entries.first { it.phone == phone && it.pc == pc }
+
         fun current(phone: Boolean, desktop: Boolean, relay: Boolean, receiving: Boolean): OutputChoice? {
             // Never highlight an unacknowledged handoff as an active route.
             if (relay || receiving) return if (phone && desktop && relay && receiving) BOTH else null
@@ -50,24 +54,30 @@ internal enum class OutputChoice(val title: Int, val detail: Int) {
     }
 }
 
-/** A single selection shared by the phone and PC. Each tile is one accessibility target. */
+/** The notification has independent switches. In-app panels keep explicit destinations. */
+internal data class RouteKey(val title: Int, val detail: Int, val active: Boolean, val target: OutputChoice?)
+
 internal fun LinearLayout.addOutputChoices(
-    palette: UiPalette, selected: OutputChoice?, waiting: Boolean,
-    allowMix: Boolean, choose: (OutputChoice) -> Unit,
+    palette: UiPalette, controls: RouteControls, waiting: Boolean, compact: Boolean = false,
+    choose: (OutputChoice) -> Unit,
 ) {
     val ctx = context
     fun dp(value: Int) = UiComponents.dp(ctx, value)
-    for (pair in OutputChoice.entries.chunked(2)) {
+    for ((rowIndex, pair) in controls.panelKeys.chunked(2).withIndex()) {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
-        addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        pair.forEachIndexed { index, choice ->
-            val checked = selected == choice
-            val available = !waiting && (choice != OutputChoice.BOTH || allowMix || checked)
+        addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = if (compact && rowIndex == 0) 0 else dp(if (compact) 6 else 8)
+        })
+        pair.forEachIndexed { index, key ->
+            val choice = requireNotNull(key.target)
+            val checked = key.active
+            val available = !waiting && !controls.busy && (choice != OutputChoice.BOTH || controls.mixAllowed || checked)
             val tile = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(6), dp(10), dp(6), dp(10))
-                minimumHeight = dp(70)
+                val vertical = dp(if (compact) 6 else 10)
+                setPadding(dp(6), vertical, dp(6), vertical)
+                minimumHeight = dp(if (compact) 56 else 70)
                 background = UiComponents.rippleSurface(
                     fillColor = if (checked) palette.accentSoftBg else palette.controlSurface,
                     radiusPx = dp(14).toFloat(),
@@ -75,7 +85,7 @@ internal fun LinearLayout.addOutputChoices(
                     strokeColor = if (checked) palette.accent else palette.panelBorder,
                     strokeWidthPx = dp(if (checked) 2 else 1),
                 )
-                contentDescription = ctx.getString(choice.title) + " · " + ctx.getString(choice.detail)
+                contentDescription = ctx.getString(key.title) + " · " + ctx.getString(key.detail)
                 isSelected = checked
                 isFocusable = true
                 accessibilityDelegate = object : View.AccessibilityDelegate() {
@@ -97,9 +107,14 @@ internal fun LinearLayout.addOutputChoices(
                         setTextColor(if (checked) palette.accentBright else if (heading) palette.textPrimary else palette.textSecondary)
                     })
                 }
-                caption(choice.title, true)
-                caption(choice.detail, false)
-                setOnClickListener { if (!checked) choose(choice) }
+                caption(key.title, true)
+                caption(key.detail, false)
+                setOnClickListener {
+                    val live = RouteControls.live()
+                    if (live.linked != controls.linked || live.selected != controls.selected) {
+                        android.widget.Toast.makeText(ctx, R.string.notice_route_changed, android.widget.Toast.LENGTH_SHORT).show()
+                    } else if (!checked) choose(choice)
+                }
                 isEnabled = available
                 if (!available && !checked) alpha = .55f
             }

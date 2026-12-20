@@ -13,8 +13,8 @@ import java.lang.ref.WeakReference
 import com.cozyting.app.CastService
 import com.cozyting.app.QuickCastPanelActivity
 import com.cozyting.app.R
-import com.cozyting.app.link.DeskActivity
-import com.cozyting.app.link.DeskService
+import com.cozyting.app.link.RouteControls
+import com.cozyting.app.link.OutputChoice
 import com.cozyting.app.ui.AppLocaleManager
 
 /**
@@ -34,15 +34,25 @@ internal class SessionNotice {
         val online: Boolean, val canControl: Boolean, val pcLive: Boolean,
         val mixing: Boolean, val suspended: Boolean, val recovering: Boolean,
         val invitation: String, val connectionStatus: String,
+        val receiving: Boolean = mixing, val mixAllowed: Boolean = canControl,
+        val busy: Boolean = false, val pcReady: Boolean = true,
+        val roomNames: List<String> = emptyList(),
     )
 
     private var castOwner: WeakReference<Service>? = null
     private var deskOwner: WeakReference<Service>? = null
     private var cast: Cast? = null
     private var desk: Desktop? = null
+    private var retainLocal = false
+
+    fun keepPhoneShortcut() {
+        onMain()
+        retainLocal = castOwner?.get() != null
+    }
 
     fun startCast(owner: Service, type: Int, value: Cast) {
         onMain()
+        retainLocal = false
         promote(owner, type, value, desk)
         castOwner = WeakReference(owner)
         cast = value
@@ -57,6 +67,7 @@ internal class SessionNotice {
 
     fun startDesktop(owner: Service, type: Int, value: Desktop) {
         onMain()
+        retainLocal = false
         promote(owner, type, cast, value)
         deskOwner = WeakReference(owner)
         desk = value
@@ -82,8 +93,12 @@ internal class SessionNotice {
         // Never cancel an active sibling's notification through NotificationManager.
         // Detach just this service, then publish the surviving owner's controls.
         val survivor = castOwner?.get() ?: deskOwner?.get()
-        owner.stopForeground(if (survivor == null) Service.STOP_FOREGROUND_REMOVE else Service.STOP_FOREGROUND_DETACH)
-        if (survivor != null) refresh(survivor)
+        // Switching to phone-local from this card keeps a dismissible shortcut,
+        // without a foreground service, audio session or PC connection.
+        val shortcut = retainLocal && survivor == null
+        retainLocal = false
+        owner.stopForeground(if (survivor == null && !shortcut) Service.STOP_FOREGROUND_REMOVE else Service.STOP_FOREGROUND_DETACH)
+        if (survivor != null) refresh(survivor) else if (shortcut) refresh(owner)
     }
 
     private fun onMain() = check(Looper.myLooper() == Looper.getMainLooper())
@@ -100,83 +115,60 @@ internal class SessionNotice {
         owner.getSystemService(NotificationManager::class.java).notify(ID, build(owner, cast, desk))
     }
 
+    internal fun heading(ctx: Context, cast: Cast?, desk: Desktop?): String {
+        val source = cast?.copy?.title ?: ctx.getString(when {
+            desk == null -> R.string.notice_local_route
+            desk.online && desk.pcLive -> R.string.notice_pc_source
+            else -> R.string.link_notice_desktop
+        })
+        val phoneNames = cast?.copy?.receiverNames.orEmpty()
+        val receivers = if (desk != null && desk.online && desk.pcLive && (desk.mixing || cast == null)) {
+            desk.roomNames.ifEmpty { phoneNames }
+        } else phoneNames
+        if (receivers.isEmpty()) return source
+        val device = receivers.firstOrNull { it.isNotBlank() }?.replace('\n',' ')?.trim()
+            ?: ctx.getString(R.string.notice_receiver)
+        val destination = if (receivers.size == 1) device
+            else ctx.getString(R.string.notice_device_count, device.take(18), receivers.size)
+        return ctx.getString(R.string.notice_heading_device, source, destination)
+    }
+
     internal fun build(context: Context, cast: Cast?, desk: Desktop?): Notification {
         val ctx = AppLocaleManager.localizedContext(context)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        fun deskPanel() = PendingIntent.getActivity(
-            context, 82, Intent(context, DeskActivity::class.java), flags,
+        val quick = PendingIntent.getActivity(context, 9, QuickCastPanelActivity.createLaunchIntent(context), flags)
+        val controls = RouteControls.state(
+            cast != null, cast?.paused == true, desk?.online == true, desk?.canControl == true,
+            desk?.pcLive == true, desk?.mixing == true, desk?.receiving == true,
+            desk?.busy == true || desk?.recovering == true, desk?.mixAllowed == true, desk?.pcReady != false,
         )
-        fun deskAction(name: String, id: Int) = PendingIntent.getService(
-            context, id, Intent(context, DeskService::class.java).setAction(name), flags,
-        )
-        fun action(label: Int, pi: PendingIntent) =
-            Notification.Action.Builder(null as android.graphics.drawable.Icon?, ctx.getString(label), pi).build()
-
-        val builder = Notification.Builder(context, CHANNEL)
+        val title = heading(ctx, cast, desk)
+        val status = when {
+            desk?.recovering == true -> ctx.getString(R.string.link_notice_recovering)
+            desk?.mixing == true && desk.suspended -> ctx.getString(R.string.link_notice_suspended)
+            controls.selected == OutputChoice.BOTH -> ctx.getString(R.string.link_notice_mixing)
+            else -> controls.selected?.let { ctx.getString(controls.label(it)) } ?: ctx.getString(R.string.route_wait)
+        }
+        val text = cast?.copy?.collapsedText ?: when {
+            desk == null -> ctx.getString(R.string.notice_local_route)
+            desk.pcLive -> ctx.getString(R.string.link_notice_pc_live)
+            desk.online -> ctx.getString(R.string.link_notice_linked)
+            else -> desk.connectionStatus.ifBlank { ctx.getString(R.string.link_notice_waiting) }
+        }
+        return Notification.Builder(context, CHANNEL)
             .setSmallIcon(if (cast?.paused == true) android.R.drawable.ic_media_pause else R.drawable.ic_stat_miplay)
-            .setOngoing(true)
+            .setOngoing(cast != null || desk != null)
             .setShowWhen(false)
             .setOnlyAlertOnce(true)
-        if (Build.VERSION.SDK_INT >= 31) {
-            builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-        }
-
-        if (cast == null) {
-            requireNotNull(desk)
-            val body = desk.invitation.ifBlank {
-                when {
-                    desk.pcLive -> ctx.getString(R.string.link_notice_pc_live)
-                    desk.online -> ctx.getString(R.string.link_notice_linked)
-                    else -> desk.connectionStatus.ifBlank { ctx.getString(R.string.link_notice_waiting) }
-                }
-            }
-            builder.setContentTitle(ctx.getString(R.string.link_notice_desktop))
-                .setContentText(body).setContentIntent(deskPanel())
-            if (desk.canControl) {
-                builder.addAction(action(if (desk.pcLive) R.string.link_notice_pc_stop else R.string.link_notice_pc_start, deskAction("toggle", 92)))
-            }
-            return builder.addAction(action(R.string.link_notice_disconnect, deskAction("disconnect", 93))).build()
-        }
-
-        val quick = PendingIntent.getActivity(context, 9, QuickCastPanelActivity.createLaunchIntent(context), flags)
-        val stop = PendingIntent.getService(
-            context, 1, Intent(context, CastService::class.java).setAction(CastService.ACTION_STOP)
-                .putExtra(CastService.EXTRA_STOP_SOURCE, CastService.STOP_SOURCE_NOTIFICATION), flags,
-        )
-        val pause = PendingIntent.getService(
-            context, 2, Intent(context, CastService::class.java)
-                .setAction(if (cast.paused) CastService.ACTION_RESUME else CastService.ACTION_PAUSE), flags,
-        )
-        val copy = cast.copy
-        builder.setContentTitle(copy.title).setContentText(copy.collapsedText).setContentIntent(quick)
-        if (desk != null) {
-            val state = when {
-                desk.recovering -> R.string.link_notice_recovering
-                desk.mixing && !desk.online -> R.string.link_notice_waiting
-                desk.mixing && desk.suspended -> R.string.link_notice_suspended
-                desk.mixing -> R.string.link_notice_mixing
-                desk.online -> R.string.link_notice_online
-                else -> R.string.link_notice_waiting
-            }
-            builder.setSubText(ctx.getString(state))
-        }
-        val expanded = listOfNotNull(
-            desk?.invitation?.takeIf { it.isNotBlank() },
-            copy.expandedText?.takeIf { it.isNotBlank() } ?: copy.collapsedText,
-        ).joinToString("\n")
-        if (expanded != copy.collapsedText) builder.setStyle(Notification.BigTextStyle().bigText(expanded))
-        when {
-            desk == null -> builder.addAction(action(R.string.cast_action_devices_volume, quick))
-            desk.mixing && desk.canControl && !desk.recovering ->
-                builder.addAction(action(R.string.link_notice_takeover, deskAction("back", 91)))
-            else -> builder.addAction(action(R.string.link_notice_desktop, deskPanel()))
-        }
-        if (desk?.mixing == true && desk.suspended && !cast.paused) {
-            builder.addAction(action(R.string.cast_action_resume, deskAction("resumeTransfer", 94)))
-        } else {
-            builder.addAction(action(if (cast.paused) R.string.cast_action_resume else R.string.cast_action_pause, pause))
-        }
-        builder.addAction(action(R.string.cast_action_stop, stop))
-        return builder.build()
+            .setContentTitle(title)
+            .setContentText(desk?.invitation?.takeIf { it.isNotBlank() } ?: text)
+            .setSubText(if (cast?.paused == true) ctx.getString(R.string.notice_route_paused, status) else status)
+            .setContentIntent(quick)
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(NoticeRoutes.view(ctx, controls, quick, title))
+            .setCustomBigContentView(NoticeRoutes.view(ctx, controls, quick, title))
+            .apply {
+                if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            }.build()
     }
 }
