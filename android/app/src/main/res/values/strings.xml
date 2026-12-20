@@ -91,8 +91,8 @@
     <string name="main_source_unselected_sub">点击选择需要投送的音乐或音频 App</string>
     <string name="main_source_unselected_sub_manage">点击管理常用音源或自动识别正在播放的 App</string>
     <string name="main_source_selected">音源 · %1$s</string>
-    <string name="main_source_global_title">全局媒体模式（无感采集）</string>
-    <string name="main_source_global_sub">当前将捕获本机所有媒体音频 · 可在设置中切回单 App 隔离</string>
+    <string name="main_source_global_title">全局媒体</string>
+    <string name="main_source_global_sub">投送所有允许采集的媒体音频，可在设置中切回单 App</string>
     <string name="main_source_auto_badge">自动识别</string>
     <string name="main_source_manage">管理</string>
 
@@ -179,8 +179,8 @@
     <string name="settings_wireless_unpaired">未配对</string>
 
     <string name="settings_local_mute_title">投送时手机静音</string>
-    <string name="settings_local_mute_sub_single">仅静音当前投送的音乐 App，其他 App 照常发声（实际效果以 ROM 为准）</string>
-    <string name="settings_local_mute_sub_standard">静音手机媒体音量，关闭后保留本机出声（兼容模式无法单 App 静音）</string>
+    <string name="settings_local_mute_sub_single">仅静音选中应用的媒体音轨，其他应用仍可在手机播放。</string>
+    <string name="settings_local_mute_sub_standard">开启时，手机媒体静音，声音从投送设备播放。关闭后手机也会出声。</string>
     <string name="settings_current_status">当前状态：%1$s</string>
 
     <string name="settings_volume_guard_title">高音量保护</string>
@@ -243,8 +243,8 @@
     <string name="about_check_updates_title">检查更新</string>
     <string name="about_beta_updates_title">接收测试版更新</string>
     <string name="about_beta_updates_sub">开启后将优先获取先行预览版（RC）以提前体验新功能</string>
-    <string name="about_feedback_title">问题反馈</string>
-    <string name="about_feedback_sub">故障 / 兼容实测 / 建议 · 一键提交到 GitHub Issues</string>
+    <string name="about_feedback_title">双端协同版 · 项目主页</string>
+    <string name="about_feedback_sub">查看使用说明、常见问题和源码</string>
     <string name="about_releases_title">版本发布与更新日志</string>
     <string name="about_releases_sub">GitHub Releases · AGPL-3.0 开源</string>
     <string name="about_sponsor_title">赞赏支持</string>
@@ -642,4 +642,51 @@
     <string name="settings_qs_tile_guide_msg">1. 从屏幕顶部下拉打开系统控制中心（快捷开关面板）；\n2. 点击右上角或底部的「编辑」按钮；\n3. 在下方可用磁贴中找到「窝爱听」并拖入常用区，之后点一下即可直接弹出悬浮控制卡。</string>
     <string name="settings_qs_tile_guide_ok">知道了</string>
     <string name="settings_qs_tile_preview_btn">立即试弹悬浮卡</string>
+    <string name="smart_strategy">静音策略 · %1$s</string>
+    <string name="smart_mode">智能</string>
+    <string name="smart_native">仅单 App</string>
+    <string name="smart_compat">兼容</string>
+    <string name="smart_mode_help">智能优先尝试单 App 分流，旧音轨无法切换时只静音该应用的音轨。策略按音源保存，投送中可直接切换。</string>
+    <string name="smart_compat_on">已采集到声音，手机媒体已静音</string>
+    <string name="smart_compat_wait">已请求手机媒体静音，等待播放</string>
+    <string name="smart_local_restored">手机媒体静音已解除</string>
+    <string name="smart_retry_failed">未能切换到兼容方式，请检查音源</string>
+    <string name="cast_remote_title">后台音量键控制音箱</string>
+    <string name="cast_remote_help">投送时，在后台和锁屏下用音量键调节音箱。每次 5%，高音量保护开启时不越过上限。</string>
+    <string name="cast_key_service_label">窝爱听 · 投送音量键辅助</string>
+    <string name="cast_key_service_title">投送音量键辅助（可选）</string>
+    <string name="cast_key_service_help">已关闭。打开此无障碍服务后，投送时可在其他应用中用音量键控制音箱。</string>
+    <string name="cast_keys_on">已开启。投送时仅处理音量键，不读取屏幕内容。</string>
+    <string name="cast_keys_need_remote">系统服务已开启。还需打开上方「后台音量键控制音箱」。</string>
+    <string name="cast_keys_starting">正在开启，等待系统连接…</string>
+    <string name="cast_keys_stopping">正在关闭，等待系统确认…</string>
+    <string name="cast_keys_not_bound">系统开关已开启，服务尚未连接。</string>
+    <string name="cast_keys_unreadable">暂时无法读取无障碍服务状态。</string>
+    <string name="cast_keys_system">打开系统无障碍设置</string>
+    <string name="cast_keys_missing_grant">缺少系统设置写入权限，可到系统设置手动开启。</string>
+    <string name="cast_keys_check_system">系统暂未确认更改，可点此检查服务。</string>
+    <string name="cast_key_service_desc">投送期间，系统会向此服务提供按键事件。仅处理音量加减，用于调节已连接音箱。无需读取屏幕，不记录或上传按键。停止投送或通话时交还系统。</string>
+    <string name="target_track_mute">单 App 兼容投送，仅处理所选应用的媒体音轨</string>
+    <string name="scope_switch_failed">无法应用新的采集范围，已停止投送。请重新选择音源。</string>
+    <string name="projection_scope_help">兼容模式固定投送全局媒体。确认系统投屏后，可同时播放多个应用允许采集的媒体声音，无需无线调试。</string>
+    <string name="scope_engine_restart">切换采集引擎将在下次开始投送时生效。</string>
+    <string name="projection_source_caption">投送所有允许采集的媒体声音</string>
+    <string name="projection_notifications">通知使用权（正在播放）</string>
+    <string name="projection_notifications_help">显示曲目和播放控制，不影响全局媒体的采集范围。</string>
+    <string name="wifi_debug_on">开启无线调试</string>
+    <string name="wifi_debug_off">关闭无线调试</string>
+    <string name="wifi_debug_open_settings">无线调试设置</string>
+    <string name="wifi_debug_help">仅无感模式需要。点按可切换系统开关，新网络可能需要你确认。</string>
+    <string name="wifi_debug_no_permission">点按进入开发者选项。直接开关需要电脑单独授权。</string>
+    <string name="wifi_debug_need_wifi">请先连接可信的 Wi-Fi 网络</string>
+    <string name="wifi_debug_auto">投送时按需开启无线调试</string>
+    <string name="wifi_debug_auto_help">已配对且开发者选项开启时，投送会按需开启无线调试。停止时仅关闭本次自动开启的开关，原本开启的保持不变。</string>
+    <string name="wifi_debug_auto_blocked">无法按需开启，请检查开发者选项和系统设置授权。</string>
+    <string name="wifi_debug_restore_failed">未能自动关闭无线调试，请在控制中心检查开关。</string>
+    <string name="cast_keys_on_demand">投送时按需开启音量键辅助</string>
+    <string name="cast_keys_on_demand_help">下次主动投送时，若已打开后台音量键控制，将临时开启辅助。停止后恢复原状，原本开启或手动改过的保持不变。</string>
+    <string name="cast_keys_on_demand_grant">需要系统设置写入权限才能自动开关辅助。</string>
+    <string name="cast_keys_auto_failed">未能开启音量键辅助，投送会继续。请检查辅助开关。</string>
+    <string name="cast_keys_restore_failed">未能恢复音量键辅助，请在窝爱听设置中检查。</string>
+    <string name="desktop_link">电脑协同 · 遥控与混音</string>
 </resources>

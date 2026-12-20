@@ -5,6 +5,55 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalOutputMuteTest {
+    @Test fun firstWordThenLongPauseKeepsRequestedMute() {
+        val volume=FakeVol()
+        val mute=LocalOutputMute(volume,verifyAudibleSamples=1)
+        mute.beginMuteForCast()
+        mute.onCaptureEnergy(1500.0)
+        repeat(180) { mute.onCaptureEnergy(0.0) }
+        assertEquals(LocalOutputMute.Status.ACTIVE_VERIFIED,mute.snapshot().status)
+        assertTrue(volume.muted)
+    }
+    @Test fun latePlaybackAndExternalVolumeChangesAreObserved() {
+        val volume=FakeVol()
+        val mute=LocalOutputMute(volume,maxPendingSamplesWithoutEnergy=2)
+        mute.beginMuteForCast()
+        repeat(3) { mute.onCaptureEnergy(0.0) }
+        assertEquals(LocalOutputMute.Status.UNVERIFIED_NO_CAPTURE_ENERGY, mute.snapshot().status)
+        assertEquals(LocalOutputMute.Status.ACTIVE_VERIFIED, mute.onCaptureEnergy(1200.0).status)
+        volume.muted=false
+        volume.volumeIndex=2
+        assertEquals(LocalOutputMute.Status.EXTERNAL_UNMUTED,mute.onCaptureEnergy(1200.0).status)
+        mute.restore()
+        assertEquals(2,volume.volumeIndex)
+        assertTrue(!volume.muted)
+    }
+
+    @Test fun restorePreservesAnExistingUserMute() {
+        val volume=FakeVol(muted=true)
+        val mute=LocalOutputMute(volume)
+        mute.beginMuteForCast()
+        mute.onCaptureEnergy(520.0)
+        mute.restore()
+        assertTrue(volume.muted)
+    }
+
+    @Test fun explicitSwitchReappliesAfterUserVolumeChanged() {
+        val volume=FakeVol()
+        val mute=LocalOutputMute(volume)
+        mute.beginMuteForCast()
+        volume.volumeIndex=3
+        volume.muted=false
+        assertEquals(LocalOutputMute.Status.EXTERNAL_UNMUTED,mute.onCaptureEnergy(600.0).status)
+        mute.restore()
+        mute.beginMuteForCast(LocalOutputMute.Policy.KEEP_LOCAL_OUTPUT)
+        mute.beginMuteForCast()
+        assertTrue(volume.muted)
+        assertEquals(3,mute.snapshot().savedIndex)
+        mute.restore()
+        assertEquals(3,volume.volumeIndex)
+    }
+
     private class FakeVol(
         var volumeIndex: Int = 7,
         var muted: Boolean = false,

@@ -9,8 +9,7 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * 标准投屏采集后端（API 29–36 默认零依赖兜底）。
  *
- * 从 `CastService` 原样抽离，严格保持 Fail-Closed 单 UID `PlaybackCaptureFactory`、
- * `4×chunk` 紧致环缓、热切源异步反注册退避重试与 `captureGen` 代际隔离语义。
+ * 此引擎只处理全局媒体。开关手机静音无需重建 AudioRecord 或再次请求授权。
  */
 class MediaProjectionBackend(
     private val projection: MediaProjection,
@@ -24,41 +23,33 @@ class MediaProjectionBackend(
     @Volatile private var captureThread: Thread? = null
     @Volatile private var frameCallback: ((ByteArray, Int) -> Unit)? = null
     @Volatile private var fatalCallback: ((String) -> Unit)? = null
-    @Volatile private var currentUid: Int = -1
-    @Volatile private var currentKeepLocal: Boolean = false
-
     override fun start(
         request: AudioCaptureBackend.CaptureRequest,
         onPcmFrame: (pcm: ByteArray, length: Int) -> Unit,
         onFatalError: (reasonZh: String) -> Unit,
     ): AudioCaptureBackend.StartResult {
-        if (request.scopeMode != CaptureScopeMode.SINGLE_APP) {
-            return AudioCaptureBackend.StartResult.Failed(
-                "标准投屏模式仅允许严格单 App UID 捕获（Fail-Closed 拒绝全局捕获）",
-            )
-        }
+        if (!request.isGlobalProjection())
+            return AudioCaptureBackend.StartResult.Failed("系统投屏需要选择全局媒体")
         frameCallback = onPcmFrame
         fatalCallback = onFatalError
-        return startInternal(request.targetUid, request.keepLocalOutput, isHotSwitch = false)
+        return startInternal(request.keepLocalOutput)
     }
 
-    override fun hotSwitchUid(newUid: Int, keepLocalOutput: Boolean): AudioCaptureBackend.StartResult {
-        val prevUid = currentUid
-        val prevKeep = currentKeepLocal
-        stopCaptureLoopOnly()
-        val switched = startInternal(newUid, keepLocalOutput, isHotSwitch = true)
-        if (switched is AudioCaptureBackend.StartResult.Started) return switched
-        // Fail-closed：尝试恢复原 UID；若亦失败则交由调用方停止会话，绝不回退全系统捕获。
-        if (isSessionRunning() && prevUid >= 0) {
-            val restored = startInternal(prevUid, prevKeep, isHotSwitch = true)
-            if (restored is AudioCaptureBackend.StartResult.Started) {
-                return AudioCaptureBackend.StartResult.Failed(
-                    "系统限制无法热切换至新音源，已恢复原音源（uid=$prevUid）",
-                )
-            }
+    override fun switchCapture(request: AudioCaptureBackend.CaptureRequest): AudioCaptureBackend.StartResult {
+        if (!active.get() || !isSessionRunning() || !request.isGlobalProjection()) {
+            return AudioCaptureBackend.StartResult.Failed("无效的全局媒体会话")
         }
-        return switched
+        return started(request.keepLocalOutput)
     }
+
+    override fun hotSwitchUid(newUid: Int, keepLocalOutput: Boolean) =
+        AudioCaptureBackend.StartResult.Failed("系统投屏仅支持全局媒体")
+
+    private fun started(keepLocalOutput: Boolean) = AudioCaptureBackend.StartResult.Started(
+        if (keepLocalOutput) AudioCaptureBackend.LocalMuteHandling.KEEP_LOCAL_OUTPUT
+        else AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE,
+        "AudioPlaybackCapture scope=GLOBAL_MEDIA",
+    )
 
     override fun stop() {
         active.set(false)
@@ -81,18 +72,11 @@ class MediaProjectionBackend(
         runCatching { oldRec?.release() }
     }
 
-    private fun startInternal(
-        uid: Int,
-        keepLocalOutput: Boolean,
-        isHotSwitch: Boolean,
-    ): AudioCaptureBackend.StartResult {
-        if (uid < 0) {
-            return AudioCaptureBackend.StartResult.Failed("UID 无效，拒绝开始捕获")
-        }
+    private fun startInternal(keepLocalOutput: Boolean): AudioCaptureBackend.StartResult {
         val config = try {
-            PlaybackCaptureFactory.buildAppCapture(projection, uid)
+            PlaybackCaptureFactory.build(projection, CaptureScopeMode.GLOBAL_MEDIA, -1)
         } catch (e: Exception) {
-            return AudioCaptureBackend.StartResult.Failed("无法构建 UID 过滤捕获：${e.message}")
+            return AudioCaptureBackend.StartResult.Failed("无法构建媒体采集规则：${e.message}")
         }
         val fmt = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -106,8 +90,7 @@ class MediaProjectionBackend(
             AudioFormat.ENCODING_PCM_16BIT,
         )
 
-        // 热切换时 AOSP AudioRecord.release() 内部异步反注册旧 AudioPolicy，短暂退避重试避免竞态误判失败。
-        val retryDelaysMs = if (isHotSwitch) longArrayOf(0L, 60L, 150L) else longArrayOf(0L)
+        val retryDelaysMs = longArrayOf(0L, 60L, 150L)
         var rec: AudioRecord? = null
         var lastBuildErr: String? = null
         for (delayMs in retryDelaysMs) {
@@ -147,13 +130,17 @@ class MediaProjectionBackend(
                 lastBuildErr ?: "AudioRecord 未初始化，拒绝捕获或设备不支持",
             )
 
+        try {
+            initializedRec.startRecording()
+            check(initializedRec.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+        } catch (e: Exception) {
+            runCatching { initializedRec.release() }
+            return AudioCaptureBackend.StartResult.Failed("启动媒体采集失败：${e.javaClass.simpleName}")
+        }
         record = initializedRec
-        currentUid = uid
-        currentKeepLocal = keepLocalOutput
         active.set(true)
         val myGen = captureGen.incrementAndGet()
-        initializedRec.startRecording()
-        val status = "AudioPlaybackCapture 已开始（uid=$uid, state=${initializedRec.recordingState}）"
+        val status = "AudioPlaybackCapture 已开始（scope=GLOBAL_MEDIA, state=${initializedRec.recordingState}）"
         onEvent(status)
 
         captureThread = Thread({
@@ -178,11 +165,6 @@ class MediaProjectionBackend(
             start()
         }
 
-        val muteHandling = if (keepLocalOutput) {
-            AudioCaptureBackend.LocalMuteHandling.KEEP_LOCAL_OUTPUT
-        } else {
-            AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE
-        }
-        return AudioCaptureBackend.StartResult.Started(muteHandling, status)
+        return started(keepLocalOutput)
     }
 }

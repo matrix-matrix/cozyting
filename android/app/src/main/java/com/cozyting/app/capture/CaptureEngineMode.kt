@@ -36,7 +36,7 @@ enum class CaptureEngineMode(val id: String, val labelZh: String, val labelRes: 
 }
 
 /**
- * 无感采集作用域模式（遵守 Fail-Closed 红线：绝不将单 App 请求静默降级为全局媒体）。
+ * 兼容投屏固定使用全局媒体。无感模式独立保留用户指定的范围。
  */
 enum class CaptureScopeMode(val id: String, val labelZh: String, val labelRes: Int) {
     /** 严格单 App UID 隔离（Android 13+ AudioPolicy RULE_MATCH_UID）。 */
@@ -51,6 +51,9 @@ enum class CaptureScopeMode(val id: String, val labelZh: String, val labelRes: I
     companion object {
         fun fromId(raw: String?): CaptureScopeMode =
             entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) } ?: SINGLE_APP
+
+        fun forEngine(engine: CaptureEngineMode, wirelessPreference: String?): CaptureScopeMode =
+            if (engine == CaptureEngineMode.STANDARD) GLOBAL_MEDIA else fromId(wirelessPreference)
     }
 }
 
@@ -65,6 +68,7 @@ data class CaptureEngineCapabilities(
     val supportsTrueSingleAppLocalMute: Boolean,
 ) {
     enum class RejectionCode {
+        PROJECTION_REQUIRES_GLOBAL,
         API29_UNSUPPORTED,
         UNPAIRED,
         SINGLE_APP_API30_UNSUPPORTED,
@@ -99,6 +103,7 @@ data class CaptureEngineCapabilities(
             val sdkInt: Int = 0,
         ) : ValidationResult() {
             fun message(context: Context): String = when (code) {
+                RejectionCode.PROJECTION_REQUIRES_GLOBAL -> context.getString(R.string.projection_scope_help)
                 RejectionCode.API29_UNSUPPORTED -> context.getString(R.string.engine_reject_api29, sdkInt)
                 RejectionCode.UNPAIRED -> context.getString(R.string.engine_reject_unpaired)
                 RejectionCode.SINGLE_APP_API30_UNSUPPORTED ->
@@ -117,9 +122,14 @@ data class CaptureEngineCapabilities(
         keepLocalOutput: Boolean,
     ): ValidationResult {
         if (requestedEngine == CaptureEngineMode.STANDARD) {
+            if (requestedScope != CaptureScopeMode.GLOBAL_MEDIA) return ValidationResult.Rejected(
+                messageZh = "兼容投屏仅支持全局媒体",
+                code = RejectionCode.PROJECTION_REQUIRES_GLOBAL,
+                sdkInt = sdkInt,
+            )
             return ValidationResult.Allowed(
                 effectiveEngine = CaptureEngineMode.STANDARD,
-                effectiveScope = CaptureScopeMode.SINGLE_APP,
+                effectiveScope = requestedScope,
                 usesTrueSingleAppMute = false,
             )
         }

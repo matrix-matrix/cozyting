@@ -155,6 +155,8 @@ class MainActivity : Activity() {
         )
     }
     private lateinit var mainTargetIcon: ImageView
+    private lateinit var sourceHeader: LinearLayout
+    private lateinit var moreAppPill: View
     private lateinit var mainTargetTitle: TextView
     private lateinit var mainTargetAutoBadge: TextView
     private lateinit var mainTargetSubtitle: TextView
@@ -190,6 +192,7 @@ class MainActivity : Activity() {
     private val castTargetChangeCallback: () -> Unit = {
         main.post {
             syncCastStateFromService(forceSyncRoute = false)
+            if (CastService.running.get()) refreshTargetFromStore()
             val stats = runCatching { JSONObject(CastService.lastStats) }.getOrNull()
             updateLatencyAndSubtitleIndicators(stats)
             updateHeaderStatusPill()
@@ -252,6 +255,7 @@ class MainActivity : Activity() {
 
     private val refreshRunnable = object : Runnable {
         override fun run() {
+            syncRemoteKeys()
             syncCastStateFromService(forceSyncRoute = false)
             val stats = runCatching { JSONObject(CastService.lastStats) }.getOrNull()
             updateLatencyAndSubtitleIndicators(stats)
@@ -369,6 +373,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(false)
         volumeKeyController.cancel()
         super.onPause()
     }
@@ -388,9 +393,49 @@ class MainActivity : Activity() {
         handleAutomation(intent)
     }
 
+    private var seenRemoteRevision = CastService.remoteVolumeRevision
+    private fun syncRemoteKeys() {
+        val revision = CastService.remoteVolumeRevision
+        if (revision == seenRemoteRevision || !::volumeBar.isInitialized ||
+            volumeBar.isPressed || draggingSpeakerVolume || volumeConfirmDialog?.isShowing == true) return
+        seenRemoteRevision = revision
+        masterVolume=settingsStore.loadMasterVolume(masterVolume)
+        speakerVolume.putAll(settingsStore.loadSpeakerVolumes())
+        masterVolumeConfirmedHigh=false
+        revertMasterVolumeVisuals()
+    }
+
     override fun onResume() {
         super.onResume()
+        com.cozyting.app.link.DeskLink.start(this)
+        val linkRequest = com.cozyting.app.link.DeskLink.mixGestureUntil
+        if (linkRequest != 0L) {
+            com.cozyting.app.link.DeskLink.mixGestureUntil = 0
+            window.decorView.postDelayed({
+                val link = com.cozyting.app.link.DeskLink
+                if (!isFinishing && !isDestroyed && hasWindowFocus() && !CastService.running.get() &&
+                    kotlin.math.abs(linkRequest) > android.os.SystemClock.elapsedRealtime() && link.online) {
+                    val known=routeState.devices.filter { it.isCastSink }.map { it.id }.toSet()
+                    val remote=link.state.optJSONArray("rooms")
+                    val ids=(0 until (remote?.length()?:0)).mapNotNull { n ->
+                        remote?.optJSONObject(n)?.takeIf { it.optBoolean("on") }?.optString("id")?.takeIf {it in known}
+                    }.toSet().ifEmpty { lastSelectedSpeakerIds.filter {it in known}.toSet() }
+                    if (ids.isEmpty()) {
+                        android.widget.Toast.makeText(this,"请先在手机和电脑上选择同一台音箱",android.widget.Toast.LENGTH_LONG).show()
+                    } else {
+                        var state=CastRouteSelection.selectThisDevice(routeState).state
+                        ids.forEach{state=CastRouteSelection.setSpeakerChecked(state,it,true).state}
+                        routeState=state
+                        rememberSelectedSpeakers(ids)
+                        renderDevices()
+                        startCastTo(ids,true,linkRequest>0)
+                    }
+                }
+            },450)
+        }
+        com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(true)
         if (!::settingsStore.isInitialized) return
+        syncRemoteKeys()
         val currentLangId = AppLocaleManager.readSelectedLanguage(this).id
         if (appliedLanguageId.isNotEmpty() && currentLangId != appliedLanguageId) {
             recreate()
@@ -872,6 +917,9 @@ class MainActivity : Activity() {
         }
         topBar.addView(settingsWrap)
         content.addView(topBar)
+        content.addView(UiComponents.tonalButton(this,palette,getString(R.string.desktop_link)){
+            com.cozyting.app.link.DeskLink.open(this)
+        })
 
         // —— 非阻塞版本更新轻提示条（仅非投送态发现新版本时展示，可一键关闭，绝不抢焦点） ——
         updateBannerText = TextView(this).apply {
@@ -1049,7 +1097,7 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(12) }
         }
-        val sourceHeader = LinearLayout(this).apply {
+        sourceHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = UiComponents.rippleSurface(Color.TRANSPARENT, dpf(10f), palette.ripple)
@@ -1109,7 +1157,7 @@ class MainActivity : Activity() {
         sourceMeta.addView(sourceTitleRow)
         sourceMeta.addView(mainTargetSubtitle)
 
-        val moreAppPill = UiComponents.pillBadge(
+        moreAppPill = UiComponents.pillBadge(
             context = this,
             bgColor = palette.accentSoftBg,
             textColor = palette.accentBright,
@@ -1890,7 +1938,7 @@ class MainActivity : Activity() {
         rememberSelectedSpeakers(next.selectedSpeakerIds)
         renderDevices()
         if (next.selectedSpeakerIds.isNotEmpty()) {
-            startCastTo(next.selectedSpeakerIds)
+            startCastTo(next.selectedSpeakerIds, userGesture = true)
         }
     }
 
@@ -2130,10 +2178,10 @@ class MainActivity : Activity() {
             rememberSelectedSpeakers(transition.state.selectedSpeakerIds)
         }
         renderDevices()
-        applyEffects(transition.effects)
+        applyEffects(transition.effects, userGesture = true)
     }
 
-    private fun applyEffects(effects: List<Effect>) {
+    private fun applyEffects(effects: List<Effect>, userGesture: Boolean = false) {
         effects.forEach { e ->
             when (e) {
                 is Effect.StopCastToThisDevice -> {
@@ -2145,7 +2193,7 @@ class MainActivity : Activity() {
                     updateHeaderStatusPill()
                     clearStatusBanner()
                 }
-                is Effect.StartCast -> startCastTo(e.speakerIds)
+                is Effect.StartCast -> startCastTo(e.speakerIds, userGesture)
                 is Effect.AddSpeaker -> {
                     stopRequested = false
                     if (CastService.running.get() || castRequested) {
@@ -2164,7 +2212,7 @@ class MainActivity : Activity() {
                         pendingStart?.putExtra(CastService.EXTRA_IPS, ips)
                         clearStatusBanner()
                     } else {
-                        startCastTo(routeState.selectedSpeakerIds)
+                        startCastTo(routeState.selectedSpeakerIds, userGesture)
                     }
                 }
                 is Effect.RemoveSpeaker -> {
@@ -2185,7 +2233,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startCastTo(speakerIds: Set<String>) {
+    private fun startCastTo(speakerIds: Set<String>, userGesture: Boolean = false, linked: Boolean? = null) {
+        val desk = com.cozyting.app.link.DeskLink
+        if(linked==null && desk.pcLive && !CastService.running.get()){
+            if(userGesture) desk.offerRoute(this){usePc->
+                window.decorView.postDelayed({if(!isFinishing && !isDestroyed && hasWindowFocus())startCastTo(speakerIds,true,usePc)},240)
+            }
+            return
+        }
+        if(linked==true && !desk.canMix)return
         if (speakerIds.isEmpty()) return
         stopRequested = false
         CastService.lastFailMessage = ""
@@ -2251,6 +2307,7 @@ class MainActivity : Activity() {
             }
         }.toString()
         val base = Intent(this, CastService::class.java).setAction(CastService.ACTION_START)
+            .putExtra(CastService.EXTRA_DESKTOP_MIX,linked==true && userGesture)
             .putExtra(CastService.EXTRA_IPS, ips)
             .putExtra(CastService.EXTRA_DELAY, settingsStore.delayMs)
             .putExtra(CastService.EXTRA_PREMUTE, initialPremute)
@@ -2265,7 +2322,11 @@ class MainActivity : Activity() {
             .putExtra(CastService.EXTRA_CAPTURE_ENGINE, allowed.effectiveEngine.id)
             .putExtra(CastService.EXTRA_CAPTURE_SCOPE, allowed.effectiveScope.id)
         clearStatusBanner()
+        if (appMode) com.cozyting.app.cast.VolumeKeyServiceControl.prepareCast(
+            this, settingsStore, base, userGesture,
+        )
         if (appMode && allowed.effectiveEngine == CaptureEngineMode.WIRELESS_DEBUG) {
+            WirelessDebugControl.prepareCast(this, settingsStore, base, userGesture)
             // 无感模式：零 MediaProjection 弹窗、直接启动 mediaPlayback 前台服务
             castRequested = true
             CastService.primeConnectingReceivers(speakerIds)
@@ -2284,13 +2345,7 @@ class MainActivity : Activity() {
         } else if (appMode) {
             val grantSession = UUID.randomUUID().toString()
             lastGrantSession = grantSession
-            pendingStart = base
-                .putExtra(CastService.EXTRA_SOURCE, "app")
-                .putExtra(CastService.EXTRA_TARGET_PACKAGE, selectedPackage)
-                .putExtra(CastService.EXTRA_TARGET_LABEL, selectedLabel)
-                .putExtra(CastService.EXTRA_TARGET_CERT, selectedCert)
-                .putExtra(CastService.EXTRA_TARGET_AUTO_DETECTED, currentSelectionAutoDetected)
-                .putExtra(CastService.EXTRA_MANUAL_OVERRIDE_BLOCKED_PKG, manualOverrideBlockedPkg.orEmpty())
+            pendingStart = base.putExtra(CastService.EXTRA_SOURCE, "app")
                 .putExtra(CastService.EXTRA_GRANT_SESSION, grantSession)
             startActivityForResult(
                 getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent(),
@@ -2457,6 +2512,10 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun isProjectionEngine(): Boolean =
+        (if (CastService.running.get() && CastService.source == "app") CastService.activeEngineMode
+        else settingsStore.captureEngineMode) == CaptureEngineMode.STANDARD
+
     private fun refreshTargetFromStore() {
         val sel = store.loadSelection()
         if (sel != null) {
@@ -2465,11 +2524,16 @@ class MainActivity : Activity() {
             selectedCert = sel.signingCertSha256
         }
         if (::mainTargetTitle.isInitialized) {
-            val globalWireless = settingsStore.captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG &&
-                settingsStore.captureScopeMode == CaptureScopeMode.GLOBAL_MEDIA
-            if (globalWireless) {
+            val scope = if (CastService.running.get() && CastService.source == "app")
+                CastService.activeScopeMode else settingsStore.captureScopeMode
+            val hidePicker = isProjectionEngine()
+            sourceHeader.isClickable = !hidePicker
+            sourceHeader.isFocusable = !hidePicker
+            moreAppPill.visibility = if (hidePicker) View.GONE else View.VISIBLE
+            quickSwitchScroll.visibility = if (hidePicker) View.GONE else View.VISIBLE
+            if (scope == CaptureScopeMode.GLOBAL_MEDIA) {
                 mainTargetTitle.text = getString(R.string.main_source_global_title)
-                mainTargetSubtitle.text = getString(R.string.main_source_global_sub)
+                mainTargetSubtitle.text = getString(if (hidePicker) R.string.projection_source_caption else R.string.main_source_global_sub)
                 mainTargetIcon.setImageResource(R.drawable.ic_ui_music_note)
                 mainTargetIcon.setColorFilter(palette.accentBright)
                 if (::mainTargetAutoBadge.isInitialized) mainTargetAutoBadge.visibility = View.GONE
@@ -2576,6 +2640,7 @@ class MainActivity : Activity() {
 
     private fun maybeAutoSelectFromNowPlaying() {
         if (!::settingsStore.isInitialized || !::store.isInitialized) return
+        if (isProjectionEngine()) return
         // 投送进行中由 CastService 后台统一热切并回写状态，避免前后台双写导致 UI 与实际捕获不一致。
         if (CastService.running.get() || castRequested) return
         val favs = if (favoriteSources.isNotEmpty() || store.hasInitializedFavoriteSources()) {
@@ -2665,6 +2730,10 @@ class MainActivity : Activity() {
         quickChipDragController?.cancel()
         quickChipSelectedFlags.clear()
         quickSwitchRow.removeAllViews()
+        if (isProjectionEngine()) {
+            quickSwitchRow.visibility = View.GONE
+            return
+        }
         val useFavorites = store.hasInitializedFavoriteSources()
         val candidates = if (useFavorites) {
             LaunchableAppCatalog.quickSwitchCandidatesFromFavorites(
@@ -2827,6 +2896,7 @@ class MainActivity : Activity() {
     }
 
     private fun openAppPicker() {
+        if (isProjectionEngine()) return
         // 进入「常用音源与选择」页仅管理名单或切换目标，不中断当前投送；
         // 若用户选定新音源返回，由 onActivityResult(REQ_APP_PICKER) 走不断线热切换。
         startActivityForResult(Intent(this, AppPickerActivity::class.java), REQ_APP_PICKER)

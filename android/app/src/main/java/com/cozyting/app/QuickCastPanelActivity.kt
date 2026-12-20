@@ -161,6 +161,7 @@ class QuickCastPanelActivity : Activity() {
 
     private val poll = object : Runnable {
         override fun run() {
+            syncRemoteKeys()
             if (CastService.running.get()) {
                 castRequested = false
                 stopRequested = false
@@ -237,9 +238,23 @@ class QuickCastPanelActivity : Activity() {
         }
     }
 
+    private var seenRemoteRevision = CastService.remoteVolumeRevision
+    private fun syncRemoteKeys() {
+        val revision = CastService.remoteVolumeRevision
+        if (revision == seenRemoteRevision || !::volumeBar.isInitialized ||
+            volumeBar.isPressed || draggingSpeakerVolume || volumeConfirmDialog?.isShowing == true) return
+        seenRemoteRevision = revision
+        masterVolume=settingsStore.loadMasterVolume(masterVolume)
+        speakerVolume.putAll(settingsStore.loadSpeakerVolumes())
+        masterVolumeConfirmedHigh=false
+        revertMasterVolumeVisuals()
+    }
+
     override fun onResume() {
         super.onResume()
+        com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(true)
         if (!::settingsStore.isInitialized) return
+        syncRemoteKeys()
         val wantDark = settingsStore.isDark(this)
         if (wantDark != palette.isDark) {
             recreate()
@@ -258,6 +273,7 @@ class QuickCastPanelActivity : Activity() {
     }
 
     override fun onPause() {
+        com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(false)
         volumeKeyController.cancel()
         super.onPause()
     }
@@ -563,6 +579,9 @@ class QuickCastPanelActivity : Activity() {
         }
         deviceHeader.addView(refreshBtn)
         card.addView(deviceHeader)
+        card.addView(UiComponents.tonalButton(this,palette,getString(R.string.desktop_link)){
+            com.cozyting.app.link.DeskLink.open(this)
+        })
 
         // 4. 可滚动输出设备列表（限高防溢出，底部直接以最后一张设备卡干净收口）
         deviceList = LinearLayout(this).apply {
@@ -1056,7 +1075,15 @@ class QuickCastPanelActivity : Activity() {
         }
     }
 
-    private fun startCastTo(speakerIds: Set<String>) {
+    private fun startCastTo(speakerIds: Set<String>, linked:Boolean?=null) {
+        val desk=com.cozyting.app.link.DeskLink
+        if(linked==null && desk.pcLive && !CastService.running.get()){
+            desk.offerRoute(this){usePc->
+                window.decorView.postDelayed({if(!isFinishing && !isDestroyed && hasWindowFocus())startCastTo(speakerIds,usePc)},240)
+            }
+            return
+        }
+        if(linked==true && !desk.canMix)return
         if (speakerIds.isEmpty()) return
         stopRequested = false
         CastService.lastFailMessage = ""
@@ -1116,6 +1143,7 @@ class QuickCastPanelActivity : Activity() {
             speakerIds.forEach { id -> speakerVolume[id]?.let { put(id, it) } }
         }.toString()
         val base = Intent(this, CastService::class.java).setAction(CastService.ACTION_START)
+            .putExtra(CastService.EXTRA_DESKTOP_MIX,linked==true)
             .putExtra(CastService.EXTRA_IPS, ips)
             .putExtra(CastService.EXTRA_DELAY, settingsStore.delayMs)
             .putExtra(CastService.EXTRA_PREMUTE, initialPremute)
@@ -1130,7 +1158,11 @@ class QuickCastPanelActivity : Activity() {
             .putExtra(CastService.EXTRA_CAPTURE_ENGINE, allowed.effectiveEngine.id)
             .putExtra(CastService.EXTRA_CAPTURE_SCOPE, allowed.effectiveScope.id)
 
+        if (appMode) com.cozyting.app.cast.VolumeKeyServiceControl.prepareCast(
+            this, settingsStore, base, userGesture = true,
+        )
         if (appMode && allowed.effectiveEngine == CaptureEngineMode.WIRELESS_DEBUG) {
+            WirelessDebugControl.prepareCast(this, settingsStore, base, userGesture = true)
             castRequested = true
             CastService.primeConnectingReceivers(speakerIds)
             val svcIntent = base.putExtra(CastService.EXTRA_SOURCE, "app")
@@ -1144,11 +1176,7 @@ class QuickCastPanelActivity : Activity() {
             renderDevices()
         } else if (appMode) {
             val grantSession = UUID.randomUUID().toString()
-            pendingStart = base
-                .putExtra(CastService.EXTRA_SOURCE, "app")
-                .putExtra(CastService.EXTRA_TARGET_PACKAGE, selectedPackage)
-                .putExtra(CastService.EXTRA_TARGET_LABEL, selectedLabel)
-                .putExtra(CastService.EXTRA_TARGET_CERT, selectedCert)
+            pendingStart = base.putExtra(CastService.EXTRA_SOURCE, "app")
                 .putExtra(CastService.EXTRA_GRANT_SESSION, grantSession)
             startActivityForResult(
                 getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent(),

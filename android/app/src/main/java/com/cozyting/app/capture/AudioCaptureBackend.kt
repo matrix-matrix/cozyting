@@ -21,6 +21,9 @@ interface AudioCaptureBackend {
         /** Android 13+ AudioPolicy ROUTE_FLAG_LOOP_BACK：仅静音目标单 App，不碰全局 STREAM_MUSIC。 */
         ISOLATED_APP_LOOPBACK,
 
+        /** UID-filtered secondary mix with a temporary gain curve on the target media tracks. */
+        TARGET_TRACK_MUTE,
+
         /** REMOTE_SUBMIX / 全局环回：由系统路由原生接管本机输出。 */
         SYSTEM_ROUTE_LOOPBACK,
 
@@ -33,7 +36,21 @@ interface AudioCaptureBackend {
         /** 单 App 模式下必须 >= 0；全局媒体模式下为 -1。 */
         val targetUid: Int,
         val keepLocalOutput: Boolean,
-    )
+        val muteTargetTracks: Boolean = false,
+    ) {
+        fun isGlobalProjection(): Boolean =
+            scopeMode == CaptureScopeMode.GLOBAL_MEDIA && targetUid == -1 && !muteTargetTracks
+
+        /** A wireless single-app route must never engage stream-wide mute. */
+        fun accepts(mode: LocalMuteHandling): Boolean = when {
+            keepLocalOutput -> mode == LocalMuteHandling.KEEP_LOCAL_OUTPUT
+            scopeMode == CaptureScopeMode.GLOBAL_MEDIA ->
+                mode == LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE || mode == LocalMuteHandling.SYSTEM_ROUTE_LOOPBACK
+            targetUid < 0 -> false
+            muteTargetTracks -> mode == LocalMuteHandling.TARGET_TRACK_MUTE
+            else -> mode == LocalMuteHandling.ISOLATED_APP_LOOPBACK
+        }
+    }
 
     sealed class StartResult {
         data class Started(
@@ -53,6 +70,9 @@ interface AudioCaptureBackend {
 
     /** 在不中断主会话与编码器的前提下热切换单 App UID（若不支持或失败返回 Failed）。 */
     fun hotSwitchUid(newUid: Int, keepLocalOutput: Boolean): StartResult
+
+    /** Apply an explicit scope selection within the current cast session. */
+    fun switchCapture(request: CaptureRequest): StartResult
 
     /** 释放捕获资源并确保音频路由干净恢复。 */
     fun stop()

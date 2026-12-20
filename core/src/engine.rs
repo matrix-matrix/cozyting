@@ -41,6 +41,7 @@ fn engines() -> &'static Mutex<HashMap<i64, Arc<Engine>>> {
 
 #[derive(Default)]
 struct CoordState {
+    startup_adjustments: HashMap<Ipv4Addr, i64>,
     connect_started: bool,
     connect_finished: bool,
     desired: Vec<Ipv4Addr>,
@@ -66,6 +67,7 @@ impl CoordState {
 
     fn clear(&mut self) {
         self.desired.clear();
+        self.startup_adjustments.clear();
         self.submitted.clear();
         self.pending_connecting.clear();
         self.pending_group_volume = None;
@@ -433,7 +435,8 @@ pub fn connect_with_volume_confirmed(
             }
         }
     }
-    match CastSession::start(&ips, source, cfg) {
+    let adjustments = std::mem::take(&mut e.coord.lock().unwrap().startup_adjustments);
+    match CastSession::start_with_adjustments(&ips, source, cfg, adjustments) {
         Ok((s, init)) => {
             for st in init {
                 log::info!("initial {}", st.to_json());
@@ -837,6 +840,24 @@ pub fn switch_source(handle: i64) -> String {
     }
 }
 
+pub fn set_receiver_adjustment(handle: i64, ip: &str, ms: i32) -> String {
+    let Ok(ip) = ip.parse::<Ipv4Addr>() else { return err_json("bad ip") };
+    let Some(e) = engine(handle) else { return err_json("no engine") };
+    let us = i64::from(ms.clamp(-2800, 4800)) * 1000;
+    {
+        let mut c = e.coord.lock().unwrap();
+        if !c.connect_started {
+            c.startup_adjustments.insert(ip, us);
+            return format!("{{\"queued\":true,\"adjustment_ms\":{}}}", us / 1000);
+        }
+    }
+    let Some(s) = session(handle) else { return err_json("no session") };
+    match s.adjust_receiver(ip, us) {
+        Ok(applied) => format!("{{\"adjustment_ms\":{}}}", applied / 1000),
+        Err(err) => err_json(err),
+    }
+}
+
 /// 运行期热更新播放缓冲延迟（`delay_ms <= 0` 按当前 Wi-Fi 频段自动决策）。
 pub fn set_playback_delay(handle: i64, delay_ms: i32) -> String {
     let delay_us = if delay_ms > 0 {
@@ -950,6 +971,7 @@ mod tests {
         let ip1: Ipv4Addr = "192.0.2.1".parse().unwrap();
         let ip2: Ipv4Addr = "192.0.2.2".parse().unwrap();
         let mut c = CoordState {
+            startup_adjustments: HashMap::new(),
             connect_started: true,
             connect_finished: true,
             desired: vec![ip2],

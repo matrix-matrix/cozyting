@@ -16,7 +16,7 @@ use crate::media::{Packetizer, PacketizerState};
 use crate::rtsp::{read_message, SourceRtsp};
 use crate::timeline::{OutputTimestamp, SharedTimeline};
 use crate::{Error, Result};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufReader, Write};
 use std::net::{Ipv4Addr, Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
@@ -47,6 +47,13 @@ pub fn needs_separate_premute_session(premute: Option<u8>) -> bool {
 
 pub fn clamp_playback_delay_us(delay_us: i64) -> i64 {
     delay_us.clamp(MIN_PLAYBACK_DELAY_US, MAX_PLAYBACK_DELAY_US)
+}
+
+/// All members share the media PTS clock. Only their RTSP presentation anchors differ.
+fn receiver_offset(base: i64, delay: i64, adjustment: i64) -> i64 {
+    if adjustment == 0 { return base; }
+    let effective = (delay + adjustment).clamp(200_000, MAX_PLAYBACK_DELAY_US);
+    base + (effective - delay)
 }
 
 /// 起播突发预热节奏（毫秒），之后按 1024/48000 s 推进。
@@ -670,6 +677,7 @@ struct Inner {
     offset: AtomicI64,
     /// 当前生效的播放缓冲延迟（µs），支持运行期热更新并随 TIME_OFFSET 重锚广播。
     playback_delay_us: AtomicI64,
+    receiver_adjustments: Mutex<HashMap<Ipv4Addr, i64>>,
     media: Arc<Mutex<MediaState>>,
     clock: Mutex<MediaClock>,
     aus_sent: AtomicU64,
@@ -1118,6 +1126,11 @@ fn connect_receiver(
 }
 
 impl Inner {
+    fn offset_for(&self, ip: Ipv4Addr) -> i64 {
+        let trim = *self.receiver_adjustments.lock().unwrap().get(&ip).unwrap_or(&0);
+        receiver_offset(self.offset.load(Ordering::SeqCst), self.playback_delay_us.load(Ordering::SeqCst), trim)
+    }
+
     /// 中途加入/重连：复用当前组 TIME_OFFSET，从实时 AU 开始。
     fn add_receiver(&self, ip: Ipv4Addr, prior: Option<ReceiverStats>) -> Result<ReceiverStats> {
         if self.stop.load(Ordering::Relaxed) {
@@ -1162,7 +1175,7 @@ impl Inner {
             c.push((ip, stats.clone(), cancelled.clone()));
         }
         // offset 可能在连接期间因恢复播放而更新：provider 在 PLAY 时刻读取最新值
-        let off_now = self.offset.load(Ordering::SeqCst);
+        let off_now = self.offset_for(ip);
         let mut conn_res = connect_receiver(ip, &cfg, stats.clone(), Box::new(move || Ok(off_now)));
         if let Err(ref first_err) = conn_res {
             if is_initial_late_join
@@ -1189,7 +1202,7 @@ impl Inner {
                     && !cancelled.load(Ordering::SeqCst)
                     && !self.removed.lock().unwrap().contains(&ip)
                 {
-                    let off_retry = self.offset.load(Ordering::SeqCst);
+                    let off_retry = self.offset_for(ip);
                     conn_res = connect_receiver(ip, &cfg, stats.clone(), Box::new(move || Ok(off_retry)));
                 }
             }
@@ -1206,10 +1219,10 @@ impl Inner {
             return Err(Error::Protocol("receiver removed during connect".into()));
         }
         let h = conn_res?;
-        let latest = self.offset.load(Ordering::SeqCst);
-        if latest != off_now { let _ = h.send_time_offset(latest); }
         self.pending.lock().unwrap().retain(|(i, _)| *i != ip);
         let mut rs = self.receivers.lock().unwrap();
+        let latest = self.offset_for(ip);
+        if stats.lock().unwrap().time_offset_us != Some(latest) { let _ = h.send_time_offset(latest); }
         rs.retain(|r| r.ip != ip);
         rs.push(h);
         let s = stats.lock().unwrap().clone();
@@ -1220,12 +1233,20 @@ impl Inner {
 impl CastSession {
     /// 并行连接所有音箱，成功 ≥1 台即开始推流。
     pub fn start(ips: &[Ipv4Addr], source: Box<dyn AuSource>, cfg: CastConfig) -> Result<(Self, Vec<ReceiverStats>)> {
+        Self::start_with_adjustments(ips, source, cfg, HashMap::new())
+    }
+
+    pub(crate) fn start_with_adjustments(
+        ips: &[Ipv4Addr], source: Box<dyn AuSource>, cfg: CastConfig,
+        adjustments: HashMap<Ipv4Addr, i64>,
+    ) -> Result<(Self, Vec<ReceiverStats>)> {
         if ips.is_empty() || ips.len() > MAX_RECEIVERS { return Err(Error::Protocol("bad receiver count".into())) }
         let media = Arc::new(Mutex::new(MediaState::new(source)));
         let barrier = Arc::new(OffsetBarrier::new(ips.len()));
         let mut joins = vec![];
         for &ip in ips {
             let (cfg2, media2, barrier2) = (cfg.clone(), media.clone(), barrier.clone());
+            let adjustment = *adjustments.get(&ip).unwrap_or(&0);
             let stats = Arc::new(Mutex::new(ReceiverStats { ip: ip.to_string(), ..Default::default() }));
             joins.push((stats.clone(), std::thread::spawn(move || {
                 let arrived = Arc::new(AtomicBool::new(false));
@@ -1233,7 +1254,7 @@ impl CastSession {
                 let (m3, b3, d) = (media2.clone(), barrier2.clone(), cfg2.playback_delay_us);
                 let provider: Box<dyn FnOnce() -> Result<i64> + Send> = Box::new(move || {
                     arrived2.store(true, Ordering::SeqCst);
-                    b3.arrive(&m3, d)
+                    b3.arrive(&m3, d).map(|base| receiver_offset(base, d, adjustment))
                 });
                 let r = connect_receiver(ip, &cfg2, stats.clone(), provider);
                 if let Err(e) = &r {
@@ -1276,6 +1297,7 @@ impl CastSession {
             paused: AtomicBool::new(false),
             offset: AtomicI64::new(barrier.current().unwrap_or(0)),
             playback_delay_us: AtomicI64::new(initial_delay_us),
+            receiver_adjustments: Mutex::new(adjustments),
             media,
             clock: Mutex::new(MediaClock::new(Instant::now())),
             aus_sent: AtomicU64::new(0),
@@ -1481,6 +1503,24 @@ impl CastSession {
         Ok(self.rebase_and_broadcast("switch_source"))
     }
 
+    /// Adjusting one room must not flush the shared media queue or reset another room.
+    pub fn adjust_receiver(&self, ip: Ipv4Addr, adjustment_us: i64) -> Result<i64> {
+        let _g = self.inner.control_lock.lock().unwrap();
+        let rs = self.inner.receivers.lock().unwrap();
+        let base = self.inner.offset.load(Ordering::SeqCst);
+        let delay = self.inner.playback_delay_us.load(Ordering::SeqCst);
+        let offset = receiver_offset(base, delay, adjustment_us);
+        if !self.is_paused() {
+            if let Some(r) = rs.iter().find(|r| r.ip == ip && r.alive.load(Ordering::Relaxed)) {
+                if r.stats.lock().unwrap().time_offset_us != Some(offset) {
+                    r.send_time_offset(offset)?;
+                }
+            }
+        }
+        self.inner.receiver_adjustments.lock().unwrap().insert(ip, adjustment_us);
+        Ok(offset - base)
+    }
+
     /// 运行期热更新播放缓冲延迟（µs）：无需断开重连，清缓冲并向全部存活成员重锚广播 RTSP `TIME_OFFSET`。
     /// 暂停态下仅更新延迟并清空缓冲，恢复播放时自动按新值重锚。
     pub fn set_playback_delay_us(&self, delay_us: i64) -> Result<(i64, i64)> {
@@ -1512,6 +1552,7 @@ impl CastSession {
         self.inner.offset.store(new_offset, Ordering::SeqCst);
         let rs = self.inner.receivers.lock().unwrap();
         for r in rs.iter().filter(|r| r.alive.load(Ordering::Relaxed)) {
+            let new_offset = self.inner.offset_for(r.ip);
             match r.send_time_offset(new_offset) {
                 Ok(cseq) => log::info!("[{}] {why}: runtime TIME_OFFSET CSeq {cseq} = {new_offset} (sendPos {send_pos})", r.ip),
                 Err(e) => log::warn!("[{}] {why}: runtime TIME_OFFSET failed: {e}", r.ip),
@@ -1549,6 +1590,7 @@ impl CastSession {
             if !r.alive.load(Ordering::Relaxed) && s.error.is_none() { s.error = Some("not alive".into()) }
             let pts = s.last_pts_us.unwrap_or(0);
             let cap = s.last_capture_us.unwrap_or(0);
+            let off = s.time_offset_us.unwrap_or(off);
             s.latency_e2e_est_ms = latency::capture_to_play_est_ms(off, pts, cap);
             s.latency_schedule_ahead_ms = if s.last_pts_us.is_some() {
                 latency::schedule_ahead_ms(off, pts, now)
@@ -1768,6 +1810,16 @@ impl Drop for CastSession {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn per_room_anchor_is_bounded_and_relative_to_the_group() {
+        let base = 9_000_000;
+        assert_eq!(super::receiver_offset(base, 400_000, 0), base);
+        assert_eq!(super::receiver_offset(base, 400_000, 120_000), base + 120_000);
+        assert_eq!(super::receiver_offset(base, 400_000, -40_000), base - 40_000);
+        assert_eq!(super::receiver_offset(base, 400_000, -700_000), base - 200_000);
+        assert_eq!(super::receiver_offset(base, 3_000_000, 4_000_000), base + 2_000_000);
+    }
+
     use super::*;
     use crate::control::{open_wfd_url, SourceIdentity};
     use std::sync::mpsc::sync_channel;

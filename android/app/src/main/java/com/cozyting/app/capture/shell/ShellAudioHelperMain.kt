@@ -35,6 +35,7 @@ object ShellAudioHelperMain {
     private val writeStartMs = AtomicLong(0L)
 
     @Volatile private var activeHandle: AudioPolicyReflector.CaptureHandle? = null
+    private var isolatedUid = -1
     @Volatile private var captureThread: Thread? = null
     @Volatile private var controlSocket: Socket? = null
     @Volatile private var pcmSocket: Socket? = null
@@ -152,17 +153,20 @@ object ShellAudioHelperMain {
             lastHeartbeatMs.set(System.currentTimeMillis())
             val parsed = ShellCaptureProtocol.parseCommand(line) ?: continue
             val resp = when (parsed.cmd) {
-                ShellCaptureProtocol.CMD_PING ->
-                    ShellCaptureProtocol.encodeResponse(ok = true, pong = true)
+                ShellCaptureProtocol.CMD_PING -> {
+                    val hint = if (isolatedUid < 0) "" else
+                        "$isolatedUid:" + AudioPolicyReflector.playbackRoute(context,isolatedUid).name
+                    ShellCaptureProtocol.encodeResponse(ok = true, pong = true, status = hint)
+                }
 
                 ShellCaptureProtocol.CMD_START_SINGLE_UID ->
-                    handleStartOrSwitch(context, CaptureScopeMode.SINGLE_APP, parsed.uid, parsed.muteLocal, isHotSwitch = false)
+                    handleStartOrSwitch(context, CaptureScopeMode.SINGLE_APP, parsed.uid, parsed.muteLocal, false, parsed.muteTargetTracks)
 
                 ShellCaptureProtocol.CMD_START_GLOBAL_MEDIA ->
                     handleStartOrSwitch(context, CaptureScopeMode.GLOBAL_MEDIA, -1, parsed.muteLocal, isHotSwitch = false)
 
                 ShellCaptureProtocol.CMD_UPDATE_UID ->
-                    handleStartOrSwitch(context, CaptureScopeMode.SINGLE_APP, parsed.uid, parsed.muteLocal, isHotSwitch = true)
+                    handleStartOrSwitch(context, CaptureScopeMode.SINGLE_APP, parsed.uid, parsed.muteLocal, true, parsed.muteTargetTracks)
 
                 ShellCaptureProtocol.CMD_STOP -> {
                     synchronized(captureLock) { stopActiveCaptureLocked() }
@@ -192,6 +196,7 @@ object ShellAudioHelperMain {
         uid: Int,
         muteLocal: Boolean,
         isHotSwitch: Boolean,
+        muteTargetTracks: Boolean = false,
     ): String = synchronized(captureLock) {
         stopActiveCaptureLocked()
         val retryDelays = if (isHotSwitch) longArrayOf(0L, 60L, 150L) else longArrayOf(0L)
@@ -199,9 +204,10 @@ object ShellAudioHelperMain {
         for (delayMs in retryDelays) {
             if (exiting.get()) return ShellCaptureProtocol.encodeResponse(ok = false, error = "Helper 正在退出")
             if (delayMs > 0L) runCatching { Thread.sleep(delayMs) }
-            when (val opened = AudioPolicyReflector.openCapture(context, scopeMode, uid, muteLocal)) {
+            when (val opened = AudioPolicyReflector.openCapture(context, scopeMode, uid, muteLocal, muteTargetTracks)) {
                 is AudioPolicyReflector.OpenResult.Ok -> {
                     startPcmPumpLocked(opened.handle)
+                    isolatedUid = if (scopeMode == CaptureScopeMode.SINGLE_APP && muteLocal && !muteTargetTracks) uid else -1
                     return ShellCaptureProtocol.encodeResponse(
                         ok = true,
                         muteHandling = opened.handle.muteHandling.name,
@@ -261,6 +267,7 @@ object ShellAudioHelperMain {
     }
 
     private fun stopActiveCaptureLocked() {
+        isolatedUid = -1
         captureGen.incrementAndGet()
         val oldHandle = activeHandle
         activeHandle = null

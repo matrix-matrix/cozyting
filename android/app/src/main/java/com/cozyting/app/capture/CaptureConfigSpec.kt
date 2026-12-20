@@ -2,7 +2,7 @@ package com.cozyting.app.capture
 
 /**
  * AudioPlaybackCapture 配置规格：App 模式必须带精确 UID + usage 过滤。
- * 故意不提供“无 UID 的系统级”工厂给 App 音源路径。
+ * 只有用户明确选择全局媒体才可省略 UID。两种范围都保留媒体用途白名单。
  */
 data class CaptureConfigSpec(
     val matchingUids: List<Int>,
@@ -15,6 +15,14 @@ data class CaptureConfigSpec(
         const val USAGE_GAME = 14
         const val USAGE_UNKNOWN = 0
         val DEFAULT_USAGES = listOf(USAGE_MEDIA, USAGE_GAME, USAGE_UNKNOWN)
+
+        fun forPlayback(scope: CaptureScopeMode, uid: Int): CaptureConfigSpec = when (scope) {
+            CaptureScopeMode.SINGLE_APP -> appScoped(uid)
+            CaptureScopeMode.GLOBAL_MEDIA -> {
+                require(uid == -1) { "全局请求不能携带单应用 UID" }
+                CaptureConfigSpec(emptyList(), DEFAULT_USAGES, isStrictAppFilter = false)
+            }
+        }
 
         fun appScoped(uid: Int?, usages: List<Int> = DEFAULT_USAGES): CaptureConfigSpec {
             val u = uid ?: throw IllegalStateException("App 捕获必须提供 UID，禁止空白名单")

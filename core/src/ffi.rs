@@ -339,6 +339,14 @@ mod android {
     }
 
     #[no_mangle]
+    pub extern "system" fn Java_com_cozyting_app_NativeBridge_adjustRoom(
+        mut env: JNIEnv, _c: JClass, h: jlong, ip: JString, ms: jint,
+    ) -> jstring {
+        let ip = jstr(&mut env, &ip);
+        out(&mut env, engine::set_receiver_adjustment(h, &ip, ms))
+    }
+
+    #[no_mangle]
     pub extern "system" fn Java_com_cozyting_app_NativeBridge_debugDrop(
         mut env: JNIEnv,
         _c: JClass,

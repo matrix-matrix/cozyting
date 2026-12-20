@@ -1,0 +1,33 @@
+# CozyTing Windows 0.6.1
+
+本地构建基于 JasirVoriya/cozyting 的 a0e3357。Windows 客户端和安装脚本位于 windows 目录。单台设备的延迟补偿需要本地配套的 Rust C ABI 扩展和对应的动态库。主程序图标由 docs/assets/logo.svg 转为多尺寸 ICO。上游代码和本地修改沿用 AGPL-3.0-only。NAudio 的许可见 NAudio-LICENSE.txt。
+
+## 编译
+
+在干净的 Windows x64 环境安装 Rust 稳定版及配套的本机链接器、.NET 8 SDK 和 Inno Setup 6.7.4。MSVC 工具链需要 Visual Studio 的 C++ 桌面开发工具和 Windows SDK。GNU 工具链需可用的 MinGW 链接器和 dlltool。将 cargo、dotnet、ISCC.exe 加入 PATH，或传入 -Dotnet 与 -Iscc 的完整路径。在源码根目录运行以下 PowerShell 命令。
+
+    .\windows\Build.ps1
+
+首次构建从 Cargo、NuGet 以及 Inno Setup 的版本固定资源获取依赖。构建脚本会校验中文语言包的 SHA-256，执行 Rust 测试，生成 .local\published 目录和 .local\setup 下的安装包。请勿将其他文件放进发布目录。驱动需通过 VB-Audio 独立安装，使用说明包含下载入口。
+
+## 验证
+
+先编译核心，再在源码根目录运行以下本机测试。两台模拟接收端使用回环地址，不会把测试音或 100% 音量指令发给真实音箱。布局测试使用独立的临时配置。
+
+    dotnet restore .\windows\Tests\GroupTests.csproj --locked-mode
+    dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-restore
+    dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- --layout
+    dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- --peer
+    dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- --mix
+
+协同测试使用独立的临时目录。--peer 覆盖配对码、连接校验、双向状态、立体声数据、重启重连和解除配对。--mix 检查缓冲、音源增益、限幅、自动压低、逐路延迟及手机发现回应。真机联调用安卓 0.9.14+smart.14.1 或兼容版本。先打开手机「电脑协同」页面，再从电脑搜索手机。实际配对需要用户核对指纹及防火墙授权。业务连接使用 TCP 49761，局域网搜索向 UDP 49762 发送请求。
+
+单台真实设备还可用 --check --silence --timing --to 加已发现的音箱地址，在静音会话内测试补偿 +60 毫秒和恢复 0 毫秒，核对两次 RTSP 应答。
+
+以普通用户安装，确认已安装的应用、开始菜单和桌面快捷方式。退出托盘进程后，可从安装目录执行下列有界测试。仅命令行测试写入 %LOCALAPPDATA%\CozyTing.Windows\check.log。使用 --trace 会额外写入本机网络诊断日志。
+
+    .\CozyTing.exe --check --list
+    .\CozyTing.exe --check --loop --cable
+    .\CozyTing.exe --check --route --cable --to <发现的家庭屏局域网IPv4地址>
+
+最后一条会真实切换默认媒体输出并通过局域网播放两组提示音。先停止其他投送。结束时核对音频帧数、计时请求、心跳与重连次数，并检查默认输出已恢复。独立复测时，由另一进程播放到系统默认设备，验证 Win + Ctrl + V 切换虚拟声卡后自动投送、切回后自动停止。通过已安装的应用卸载，确认应用文件、注册项、快捷方式与用户配置的清理。共享驱动需用户确认后在原厂维护工具中单独移除。

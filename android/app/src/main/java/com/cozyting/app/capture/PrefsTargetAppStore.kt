@@ -127,10 +127,18 @@ class PrefsTargetAppStore(context: Context) : TargetAppStore {
         installedApps: List<LaunchableApp>,
         selfPackage: String? = null,
     ): List<FavoriteAudioSource> {
-        if (hasInitializedFavoriteSources()) return loadFavoriteSources()
-        val defaults = LaunchableAppCatalog.defaultFavoriteSources(installedApps, selfPackage = selfPackage)
-        saveFavoriteSources(defaults)
-        return defaults
+        val present = installedApps.any { it.hasMainLauncher && it.packageName == FanqieRoute.PLAY }
+        val existing = hasInitializedFavoriteSources()
+        val current = if (existing) loadFavoriteSources() else
+            LaunchableAppCatalog.defaultFavoriteSources(installedApps, selfPackage = selfPackage)
+        // Migrate once, without replacing a user's ordering or re-enabling a
+        // disabled entry. A later explicit removal must remain effective.
+        val migrate = present && !prefs.getBoolean("fanqie_gp_seeded", false)
+        val next = if (migrate && current.none { it.packageName == FanqieRoute.PLAY })
+            current + FavoriteAudioSource(FanqieRoute.PLAY, autoDetectEnabled = true) else current
+        if (!existing || next != current) saveFavoriteSources(next)
+        if (migrate) prefs.edit().putBoolean("fanqie_gp_seeded",true).apply()
+        return next
     }
 
     fun addFavoriteSource(packageName: String, autoDetectEnabled: Boolean = true): List<FavoriteAudioSource> {

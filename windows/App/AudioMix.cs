@@ -1,0 +1,140 @@
+using System.Runtime.InteropServices;
+
+namespace CozyTing;
+
+// All buffers hold interleaved stereo at 48 kHz. The Windows encoder owns the clock.
+internal sealed class NetworkAudio
+{
+    const int Slots=Aac.Frames*16;
+    readonly short[] ring=new short[Slots*2];
+    readonly object gate=new();
+    int head,count;
+    bool primed;
+    long last;
+    public long Packets {get;private set;}
+    public long SoundPackets {get;private set;}
+    public long Trims {get;private set;}
+    public long Underruns {get;private set;}
+    public int Buffered {get{lock(gate)return count/48;}}
+    public void Clear(){
+        lock(gate){primed=false;head=count=0;Array.Clear(ring);last=0;}
+    }
+    public void Push(ReadOnlySpan<byte> bytes)
+    {
+        if(bytes.Length is <4 or >16384 || bytes.Length%4!=0)return;
+        var values=MemoryMarshal.Cast<byte,short>(bytes);
+        lock(gate){
+            var now=Environment.TickCount64;
+            if(last!=0 && now-last>450){primed=false;count=head=0;}
+            last=now;
+            int frames=values.Length/2;
+            if(count+frames>Slots){
+                int skip=count-4*Aac.Frames;
+                head=(head+skip)%Slots;count-=skip;Trims++;
+            }
+            int at=(head+count)%Slots,first=Math.Min(Slots-at,frames);
+            values[..(2*first)].CopyTo(ring.AsSpan(at*2));
+            values[(2*first)..].CopyTo(ring);
+            count+=frames;Packets++;
+            foreach(short v in values)if(v is >50 or < -50){SoundPackets++;break;}
+        }
+    }
+    public void Read(Span<float> dest)
+    {
+        lock(gate){
+            dest.Clear();
+            if(!primed){
+                if(count<4*Aac.Frames)return;
+                primed=true;
+            }
+            if(count<Aac.Frames){primed=false;Underruns++;return;}
+            // Smooth small clock differences without inserting/dropping whole packets.
+            int take=Aac.Frames+Math.Clamp((count-4608)/420,-6,6);
+            take=Math.Min(count,take);
+            for(int i=0;i<Aac.Frames;i++){
+                float point=(float)i*take/Aac.Frames;
+                int n=(int)point;
+                int a=((head+n)%Slots)*2,b=((head+Math.Min(n+1,take-1))%Slots)*2;
+                float f=point-n;
+                dest[2*i]=(ring[a]*(1-f)+ring[b]*f)/32768f;
+                dest[2*i+1]=(ring[a+1]*(1-f)+ring[b+1]*f)/32768f;
+            }
+            count-=take;head=(head+take)%Slots;
+            if(count>10*Aac.Frames){head=(head+count-4*Aac.Frames)%Slots;count=4*Aac.Frames;Trims++;}
+        }
+    }
+}
+
+internal sealed class AudioMix
+{
+    sealed class DelayLine{
+        readonly float[] data=new float[Aac.Rate*2+2];
+        int write,previous=-1;
+        public void Reset(){Array.Clear(data);write=0;previous=-1;}
+        public void Apply(Span<float> samples,int ms){
+            int shift=ms*(Aac.Rate/1000)*2;
+            if(previous<0)previous=shift;
+            for(int i=0;i<samples.Length;i++){
+                data[write]=samples[i];
+                float target=data[(write+data.Length-shift)%data.Length];
+                if(previous!=shift){
+                    float old=data[(write+data.Length-previous)%data.Length];
+                    target=old+(target-old)*(i/(float)samples.Length);
+                }
+                samples[i]=target;
+                if(++write==data.Length)write=0;
+            }
+            previous=shift;
+        }
+    }
+    readonly DelayLine pcLine=new(),phoneLine=new();
+    int hold;
+    float bed=1;
+    public float BackgroundGain=>bed;
+    internal readonly NetworkAudio Incoming=new();
+    readonly float[] mobile=new float[Aac.Samples];
+    readonly object gate=new();
+    public volatile float PcPeak,PhonePeak;
+    public volatile bool Enabled;
+    public long Both {get;private set;}
+    float compression=1f;
+    volatile LinkSettings settings=new();
+    public void Set(LinkSettings next)=>settings=next.Copy();
+    public void Clear()
+    {
+        lock(gate){
+            Incoming.Clear();Array.Clear(mobile);
+            pcLine.Reset();phoneLine.Reset();hold=0;bed=1;
+            PcPeak=PhonePeak=0;compression=1;
+        }
+    }
+    public void Process(Span<float> pcm)
+    {
+        lock(gate){
+            var opt=settings;
+            if(Enabled)Incoming.Read(mobile);else Array.Clear(mobile);
+            pcLine.Apply(pcm,opt.PcDelay);
+            phoneLine.Apply(mobile,opt.PhoneDelay);
+            float pc=0,phone=0,peak=0;
+            float left=opt.Pc*.01f,right=opt.Phone*.01f;
+            float energy=0;
+            foreach(var v in mobile) energy+=v*v;
+            if(Enabled && opt.Duck && right>0 && energy>mobile.Length*.000016f)hold=19;
+            else if(hold>0)hold--;
+            float goal=opt.Duck && hold>0 && right>0?.32f:1f;
+            var inc=(goal-bed)*(goal<bed?.41f:.074f)/Aac.Frames;
+            for(int i=0;i<pcm.Length;i++){
+                pc=Math.Max(pc,Math.Abs(pcm[i]));
+                phone=Math.Max(phone,Math.Abs(mobile[i]));
+                if((i&1)==0)bed+=inc;
+                pcm[i]=pcm[i]*left*bed+mobile[i]*right;
+                peak=Math.Max(peak,Math.Abs(pcm[i]));
+            }
+            if(pc>.0005f && phone>.0005f)Both++;
+            PcPeak=Math.Max(pc,PcPeak*.92f);PhonePeak=Math.Max(phone,PhonePeak*.92f);
+            float requested=opt.Limit && peak>.96f?.96f/peak:1;
+            compression=opt.Limit?Math.Min(requested,compression+.045f):1;
+            for(int i=0;i<pcm.Length;i++)pcm[i]=Math.Clamp(pcm[i]*compression,-1,1);
+        }
+    }
+}

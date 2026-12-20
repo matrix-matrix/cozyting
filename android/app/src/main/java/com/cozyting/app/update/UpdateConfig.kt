@@ -5,27 +5,27 @@ import java.net.URI
 /**
  * 窝爱听（CozyTing）公开仓库与更新检测只读只走 HTTPS 的配置常量。
  *
- * - 更新清单优先走 Cloudflare 边缘（国内更易达），失败再回退 GitHub raw / Releases API；
- * - 客户端零 Token、零遥测；仅用户主动检查更新或下载 APK / 提交反馈时出网。
+ * 本衍生版使用独立签名。更新只查询本 Fork，避免把上游 APK 提供给用户。
+ * 更新检查可以在启动时运行，沿用上游的 24 小时冷却期。
  */
 object UpdateConfig {
-    const val PUBLIC_RELEASE_REPO = "JasirVoriya/cozyting"
+    const val PUBLIC_RELEASE_REPO = "matrix-matrix/cozyting"
 
-    /** 主源：Cloudflare Pages 边缘改写后的 update.json（下载链指向同源 /v1/download）。 */
+    /** 公开版的独立分支。 */
     const val MANIFEST_PRIMARY_URL =
-        "https://cozyting.pages.dev/v1/update.json"
+        "https://raw.githubusercontent.com/$PUBLIC_RELEASE_REPO/cozyting-link/update.json"
 
-    /** 次源：公开仓库 main 根目录静态 JSON（GitHub raw / Fastly）。 */
+    /** Release 中保留同一份清单。 */
     const val MANIFEST_SECONDARY_URL =
-        "https://raw.githubusercontent.com/JasirVoriya/cozyting/main/update.json"
+        "https://github.com/$PUBLIC_RELEASE_REPO/releases/latest/download/update.json"
 
     /** 兜底源：公开仓库 GitHub Releases 列表 API（返回最近 30 版，支持跨版本区间日志聚合）。 */
     const val RELEASES_FALLBACK_API_URL =
-        "https://api.github.com/repos/JasirVoriya/cozyting/releases?per_page=30"
+        "https://api.github.com/repos/$PUBLIC_RELEASE_REPO/releases?per_page=30"
 
     /** 浏览器打开的公开 Releases 主页。 */
     const val PUBLIC_RELEASES_WEB_URL =
-        "https://github.com/JasirVoriya/cozyting/releases"
+        "https://github.com/$PUBLIC_RELEASE_REPO/releases"
 
     /** 一键反馈网关（用户主动提交；服务端代开 GitHub Issue）。 */
     const val FEEDBACK_API_URL =

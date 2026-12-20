@@ -99,6 +99,8 @@ char *cozyting_engine_resume(int64_t handle);
 char *cozyting_engine_switch_source(int64_t handle);
 /* 运行期热更新播放缓冲延迟（delay_ms <= 0 按频段自动；重锚并广播 TIME_OFFSET，无需重连）。 */
 char *cozyting_engine_set_playback_delay(int64_t handle, int32_t delay_ms);
+/* Per receiver presentation adjustment in ms. Can be set before connect or while playing. */
+char *cozyting_engine_set_receiver_adjustment(int64_t handle, const char *ip, int32_t ms);
 
 /* 拉取实时统计 JSON（每台设备均含归一化 ui_state 与 display_latency_ms）。 */
 char *cozyting_engine_stats_json(int64_t handle);

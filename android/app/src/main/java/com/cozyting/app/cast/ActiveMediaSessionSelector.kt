@@ -22,11 +22,17 @@ object ActiveMediaSessionSelector {
         preferredPackage: String,
         isCasting: Boolean,
         selfPackage: String,
+        separateLocalPlayback: Boolean = false,
     ): SessionSnapshot? {
         val valid = sessions.filter { it.packageName.isNotBlank() && it.packageName != selfPackage }
         if (valid.isEmpty()) return null
 
         val playing = valid.filter { it.isPlaying }
+        if (isCasting && separateLocalPlayback) {
+            // Keep play/pause and seek attached to the actual speaker source.
+            playing.filter { it.packageName == preferredPackage }
+                .maxByOrNull { it.lastBecamePlayingSeq }?.let { return it }
+        }
         if (playing.isNotEmpty()) {
             return playing.sortedWith(
                 compareByDescending<SessionSnapshot> { it.lastBecamePlayingSeq }
@@ -56,7 +62,10 @@ object ActiveMediaSessionSelector {
         currentSelectedPackage: String,
         selfPackage: String,
         blockedUntilNewPlaySeq: Map<String, Long> = emptyMap(),
+        separateLocalPlayback: Boolean = false,
     ): SessionSnapshot? {
+        if (isCasting && separateLocalPlayback &&
+            sessions.any { it.packageName == currentSelectedPackage && it.isPlaying }) return null
         val eligiblePkgs = favoriteSources
             .asSequence()
             .filter { it.autoDetectEnabled }

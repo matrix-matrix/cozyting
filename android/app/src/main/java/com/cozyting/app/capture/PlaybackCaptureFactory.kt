@@ -5,12 +5,15 @@ import android.media.AudioPlaybackCaptureConfiguration
 import android.media.projection.MediaProjection
 
 /**
- * 唯一允许的 App 音频捕获构建入口：强制 UID + usage。
- * 无 UID 时抛错，防止退化成全系统捕获。
+ * Single-app requests always include a UID. Only the explicit global scope
+ * omits that condition. Android still applies each player's capture policy.
  */
 object PlaybackCaptureFactory {
-    fun buildAppCapture(projection: MediaProjection, uid: Int): AudioPlaybackCaptureConfiguration {
-        val spec = CaptureConfigSpec.appScoped(uid = uid)
+    fun buildAppCapture(projection: MediaProjection, uid: Int): AudioPlaybackCaptureConfiguration =
+        build(projection, CaptureScopeMode.SINGLE_APP, uid)
+
+    fun build(projection: MediaProjection, scope: CaptureScopeMode, uid: Int): AudioPlaybackCaptureConfiguration {
+        val spec = CaptureConfigSpec.forPlayback(scope, uid)
         val b = AudioPlaybackCaptureConfiguration.Builder(projection)
         for (u in spec.matchingUids) {
             b.addMatchingUid(u)

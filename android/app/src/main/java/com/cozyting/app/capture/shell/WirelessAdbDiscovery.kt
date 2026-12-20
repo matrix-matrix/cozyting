@@ -5,8 +5,11 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import com.cozyting.app.diag.AppLog
 import java.net.Inet4Address
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.Socket
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -119,6 +122,32 @@ class WirelessAdbDiscovery(context: Context) {
         activeListener = null
         if (active.getAndSet(false) && listener != null) {
             runCatching { nsd?.stopServiceDiscovery(listener) }
+        }
+    }
+
+    /** After Wi-Fi reconnects NSD may still publish the old port first. Wait
+     * for a live, locally advertised endpoint, only on our own loopback.
+     * All socket work runs on the existing cast startup worker. */
+    fun waitForLocalConnection(timeoutMs: Long): Endpoint? {
+        val advertised = LinkedBlockingQueue<Endpoint>(16)
+        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
+        startWatching(SERVICE_CONNECT) { ep -> advertised.offer(ep) }
+        try {
+            while (true) {
+                val left = deadline - android.os.SystemClock.elapsedRealtime()
+                if (left <= 0) return null
+                val ep = advertised.poll(left, TimeUnit.MILLISECONDS) ?: return null
+                if (ep.host != "127.0.0.1") continue
+                val ready = runCatching {
+                    Socket().use { it.connect(InetSocketAddress("127.0.0.1", ep.port), 250) }
+                }.isSuccess
+                if (ready) return ep
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return null
+        } finally {
+            stopWatching()
         }
     }
 

@@ -12,6 +12,7 @@ import android.os.Looper
 import android.util.Log
 import com.cozyting.app.capture.AudioCaptureBackend
 import com.cozyting.app.capture.CaptureScopeMode
+import com.cozyting.app.capture.SmartMuteProbe.Route
 import com.cozyting.app.compat.ShellCaptureCompat
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
@@ -29,6 +30,33 @@ object AudioPolicyReflector {
     private const val ROUTE_FLAG_LOOP_BACK_RENDER = 0x3
 
     @Volatile private var bypassApplied = false
+
+    // Called by the existing local audio helper. Return one routing hint for
+    // the filtered UID only, never playback metadata or another app's identity.
+    internal fun playbackRoute(context: Context, uid: Int): Route {
+        if (uid < 0) return Route.UNKNOWN
+        return runCatching {
+            val am = context.getSystemService(AudioManager::class.java)
+            var route = Route.IDLE
+            for (player in am.activePlaybackConfigurations) {
+                val cls = player.javaClass
+                val owner = cls.getMethod("getClientUid").invoke(player) as Int
+                if (owner < 0 && route == Route.IDLE) route = Route.UNKNOWN
+                if (owner != uid || cls.getMethod("getPlayerState").invoke(player) != 2) continue
+                when (player.audioAttributes.usage) {
+                    AudioAttributes.USAGE_GAME, AudioAttributes.USAGE_MEDIA, AudioAttributes.USAGE_UNKNOWN -> Unit
+                    else -> continue
+                }
+                val device = runCatching {
+                    cls.getMethod("getAudioDeviceInfo").invoke(player) as? android.media.AudioDeviceInfo
+                }.getOrNull()
+                if (device?.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) return Route.SPEAKER
+                if (device?.type == android.media.AudioDeviceInfo.TYPE_REMOTE_SUBMIX) route = Route.REMOTE
+                else if (route != Route.REMOTE) route = Route.ACTIVE
+            }
+            route
+        }.getOrDefault(Route.UNKNOWN)
+    }
 
     class CaptureHandle(
         val record: AudioRecord,
@@ -73,6 +101,7 @@ object AudioPolicyReflector {
         scopeMode: CaptureScopeMode,
         uid: Int,
         muteLocal: Boolean,
+        muteTargetTracks: Boolean = false,
     ): OpenResult {
         ensureHiddenApiBypass()
         val sdk = Build.VERSION.SDK_INT
@@ -81,7 +110,7 @@ object AudioPolicyReflector {
                 if (scopeMode == CaptureScopeMode.SINGLE_APP && uid < 0) {
                     OpenResult.Error("单 App 捕获模式缺少有效 UID（Fail-Closed 已拒绝）")
                 } else {
-                    openAudioPolicyCaptureApi33(context, scopeMode, uid, muteLocal)
+                    openAudioPolicyCaptureApi33(context, scopeMode, uid, muteLocal, muteTargetTracks)
                 }
             }
             sdk >= Build.VERSION_CODES.R -> {
@@ -102,6 +131,7 @@ object AudioPolicyReflector {
         scopeMode: CaptureScopeMode,
         uid: Int,
         muteLocal: Boolean,
+        muteTargetTracks: Boolean,
     ): OpenResult {
         var registeredPolicy: Any? = null
         var focusThread: HandlerThread? = null
@@ -151,7 +181,10 @@ object AudioPolicyReflector {
             val mixBuilder = mixBuilderCls.getDeclaredConstructor(mixingRuleCls).newInstance(mixingRule)
             mixBuilderCls.getMethod("setFormat", AudioFormat::class.java).invoke(mixBuilder, mixFormat)
 
-            val routeFlags = if (muteLocal) ROUTE_FLAG_LOOP_BACK else ROUTE_FLAG_LOOP_BACK_RENDER
+            // The secondary mix follows tracks opened before a route change.
+            val trackMute = muteLocal && muteTargetTracks && scopeMode == CaptureScopeMode.SINGLE_APP
+            val global = scopeMode == CaptureScopeMode.GLOBAL_MEDIA
+            val routeFlags = if (muteLocal && !trackMute && !global) ROUTE_FLAG_LOOP_BACK else ROUTE_FLAG_LOOP_BACK_RENDER
             mixBuilderCls.getMethod("setRouteFlags", Int::class.javaPrimitiveType).invoke(mixBuilder, routeFlags)
             val audioMix = mixBuilderCls.getMethod("build").invoke(mixBuilder)
                 ?: return OpenResult.Error("AudioMix.Builder.build() 返回 null")
@@ -235,26 +268,37 @@ object AudioPolicyReflector {
 
             val muteHandling = when {
                 !muteLocal -> AudioCaptureBackend.LocalMuteHandling.KEEP_LOCAL_OUTPUT
+                trackMute -> AudioCaptureBackend.LocalMuteHandling.TARGET_TRACK_MUTE
                 scopeMode == CaptureScopeMode.SINGLE_APP -> AudioCaptureBackend.LocalMuteHandling.ISOLATED_APP_LOOPBACK
-                else -> AudioCaptureBackend.LocalMuteHandling.SYSTEM_ROUTE_LOOPBACK
+                else -> AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE
             }
             val status = when {
+                trackMute -> "单 App 原音轨兼容投送（uid=$uid，独立焦点=$focusIsolationActive）"
                 scopeMode == CaptureScopeMode.SINGLE_APP && focusIsolationActive ->
                     "无感单 App 捕获已启动（uid=$uid, 独立音频焦点隔离已开启）"
                 scopeMode == CaptureScopeMode.SINGLE_APP ->
                     "无感单 App 捕获已启动（uid=$uid, loopbackMute=$muteLocal）"
                 else ->
-                    "无感全局媒体捕获已启动（loopbackMute=$muteLocal）"
+                    "无感全局媒体捕获已启动（媒体静音=$muteLocal）"
             }
 
             val releaseBridge = focusBridge
             val releaseThread = focusThread
+            val silencer = if (trackMute) {
+                try {
+                    TargetTrackSilencer(audioManager, uid).also { it.start() }
+                } catch (t: Throwable) {
+                    record.release()
+                    throw t
+                }
+            } else null
             OpenResult.Ok(
                 CaptureHandle(
                     record = record,
                     muteHandling = muteHandling,
                     statusLine = status,
                     onRelease = {
+                        silencer?.close()
                         releaseBridge?.clear()
                         unregisterQuietly(audioManager, finalPolicy)
                         releaseThread?.quitSafely()

@@ -30,6 +30,21 @@ class ShellCaptureProtocolTest {
     }
 
     @Test
+    fun targetTrackMuteSurvivesCommandsAndDefaultsOffForGlobalMedia() {
+        for (cmd in listOf(ShellCaptureProtocol.CMD_START_SINGLE_UID, ShellCaptureProtocol.CMD_UPDATE_UID)) {
+            val s = ShellCaptureProtocol.encodeCommand(cmd, uid = 10123, muteTargetTracks = true)
+            val request = ShellCaptureProtocol.parseCommand(s)!!
+            assertTrue(request.muteTargetTracks)
+            assertTrue(request.muteLocal)
+            assertEquals(10123, request.uid)
+        }
+        val global = ShellCaptureProtocol.encodeCommand(ShellCaptureProtocol.CMD_START_GLOBAL_MEDIA)
+        val request = ShellCaptureProtocol.parseCommand(global)!!
+        assertFalse(request.muteTargetTracks)
+        assertEquals(-1, request.uid)
+    }
+
+    @Test
     fun controlCommandAndResponseJsonRoundTrip() {
         val cmdLine = ShellCaptureProtocol.encodeCommand(
             cmd = ShellCaptureProtocol.CMD_START_SINGLE_UID,

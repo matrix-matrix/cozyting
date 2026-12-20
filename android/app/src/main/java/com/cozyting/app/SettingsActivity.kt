@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
@@ -35,6 +36,7 @@ import com.cozyting.app.capture.shell.WirelessDebugGuideActivity
 import com.cozyting.app.cast.CastProtocol
 import com.cozyting.app.cast.CastRouteSelection
 import com.cozyting.app.cast.PrefsDiscoveredDeviceStore
+import com.cozyting.app.cast.VolumeKeyServiceControl
 import com.cozyting.app.compat.CaptureSelectionLayers
 import com.cozyting.app.compat.LocaleCompat
 import com.cozyting.app.compat.QuickSettingsTileCompat
@@ -82,6 +84,21 @@ class SettingsActivity : Activity() {
     private var debugExpanded = false
     private var pendingLocalProbe: Intent? = null
     private var localProbeStatus: TextView? = null
+    private var routeStatus: TextView? = null
+    private var debugSwitchHost: LinearLayout? = null
+    private var renderedDebugState: Pair<Boolean, Boolean>? = null
+    private var keySwitchHost: LinearLayout? = null
+    private var keySwitchRender: KeySwitchRender? = null
+    private var keySwitchRequest: Boolean? = null
+    private var keySwitchDeadline = 0L
+    private var keySwitchFailed = false
+    private data class KeySwitchRender(
+        val state: VolumeKeyServiceControl.State,
+        val pending: Boolean?,
+        val failed: Boolean,
+        val remoteKeys: Boolean,
+    )
+    private val checkKeySwitch = Runnable { refreshKeySwitch() }
     private var localProbeBtn: TextView? = null
     private var quickTileDialog: Dialog? = null
     private var feedbackDialog: Dialog? = null
@@ -95,6 +112,12 @@ class SettingsActivity : Activity() {
 
     private val probeTicker = object : Runnable {
         override fun run() {
+            refreshDebugButton()
+            refreshKeySwitch()
+            routeStatus?.let {
+                val status = getString(R.string.settings_current_status,CastService.localizedLocalMuteStatus(this@SettingsActivity))
+                if (it.text != status) it.text=status
+            }
             if (BuildConfig.IS_ACCEPTANCE && LocalFilterProbeService.running.get()) {
                 localProbeStatus?.text = LocalFilterProbeService.lastProbe.ifBlank {
                     LocalFilterProbeService.lastEvent
@@ -117,12 +140,18 @@ class SettingsActivity : Activity() {
         targetStore = PrefsTargetAppStore(this)
         AppUpdateManager.addListener(updateListener)
         renderUi()
-        if (BuildConfig.IS_ACCEPTANCE) main.postDelayed(probeTicker, 1000)
     }
 
     override fun onResume() {
         super.onResume()
         if (::settingsStore.isInitialized) renderUi()
+        main.post(probeTicker)
+    }
+
+    override fun onPause() {
+        main.removeCallbacks(probeTicker)
+        main.removeCallbacks(checkKeySwitch)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -142,6 +171,12 @@ class SettingsActivity : Activity() {
                 .putExtra(EXTRA_DEVICES_CHANGED, devicesChanged),
         )
         super.finish()
+    }
+
+    private fun applyCaptureSettings() {
+        if (CastService.running.get() && CastService.activeEngineMode == settingsStore.captureEngineMode) {
+            startService(Intent(this, CastService::class.java).setAction(CastService.ACTION_APPLY_AUDIO_SETTINGS))
+        }
     }
 
     private fun renderUi() {
@@ -270,6 +305,26 @@ class SettingsActivity : Activity() {
         root.addView(UiComponents.sectionTitle(this, palette, getString(R.string.settings_section_cast)))
         val castCard = UiComponents.panelCard(this, palette, padDp = 14)
         buildCaptureEngineSection(castCard)
+        debugSwitchHost = null
+        renderedDebugState = null
+        if (settingsStore.captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            castCard.addView(spacer(8))
+            val host = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            debugSwitchHost = host
+            castCard.addView(host)
+            refreshDebugButton()
+            castCard.addView(spacer(6))
+            castCard.addView(UiComponents.switchRow(
+                context = this,
+                palette = palette,
+                title = getString(R.string.wifi_debug_auto),
+                subtitle = getString(R.string.wifi_debug_auto_help),
+                initialChecked = settingsStore.wirelessDebugOnDemand,
+            ) { checked ->
+                settingsStore.wirelessDebugOnDemand = checked
+            }.apply { filterTouchesWhenObscured = true })
+        }
         castCard.addView(spacer(10))
 
         val caps = CaptureEngineCapabilities.forSdkInt(Build.VERSION.SDK_INT)
@@ -289,10 +344,36 @@ class SettingsActivity : Activity() {
                 initialChecked = !settingsStore.keepLocalOutput,
             ) { checked ->
                 settingsStore.keepLocalOutput = !checked
+                applyCaptureSettings()
             },
         )
+        val target = targetStore.loadSelection()
+        if (trueSingleAppMuteActive && target != null) {
+            val modes = com.cozyting.app.capture.FanqieRoute.Mode.entries
+            castCard.addView(TextView(this).apply {
+                text=getString(R.string.smart_strategy,target.label.ifBlank { target.packageName })
+                textSize=14f
+                setTextColor(palette.textPrimary)
+                setPadding(dp(4),dp(12),dp(4),dp(6))
+            })
+            castCard.addView(UiComponents.segmentedControl(
+                context=this,palette=palette,
+                labels=listOf(R.string.smart_mode,R.string.smart_native,R.string.smart_compat).map { getString(it) },
+                initialIndex=modes.indexOf(settingsStore.muteMode(target.packageName))
+            ) { i ->
+                settingsStore.saveMuteMode(target.packageName, modes[i])
+                applyCaptureSettings()
+            })
+            castCard.addView(TextView(this).apply {
+                text=getString(R.string.smart_mode_help)
+                textSize=11.5f
+                setTextColor(palette.textSecondary)
+                setPadding(dp(4),dp(6),dp(4),dp(3))
+            })
+        }
         castCard.addView(
             TextView(this).apply {
+                routeStatus=this
                 text = getString(R.string.settings_current_status, CastService.localizedLocalMuteStatus(this@SettingsActivity))
                 textSize = 11.5f
                 setTextColor(palette.textSecondary)
@@ -300,27 +381,69 @@ class SettingsActivity : Activity() {
             },
         )
 
+        castCard.addView(UiComponents.switchRow(
+            context=this,palette=palette,title=getString(R.string.cast_remote_title),
+            subtitle=getString(R.string.cast_remote_help),initialChecked=settingsStore.remoteKeys
+        ) { on -> settingsStore.remoteKeys=on; refreshKeySwitch() })
+        castCard.addView(spacer(8))
+        val keyHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        keySwitchHost = keyHost
+        keySwitchRender = null
+        castCard.addView(keyHost)
+        refreshKeySwitch()
+        castCard.addView(spacer(8))
+        val allowTemporaryKeys = VolumeKeyServiceControl.state(this).canWrite
+        val demandTitle = getString(R.string.cast_keys_on_demand)
+        val demandHelp = getString(if (allowTemporaryKeys) R.string.cast_keys_on_demand_help
+            else R.string.cast_keys_on_demand_grant)
+        castCard.addView(UiComponents.switchRow(
+            context = this, palette = palette, title = demandTitle, subtitle = demandHelp,
+            initialChecked = allowTemporaryKeys && settingsStore.volumeKeysOnDemand,
+        ) { checked ->
+            if (allowTemporaryKeys && hasWindowFocus() && !isFinishing && !isDestroyed) {
+                settingsStore.volumeKeysOnDemand = checked
+            }
+        }.apply {
+            filterTouchesWhenObscured = true
+            isEnabled = allowTemporaryKeys
+            if (!allowTemporaryKeys) alpha = 0.7f
+            contentDescription = "$demandTitle。$demandHelp"
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View, info: android.view.accessibility.AccessibilityNodeInfo,
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Switch::class.java.name
+                    info.isCheckable = true
+                    info.isChecked = allowTemporaryKeys && settingsStore.volumeKeysOnDemand
+                }
+            }
+        })
+        castCard.addView(spacer(8))
         buildVolumeGuardSection(castCard)
         castCard.addView(spacer(10))
 
         val notifGranted = isNotificationListenerEnabled()
-        castCard.addView(
-            UiComponents.switchRow(
-                context = this,
-                palette = palette,
-                title = getString(R.string.settings_auto_detect_title),
-                subtitle = getString(R.string.settings_auto_detect_sub),
-                initialChecked = settingsStore.autoDetectAudioSource,
-            ) { checked ->
-                settingsStore.autoDetectAudioSource = checked
-            },
-        )
-        castCard.addView(spacer(8))
+        val wirelessEngine = settingsStore.captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG
+        if (wirelessEngine) {
+            castCard.addView(
+                UiComponents.switchRow(
+                    context = this,
+                    palette = palette,
+                    title = getString(R.string.settings_auto_detect_title),
+                    subtitle = getString(R.string.settings_auto_detect_sub),
+                    initialChecked = settingsStore.autoDetectAudioSource,
+                ) { checked ->
+                    settingsStore.autoDetectAudioSource = checked
+                },
+            )
+            castCard.addView(spacer(8))
+        }
 
         castCard.addView(
             permissionRow(
-                title = getString(R.string.settings_notif_access_title),
-                subtitle = getString(R.string.settings_notif_access_sub),
+                title = getString(if (wirelessEngine) R.string.settings_notif_access_title else R.string.projection_notifications),
+                subtitle = getString(if (wirelessEngine) R.string.settings_notif_access_sub else R.string.projection_notifications_help),
                 granted = notifGranted,
                 grantedLabel = getString(R.string.settings_status_enabled),
                 missingLabel = getString(R.string.settings_status_disabled),
@@ -1064,6 +1187,116 @@ class SettingsActivity : Activity() {
         card.addView(limitBox)
     }
 
+    private fun refreshKeySwitch() {
+        val host = keySwitchHost ?: return
+        val state = VolumeKeyServiceControl.state(this)
+        keySwitchRequest?.let { wanted ->
+            if (state.settled(wanted)) {
+                keySwitchRequest = null
+                keySwitchFailed = false
+            } else if (SystemClock.elapsedRealtime() >= keySwitchDeadline) {
+                keySwitchRequest = null
+                keySwitchFailed = true
+            }
+        }
+        val pending = keySwitchRequest
+        val model = KeySwitchRender(state, pending, keySwitchFailed, settingsStore.remoteKeys)
+        if (keySwitchRender == model) return
+        keySwitchRender = model
+        host.removeAllViews()
+        val checked = state.enabled ?: state.connected
+        val direct = state.enabled != null && (state.canWrite || (checked && state.connected))
+        val message = when {
+            pending == true -> R.string.cast_keys_starting
+            pending == false -> R.string.cast_keys_stopping
+            state.enabled == null -> R.string.cast_keys_unreadable
+            !checked -> R.string.cast_key_service_help
+            !state.connected -> R.string.cast_keys_not_bound
+            !model.remoteKeys -> R.string.cast_keys_need_remote
+            else -> R.string.cast_keys_on
+        }
+        val title = getString(R.string.cast_key_service_title)
+        val subtitle = getString(message)
+        val row = UiComponents.switchRow(
+            context = this, palette = palette, title = title, subtitle = subtitle,
+            initialChecked = checked,
+        ) { enable ->
+            if (keySwitchRequest == null && direct && keySwitchHost === host &&
+                hasWindowFocus() && !isFinishing && !isDestroyed) {
+                keySwitchFailed = !VolumeKeyServiceControl.request(this, enable)
+                if (!keySwitchFailed) {
+                    keySwitchRequest = enable
+                    keySwitchDeadline = SystemClock.elapsedRealtime() + 4500
+                    main.removeCallbacks(checkKeySwitch)
+                    main.postDelayed(checkKeySwitch, 180)
+                }
+            }
+            keySwitchRender = null
+            refreshKeySwitch()
+        }.apply {
+            filterTouchesWhenObscured = true
+            isEnabled = direct && pending == null
+            alpha = if (isEnabled) 1f else 0.7f
+            contentDescription = "$title。$subtitle"
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(
+                    host: View, info: android.view.accessibility.AccessibilityNodeInfo,
+                ) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Switch::class.java.name
+                    info.isCheckable = true
+                    info.isChecked = checked
+                }
+            }
+        }
+        host.addView(row)
+        if (pending == null && (!direct || keySwitchFailed || checked != state.connected)) {
+            host.addView(spacer(6))
+            host.addView(permissionRow(
+                title = getString(R.string.cast_keys_system),
+                subtitle = getString(if (!state.canWrite && !checked) R.string.cast_keys_missing_grant
+                    else R.string.cast_keys_check_system),
+                granted = state.connected,
+                grantedLabel = getString(R.string.settings_status_enabled),
+                missingLabel = getString(R.string.settings_status_disabled),
+            ) {
+                runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            })
+        }
+    }
+
+    private fun refreshDebugButton() {
+        val host = debugSwitchHost ?: return
+        if (settingsStore.captureEngineMode != CaptureEngineMode.WIRELESS_DEBUG) return
+        val enabled = WirelessDebugControl.enabled(this)
+        val granted = WirelessDebugControl.canWrite(this)
+        val state = enabled to granted
+        if (renderedDebugState == state) return
+        renderedDebugState = state
+        host.removeAllViews()
+        host.addView(permissionRow(
+            title = getString(when {
+                !granted -> R.string.wifi_debug_open_settings
+                enabled -> R.string.wifi_debug_off
+                else -> R.string.wifi_debug_on
+            }),
+            subtitle = getString(if (granted) R.string.wifi_debug_help else R.string.wifi_debug_no_permission),
+            granted = enabled,
+            grantedLabel = getString(R.string.settings_status_enabled),
+            missingLabel = getString(R.string.settings_status_disabled),
+        ) {
+            if (!hasWindowFocus() || isFinishing || isDestroyed ||
+                settingsStore.captureEngineMode != CaptureEngineMode.WIRELESS_DEBUG) return@permissionRow
+            when (WirelessDebugControl.request(this, !enabled)) {
+                WirelessDebugControl.Result.USE_SETTINGS ->
+                    runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+                WirelessDebugControl.Result.NEED_WIFI ->
+                    android.widget.Toast.makeText(this, R.string.wifi_debug_need_wifi, android.widget.Toast.LENGTH_SHORT).show()
+                WirelessDebugControl.Result.SUBMITTED -> refreshDebugButton()
+            }
+        }.apply { filterTouchesWhenObscured = true })
+    }
+
     private fun buildCaptureEngineSection(card: LinearLayout) {
         val caps = CaptureEngineCapabilities.forSdkInt(Build.VERSION.SDK_INT)
         card.addView(
@@ -1089,14 +1322,21 @@ class SettingsActivity : Activity() {
                 renderUi()
             },
         )
+        val wireless = settingsStore.captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG
+        val pendingEngine = CastService.running.get() && CastService.activeEngineMode != settingsStore.captureEngineMode
         card.addView(
             TextView(this).apply {
-                text = getString(R.string.settings_capture_engine_sub)
+                text = getString(when {
+                    pendingEngine -> R.string.scope_engine_restart
+                    wireless -> R.string.settings_capture_engine_sub
+                    else -> R.string.projection_scope_help
+                })
                 textSize = 11.5f
                 setTextColor(palette.textSecondary)
                 setPadding(dp(4), dp(6), dp(4), 0)
             },
         )
+        if (!wireless) return
         card.addView(
             TextView(this).apply {
                 text = caps.tierSummary(this@SettingsActivity)
@@ -1105,8 +1345,6 @@ class SettingsActivity : Activity() {
                 setPadding(dp(4), dp(4), dp(4), dp(4))
             },
         )
-
-        if (settingsStore.captureEngineMode != CaptureEngineMode.WIRELESS_DEBUG) return
 
         if (!caps.supportsWirelessDebugEngine) {
             card.addView(
@@ -1132,6 +1370,7 @@ class SettingsActivity : Activity() {
                 initialIndex = scopeIdx,
             ) { idx ->
                 settingsStore.captureScopeMode = scopes[idx]
+                applyCaptureSettings()
                 renderUi()
             },
         )
@@ -1184,7 +1423,16 @@ class SettingsActivity : Activity() {
             setPadding(dp(10), dp(12), dp(10), dp(12))
             isClickable = true
             isFocusable = true
-            setOnClickListener { showFeedbackDialog() }
+            // The upstream feedback gateway files issues in a different project.
+            // This fork only links to its documentation and never forwards a report.
+            setOnClickListener {
+                val repo = com.cozyting.app.update.UpdateConfig.PUBLIC_RELEASE_REPO
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$repo#readme")))
+                }.onFailure {
+                    android.widget.Toast.makeText(context, "github.com/$repo", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
         }
         row.addView(
             ImageView(this).apply {

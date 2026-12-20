@@ -1,0 +1,241 @@
+using System.Text.Json.Nodes;
+using static CozyTing.Theme;
+
+namespace CozyTing;
+
+internal sealed class LinkSettings
+{
+    public LinkSettings Copy()=>(LinkSettings)MemberwiseClone();
+    public bool Control {get;set;}
+    public bool Accept {get;set;}
+    public int Mode {get;set;}
+    public int Pc {get;set;}=100;
+    public int Phone {get;set;}=85;
+    public int PcDelay {get;set;}
+    public int PhoneDelay {get;set;}
+    public bool Duck {get;set;}
+    public bool Limit {get;set;}=true;
+    public int IdleMinutes {get;set;}
+    public void Normalize(){
+        Pc=Math.Clamp(Pc,0,100);Phone=Math.Clamp(Phone,0,100);
+        Mode=Math.Clamp(Mode,0,3);PcDelay=Math.Clamp(PcDelay,0,1000);PhoneDelay=Math.Clamp(PhoneDelay,0,1000);
+        IdleMinutes=Math.Clamp(IdleMinutes,0,60);
+    }
+}
+
+internal sealed class LinkForm: Form
+{
+    readonly MainForm owner;
+    readonly LinkServer link;
+    readonly LinkSettings settings;
+    readonly Label summary,pairText,desc,level,remoteState;
+    readonly ComboBox address;
+    readonly ActionButton scan;
+    string discoveryHint="";
+    bool scanning,found;
+    long nextScan;
+    readonly ActionButton pair,drop,invite,handback,pause,stop;
+    readonly CheckBox control,accept,duck,limit;
+    readonly ComboBox mode,rooms,sources;
+    readonly NumericUpDown pcDelay,mobileDelay,roomDelay,groupDelay;
+    readonly Fader pc,mobile,roomGain,master;
+    readonly CheckBox roomOn;
+    bool binding,working;
+    JsonObject? phone;
+    string lastIds="",lastSources="";
+    readonly System.Windows.Forms.Timer readTimer=new(){Interval=550};
+    readonly ToolTip help=new();
+    static T Add<T>(Control p,T c,int x,int y,int w,int h) where T:Control{
+        c.SetBounds(x,y,w,h);p.Controls.Add(c);return c;
+    }
+    static Label TextAt(Control p,string s,int x,int y,int w,int h, bool bold=false,float size=9.5f)=>
+        Add(p,new Label{Text=s,Font=Face(size,bold),AutoEllipsis=true,ForeColor=bold?Primary:Secondary,
+            TextAlign=ContentAlignment.MiddleLeft,UseMnemonic=false},x,y,w,h);
+    static ActionButton ButtonAt(Control p,string s,int x,int y,int w,Action action){
+        var b=Add(p,new ActionButton{Text=s,Font=Face(9.3f,true)},x,y,w,34);
+        b.Click+=(_,_)=>action();return b;
+    }
+    CheckBox Check(Control p,string name,int x,int y,int w,Action<bool> set){
+        var b=Add(p,new CheckBox{Text=name,Font=Face(9.2f),ForeColor=Secondary},x,y,w,29);
+        b.CheckedChanged+=(_,_)=>{if(!binding)set(b.Checked);};return b;
+    }
+    NumericUpDown Ms(Control p,int x,int y,int w,int min,int max,Action<int> set){
+        var b=Add(p,new NumericUpDown{Minimum=min,Maximum=max,Increment=10,Font=Face(9.5f),TextAlign=HorizontalAlignment.Center,AccessibleName="毫秒"},x,y,w,30);
+        b.ValueChanged+=(_,_)=>{if(!binding)set((int)b.Value);};return b;
+    }
+    static ComboBox Choice(Control p,int x,int y,int width)=>Add(p,new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Font=Face(9.5f)},x,y,width,29);
+    internal LinkForm(MainForm main,LinkServer server,LinkSettings options){
+        SuspendLayout();
+        owner=main;link=server;settings=options;
+        Text="手机协同  ·  CozyTing";Icon=main.Icon;BackColor=Canvas;ForeColor=Primary;Font=Face();
+        StartPosition=FormStartPosition.CenterScreen;MaximizeBox=false;FormBorderStyle=FormBorderStyle.FixedSingle;
+        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new(600,742);AutoScroll=true;
+        TextAt(this,"手机协同",19,8,166,43,true,16);
+        summary=TextAt(this,"",194,14,389,35,true);
+        var a=Add(this,new Card(),18,58,564,185);
+        address=Add(a,new ComboBox{Text=link.Address,AccessibleName="自动发现的手机或手动输入 IP",Font=Face(9.6f),DropDownStyle=ComboBoxStyle.DropDown,DropDownWidth=340},16,16,234,30);
+        scan=ButtonAt(a,"搜索手机",257,12,94,async()=>await Search());
+        pair=ButtonAt(a,"开始配对",358,12,94,async()=>await Pair());
+        drop=ButtonAt(a,"解除配对",459,12,90,async()=>await Forget());
+        pairText=TextAt(a,"",13,51,537,31,true,11);
+        desc=TextAt(a,"",13,82,536,43,false,9.1f);
+        control=Check(a,"允许手机遥控电脑",17,136,173,v=>{settings.Control=v;owner.LinkChanged();});
+        accept=Check(a,"允许接收手机声音",190,136,168,v=>{settings.Accept=v;owner.LinkChanged();});
+        TextAt(a,"空闲停投",358,135,73,29,false,9);
+        var idle=Ms(a,432,135,67,0,60,v=>{settings.IdleMinutes=v;owner.LinkChanged();});
+        idle.Increment=1;idle.Value=settings.IdleMinutes;idle.AccessibleName="空闲停投分钟数，零为关闭";
+        TextAt(a,"分钟",503,135,43,29,false,9);help.SetToolTip(idle,"两路均无声时释放音箱，0 表示不自动停止。");
+        help.SetToolTip(control,"允许已配对的手机启动和停止本机投送、切换到虚拟声卡、控制播放器和音量。");
+        var b=Add(this,new Card(),18,254,564,212);
+        TextAt(b,"音源混音",14,8,103,37,true,11);
+        mode=Choice(b,121,13,161);
+        mode.Items.AddRange(["智能协商","混音优先","独占播放","每次询问"]);
+        mode.SelectionChangeCommitted+=(_,_)=>{settings.Mode=mode.SelectedIndex;owner.LinkChanged();};
+        level=TextAt(b,"",289,9,257,36,false,9);
+        TextAt(b,"电脑",15,51,50,31,true);
+        pc=Add(b,new Fader("电脑音源音量",300),61,51,300,34);
+        pc.Committed+=v=>{settings.Pc=v;owner.LinkChanged();};
+        TextAt(b,"手机",15,91,50,31,true);
+        mobile=Add(b,new Fader("手机音源音量",300),61,91,300,34);
+        mobile.Committed+=v=>{settings.Phone=v;owner.LinkChanged();};
+        TextAt(b,"延迟",366,52,42,29);TextAt(b,"延迟",366,92,42,29);
+        pcDelay=Ms(b,413,53,87,0,1000,v=>{settings.PcDelay=v;owner.LinkChanged();});
+        mobileDelay=Ms(b,413,93,87,0,1000,v=>{settings.PhoneDelay=v;owner.LinkChanged();});
+        TextAt(b,"ms",505,52,40,29);TextAt(b,"ms",505,92,40,29);
+        duck=Check(b,"手机出声时自动压低电脑音量",17,131,293,v=>{settings.Duck=v;owner.LinkChanged();});
+        limit=Check(b,"混音限幅",341,131,204,v=>{settings.Limit=v;owner.LinkChanged();});
+        invite=ButtonAt(b,"邀请手机混音",16,165,156,owner.InvitePhone);
+        handback=ButtonAt(b,"交还手机",184,165,125,()=>owner.Handback());
+        ButtonAt(b,"恢复电脑音量",322,165,128,()=>{settings.Pc=100;owner.LinkChanged();});
+        ButtonAt(b,"静音",461,165,84,()=>{settings.Pc=0;owner.LinkChanged();});
+        var c=Add(this,new Card(),18,477,564,246);
+        TextAt(c,"遥控手机",14,7,115,36,true,11);
+        remoteState=TextAt(c,"",134,7,411,36);
+        ButtonAt(c,"上一曲",15,47,84,()=>SendMedia("prev"));
+        ButtonAt(c,"播放 / 暂停",107,47,110,()=>SendMedia("toggle"));
+        ButtonAt(c,"下一曲",225,47,84,()=>SendMedia("next"));
+        pause=ButtonAt(c,"暂停传输",317,47,110,()=>link.Send(new{op=phone.Yes("relay")?"suspend":"pause"}));
+        stop=ButtonAt(c,"停止投送",435,47,110,()=>link.Send(new{op="stopPhone"}));
+        sources=Choice(c,17,94,215);
+        sources.SelectionChangeCommitted+=(_,_)=>{if(sources.SelectedItem is DeviceOption d)link.Send(new{op="source",id=d.Id});};
+        master=Add(c,new Fader("手机直投总音量",221),324,91,221,34);
+        master.Committed+=v=>link.Send(new{op="volume",id="",v});
+        TextAt(c,"总音量",254,91,66,32,true);
+        rooms=Choice(c,17,135,215);
+        rooms.SelectionChangeCommitted+=(_,_)=>RefreshState();
+        roomOn=Check(c,"已选",251,134,72,v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="room",id=d.Id,on=v});});
+        roomGain=Add(c,new Fader("手机直投单台音量",221),324,131,221,34);
+        roomGain.Committed+=v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="volume",id=d.Id,v});};
+        TextAt(c,"全组缓冲 (ms)",14,173,113,30);
+        groupDelay=Ms(c,137,176,90,200,3000,v=>link.Send(new{op="delay",v}));
+        TextAt(c,"单台补偿 (ms)",269,173,127,30);
+        roomDelay=Ms(c,409,176,135,-2800,4800,v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="trim",id=d.Id,v});});
+        TextAt(c,"手机直投时在此控制音箱。混音时请使用电脑主页的音箱控件。",14,207,538,31,false,9);
+        help.SetToolTip(pair,"打开手机的电脑协同页，选择要配对的手机。本机仅允许所选地址在专用网络内回连。");
+        Shown+=async(_,_)=>{RefreshState();readTimer.Start();if(!link.Online && link.Seconds==0)await Search();};
+        readTimer.Tick+=async(_,_)=>{
+            RefreshState();
+            if(!link.Online && !working && !scanning && link.Seconds==0 && !found && address.Text.Length==0 && !address.DroppedDown && Environment.TickCount64>nextScan)
+                await Search();
+        };
+        FormClosed+=(_,_)=>{readTimer.Dispose();help.Dispose();};
+        ResumeLayout(true);
+    }
+    void SendMedia(string key){if(phone.Yes("control"))link.Send(new{op="media",key});else MessageBox.Show(this,"请在手机上允许电脑控制播放。");}
+    record DeviceOption(string Id,string Name){public override string ToString()=>Name;}
+    static List<JsonObject> Items(JsonObject? data,string key)=>data?[key] is JsonArray arr?arr.OfType<JsonObject>().Take(63).ToList():[];
+    static void UpdateList(ComboBox box,List<JsonObject> items,ref string cache,string empty){
+        string ids=string.Join(",",items.Select(i=>i.Text("id")));
+        if((box.Items.Count>0 && ids==cache)||box.DroppedDown)return;
+        cache=ids;
+        string? current=(box.SelectedItem as DeviceOption)?.Id;
+        box.Items.Clear();
+        foreach(var item in items)box.Items.Add(new DeviceOption(item.Text("id"),item.Text("name")));
+        if(box.Items.Count==0)box.Items.Add(empty);
+        box.SelectedIndex=Math.Max(0,items.FindIndex(i=>i.Text("id")==current));
+    }
+    void RefreshState(){
+        if(IsDisposed)return;
+        binding=true;
+        try {
+            phone=owner.Phone;
+            summary.Text=link.Online?$"已连接  ·  {link.Name}":link.Paired?"等待手机重新连接":link.Seconds>0?"等待手机确认":"未配对";
+            summary.ForeColor=link.Online?Green:Secondary;
+            pair.Text=link.Paired?"更新地址":"开始配对";
+            pair.Enabled=!working && !scanning && !owner.Mixing;
+            scan.Enabled=!scanning && !working;
+            scan.Text=scanning?"搜索中…":"搜索手机";
+            drop.Enabled=!working && (link.Paired || link.Address!="");
+            pairText.Text=link.Seconds>0?$"配对码   {link.Code}     ·     有效期 {link.Seconds} 秒":!string.IsNullOrEmpty(discoveryHint)?discoveryHint:link.Paired?$"已配对   {link.Name}   ·   {link.Address}":"打开手机窝爱听的「电脑协同」";
+            desc.Text=link.Error!=""?link.Error:link.Paired||link.Seconds>0?
+                $"本机 {link.LocalIp}     ·     核对指纹 {string.Join(" ",link.Fingerprint[..12].Chunk(4).Select(x=>new string(x)))}":
+                "手机打开「电脑协同」后自动发现。选择手机并开始配对，核对两端指纹后在手机输入配对码。也可以手填 IP。";
+            control.Checked=settings.Control;accept.Checked=settings.Accept;
+            duck.Checked=settings.Duck;limit.Checked=settings.Limit;mode.SelectedIndex=settings.Mode;
+            pc.Display(settings.Pc,true,null);mobile.Display(settings.Phone,true,null);
+            if(!pcDelay.Focused)pcDelay.Value=settings.PcDelay;
+            if(!mobileDelay.Focused)mobileDelay.Value=settings.PhoneDelay;
+            level.Text=owner.SignalSummary;
+            invite.Enabled=link.Online && !owner.Mixing && settings.Accept && settings.Control && settings.Mode!=2;
+            handback.Enabled=owner.Mixing;
+            bool granted=link.Online && phone.Yes("control"),direct=granted && phone.Yes("direct");
+            bool cast=direct || (granted && phone.Yes("relay"));
+            remoteState.Text=!link.Online?"请先连接手机":!granted?"请在手机上授权电脑控制":(cast?phone.Text("source")+"  ·  "+(direct?"手机直投":"混音中"):"已连接，可控制手机播放器");
+            stop.Enabled=pause.Enabled=cast;
+            pause.Text=phone.Yes("paused")||phone.Yes("suspended")?"恢复传输":"暂停传输";
+            var list=Items(phone,"rooms");var apps=Items(phone,"sources");
+            UpdateList(rooms,list,ref lastIds,"手机直投设备");
+            UpdateList(sources,apps,ref lastSources,"手机常用音源");
+            var d=list.Find(x=>x.Text("id")== (rooms.SelectedItem as DeviceOption)?.Id);
+            rooms.Enabled=direct && list.Count>0;sources.Enabled=cast && apps.Count>0;
+            master.Display(direct?phone.Number("master"):null,direct,null);
+            roomOn.Enabled=direct && d!=null;roomOn.Checked=d.Yes("on");
+            roomGain.Display(direct?d.Number("volume"):null,direct && d.Yes("on"),null);
+            roomDelay.Enabled=direct && d.Yes("on");groupDelay.Enabled=direct;
+            if(!roomDelay.Focused)roomDelay.Value=Math.Clamp(d.Number("trim"),-2800,4800);
+            if(!groupDelay.Focused)groupDelay.Value=Math.Clamp(phone.Number("delay",400),200,3000);
+        }finally{binding=false;}
+    }
+    async Task Search(){
+        if(scanning || working)return;
+        scanning=true;RefreshState();
+        try{
+            var before=address.Text;
+            var devices=await Task.Run(FindPhone.Search);
+            if(IsDisposed || address.Text!=before || address.DroppedDown)return;
+            string original=address.SelectedItem is PhoneChoice old?old.Address:address.Text;
+            address.Items.Clear();
+            foreach(var item in devices)address.Items.Add(item);
+            int match=Array.FindIndex(devices,d=>d.Address==original);
+            if(devices.Length==1 && (string.IsNullOrWhiteSpace(original) || link.Paired || original==devices[0].Address))address.SelectedIndex=0;
+            else if(match>=0)address.SelectedIndex=match;
+            else address.Text=original;
+            found=devices.Length>0;
+            discoveryHint=devices.Length switch{
+                0=>"保持手机协同页打开，或手动填写 IP",
+                1 when address.SelectedIndex==0=>$"已自动选中   {devices[0].Name}",
+                _=>$"发现 {devices.Length} 台手机，请在上方选择"
+            };
+        }catch{discoveryHint="搜索失败，可手动填写手机地址。";}
+        finally{nextScan=Environment.TickCount64+4000;scanning=false;RefreshState();}
+    }
+    async Task Pair(){
+        var ip=address.SelectedItem is PhoneChoice selected?selected.Address:address.Text.Trim();
+        if(LinkServer.LocalFor(ip)==null){MessageBox.Show(this,"请填写与本机连接同一局域网的手机 Wi-Fi IPv4 地址。");return;}
+        if(!link.Paired && link.Address==ip){discoveryHint="";link.Enroll(ip);RefreshState();return;}
+        if(MessageBox.Show(this,$"只允许 {ip} 通过专用网络访问本程序的协同端口。需要确认 Windows 管理员请求。","手机连接",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+        working=true;
+        try{
+            if(!await Task.Run(()=>Maintenance.Network(ip,true)))throw new IOException("未能设置专用网络规则");
+            discoveryHint="";
+            if(link.Paired)link.Move(ip);else link.Enroll(ip);
+        }catch(Exception ex){MessageBox.Show(this,ex.Message,"连接设置");}
+        finally{working=false;RefreshState();}
+    }
+    async Task Forget(){
+        if(MessageBox.Show(this,"要解除配对并清除此手机的防火墙规则吗？","解除配对",MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+        working=true;
+        try{link.Send(new{op="forget"});await Task.Delay(180);await owner.RevokePeer(true);}
+        finally{working=false;RefreshState();}
+    }
+}

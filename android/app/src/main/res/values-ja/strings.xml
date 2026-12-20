@@ -91,8 +91,8 @@
     <string name="main_source_unselected_sub">タップしてキャストする音楽・音声アプリを選択</string>
     <string name="main_source_unselected_sub_manage">タップしてよく使う音源を管理・自動検出を設定</string>
     <string name="main_source_selected">音源 · %1$s</string>
-    <string name="main_source_global_title">全体メディア（サイレントキャプチャ）</string>
-    <string name="main_source_global_sub">端末の全メディア音声をキャプチャ中 · 設定で単一アプリに戻せます</string>
+    <string name="main_source_global_title">すべてのメディア</string>
+    <string name="main_source_global_sub">キャプチャ可能なメディア音声を送信します。設定で単一アプリに切り替えられます。</string>
     <string name="main_source_auto_badge">自動検出</string>
     <string name="main_source_manage">管理</string>
 
@@ -179,8 +179,8 @@
     <string name="settings_wireless_unpaired">未ペアリング</string>
 
     <string name="settings_local_mute_title">キャスト中はスマホをミュート</string>
-    <string name="settings_local_mute_sub_single">キャスト中の音楽アプリのみ消音し、他アプリは通常どおり再生（ROM 依存）</string>
-    <string name="settings_local_mute_sub_standard">スマホのメディア音量を消音します（互換モードは単一アプリ消音に非対応）</string>
+    <string name="settings_local_mute_sub_single">選択したアプリのメディア音声だけを消音します。他のアプリは端末で再生できます。</string>
+    <string name="settings_local_mute_sub_standard">キャスト中に端末のメディアを消音します。オフにすると端末でも再生します。</string>
     <string name="settings_current_status">現在の状態：%1$s</string>
 
     <string name="settings_volume_guard_title">大音量ガード</string>
@@ -243,8 +243,8 @@
     <string name="about_check_updates_title">アップデートを確認</string>
     <string name="about_beta_updates_title">ベータ版アップデートを受け取る</string>
     <string name="about_beta_updates_sub">正式版に先駆けてプレリリース（RC）版を受け取ります</string>
-    <string name="about_feedback_title">フィードバック</string>
-    <string name="about_feedback_sub">不具合 / 互換 / 提案 · GitHub Issues に一発送信</string>
+    <string name="about_feedback_title">CozyTing Link · プロジェクト</string>
+    <string name="about_feedback_sub">使い方、よくある質問とソースコード</string>
     <string name="about_releases_title">リリースと更新履歴</string>
     <string name="about_releases_sub">GitHub Releases · AGPL-3.0</string>
     <string name="about_sponsor_title">CozyTing を応援</string>
@@ -642,4 +642,51 @@
     <string name="settings_qs_tile_guide_msg">1. 画面上から下にスワイプしてコントロールセンターを開きます。\n2. 編集ボタンをタップします。\n3. 下のタイル一覧から「CozyTing」をドラッグして追加すると、タップでフローティングカードが開けます。</string>
     <string name="settings_qs_tile_guide_ok">OK</string>
     <string name="settings_qs_tile_preview_btn">カードを今すぐ試す</string>
+    <string name="smart_strategy">消音方法 · %1$s</string>
+    <string name="smart_mode">自動</string>
+    <string name="smart_native">アプリのみ</string>
+    <string name="smart_compat">互換</string>
+    <string name="smart_mode_help">スマートはまずアプリ別の出力を試し、切替できない場合はそのアプリのトラックのみ消音します。音源ごとに保存され、キャスト中も切替できます。</string>
+    <string name="smart_compat_on">音声を取得中、端末のメディアは消音中</string>
+    <string name="smart_compat_wait">端末のメディア消音を要求しました。再生待ちです</string>
+    <string name="smart_local_restored">端末のメディアの消音が解除されました。</string>
+    <string name="smart_retry_failed">互換モードへの切り替えに失敗しました。音源を確認してください。</string>
+    <string name="cast_remote_title">バックグラウンド音量操作</string>
+    <string name="cast_remote_help">キャスト中はロック画面でも音量キーでスピーカーを操作できます。5% 刻みで音量上限を守ります。</string>
+    <string name="cast_key_service_label">CozyTing · キャスト音量キー補助</string>
+    <string name="cast_key_service_title">キャスト音量キー補助（任意）</string>
+    <string name="cast_key_service_help">オフ。このユーザー補助サービスを有効にすると、キャスト中に他のアプリから音量キーでスピーカーを操作できます。</string>
+    <string name="cast_keys_on">オン。キャスト中の音量キーのみを処理し、画面の内容は読み取りません。</string>
+    <string name="cast_keys_need_remote">サービスはオンです。上の「バックグラウンド音量操作」も有効にしてください。</string>
+    <string name="cast_keys_starting">サービスを有効にしています…</string>
+    <string name="cast_keys_stopping">サービスを無効にしています…</string>
+    <string name="cast_keys_not_bound">設定はオンですが、サービスは未接続です。</string>
+    <string name="cast_keys_unreadable">サービスの状態を取得できません。</string>
+    <string name="cast_keys_system">ユーザー補助設定を開く</string>
+    <string name="cast_keys_missing_grant">システム設定の書き込み権限がありません。設定から手動で有効にできます。</string>
+    <string name="cast_keys_check_system">変更を確認できません。タップしてサービスの状態を確認してください。</string>
+    <string name="cast_key_service_desc">キャスト中にシステムからキーイベントを受け取ります。音量キーだけを処理し、スピーカーの音量を調整します。画面を読み取らず、キーの記録や送信もしません。通話中やキャスト終了時にはシステムに操作を戻します。</string>
+    <string name="target_track_mute">単一アプリ互換モードで選択したアプリのメディアトラックのみ処理中</string>
+    <string name="scope_switch_failed">キャプチャ範囲を切り替えられないためキャストを停止しました。音源を選び直してください。</string>
+    <string name="projection_scope_help">互換モードは画面共有の許可後に複数のアプリの取得可能な音声を送信します。ワイヤレスデバッグは不要です。</string>
+    <string name="scope_engine_restart">キャプチャエンジンの変更は次のキャスト開始時に適用されます。</string>
+    <string name="projection_source_caption">取得可能なすべてのメディア音声を送信</string>
+    <string name="projection_notifications">通知へのアクセス（再生中）</string>
+    <string name="projection_notifications_help">楽曲情報と再生操作を表示します。取得範囲は変わりません。</string>
+    <string name="wifi_debug_on">ワイヤレスデバッグをオンにする</string>
+    <string name="wifi_debug_off">ワイヤレスデバッグをオフにする</string>
+    <string name="wifi_debug_open_settings">ワイヤレスデバッグ設定</string>
+    <string name="wifi_debug_help">シームレスモードで使用します。タップで切り替えます。新しいネットワークでは確認が必要な場合があります。</string>
+    <string name="wifi_debug_no_permission">タップで開発者向けオプションを開きます。直接切り替えるにはパソコンからの許可が必要です。</string>
+    <string name="wifi_debug_need_wifi">先に信頼できる Wi-Fi に接続してください。</string>
+    <string name="wifi_debug_auto">キャスト開始時にワイヤレスデバッグをオンにする</string>
+    <string name="wifi_debug_auto_help">ペア設定済みで開発者向けオプションが有効な場合、必要に応じて自動でオンにします。終了時は今回オンにした場合のみオフに戻します。</string>
+    <string name="wifi_debug_auto_blocked">開発者向けオプションとシステム設定の権限を確認してください。</string>
+    <string name="wifi_debug_restore_failed">ワイヤレスデバッグをオフにできませんでした。クイック設定をご確認ください。</string>
+    <string name="cast_keys_on_demand">キャスト中のみ音量キー補助を自動で有効にする</string>
+    <string name="cast_keys_on_demand_help">次回の手動キャスト時、バックグラウンド音量操作がオンなら補助を一時的に有効にします。終了時に元の状態に戻し、手動での変更は維持します。</string>
+    <string name="cast_keys_on_demand_grant">自動切替にはシステム設定の書き込み権限が必要です。</string>
+    <string name="cast_keys_auto_failed">補助を有効にできません。キャストは続行します。補助の設定を確認してください。</string>
+    <string name="cast_keys_restore_failed">音量キー補助を元に戻せません。CozyTing の設定を確認してください。</string>
+    <string name="desktop_link">PC 連携・リモコンとミキサー</string>
 </resources>

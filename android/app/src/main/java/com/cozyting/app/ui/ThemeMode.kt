@@ -56,6 +56,26 @@ class PrefsCastSettingsStore(context: Context) {
         get() = prefs.getBoolean(KEY_KEEP_LOCAL, false)
         set(value) = prefs.edit().putBoolean(KEY_KEEP_LOCAL, value).apply()
 
+    var wirelessDebugOnDemand: Boolean
+        get() = prefs.getBoolean("wireless_debug_on_demand", false)
+        set(value) = prefs.edit().putBoolean("wireless_debug_on_demand", value).apply()
+
+    internal fun muteMode(pkg: String) = com.cozyting.app.capture.FanqieRoute.Mode.entries
+        .firstOrNull { it.name == prefs.getString("route_mode_$pkg",null) }
+        ?: com.cozyting.app.capture.FanqieRoute.Mode.SMART
+
+    internal fun saveMuteMode(pkg: String, mode: com.cozyting.app.capture.FanqieRoute.Mode) {
+        if (pkg.isNotBlank()) prefs.edit().putString("route_mode_$pkg",mode.name).apply()
+    }
+
+    var remoteKeys: Boolean
+        get() = prefs.getBoolean("cast_remote_keys",true)
+        set(enabled) = prefs.edit().putBoolean("cast_remote_keys",enabled).apply()
+
+    var volumeKeysOnDemand: Boolean
+        get() = prefs.getBoolean("volume_keys_on_demand", false)
+        set(enabled) = prefs.edit().putBoolean("volume_keys_on_demand", enabled).apply()
+
     var autoDetectAudioSource: Boolean
         get() = prefs.getBoolean(KEY_AUTO_DETECT_SOURCE, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_DETECT_SOURCE, value).apply()
@@ -116,10 +136,13 @@ class PrefsCastSettingsStore(context: Context) {
         }
         set(value) = prefs.edit().putString(KEY_CAPTURE_ENGINE, value.id).apply()
 
-    /** 无感模式作用域：single_app（默认单 App 隔离）| global_media（显式全局媒体）。 */
+    // Projection is a global-only engine. Keep the wireless preference independent.
     var captureScopeMode: CaptureScopeMode
-        get() = CaptureScopeMode.fromId(prefs.getString(KEY_CAPTURE_SCOPE, CaptureScopeMode.SINGLE_APP.id))
-        set(value) = prefs.edit().putString(KEY_CAPTURE_SCOPE, value.id).apply()
+        get() = CaptureScopeMode.forEngine(captureEngineMode, prefs.getString(KEY_CAPTURE_SCOPE, null))
+        set(value) {
+            if (captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG)
+                prefs.edit().putString(KEY_CAPTURE_SCOPE, value.id).apply()
+        }
 
     /** 是否在启动时每 24 小时自动检查一次公开更新清单（默认开启，可一键关闭实现 100% 零外网请求）。 */
     var autoCheckUpdates: Boolean

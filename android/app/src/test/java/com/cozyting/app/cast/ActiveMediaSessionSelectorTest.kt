@@ -8,6 +8,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ActiveMediaSessionSelectorTest {
+    @Test fun singleSourceControlsStayOnTheReaderUntilItPauses() {
+        val reader = SessionSnapshot("reader", "com.example.appA", true, 1L, 1)
+        val music = SessionSnapshot("music", "com.example.appB", true, 2L, 0)
+        val both = listOf(music, reader)
+        val display = ActiveMediaSessionSelector.selectDisplaySession(
+            both, reader.packageName, true, "self", separateLocalPlayback = true)
+        assertEquals(reader, display)
+        fun auto(sessions: List<SessionSnapshot>) = ActiveMediaSessionSelector.selectAutoDetectCandidate(
+            sessions, favorites, true, reader.packageName, "self", separateLocalPlayback = true)
+        assertEquals(null, auto(both))
+        assertEquals(music, auto(listOf(music, reader.copy(isPlaying = false))))
+        assertEquals(music, ActiveMediaSessionSelector.selectDisplaySession(both, "", true, "self"))
+    }
+
 
     private val favorites = listOf(
         FavoriteAudioSource("com.example.appA", autoDetectEnabled = true),

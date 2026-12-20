@@ -35,7 +35,7 @@ android {
         applicationId = "com.cozyting.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 40
+        versionCode = 55
         versionName = "0.9.14"
         ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -91,7 +91,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            versionNameSuffix = "-release"
+            // A local build of this release, not a prerelease of the upstream version.
+            versionNameSuffix = "+smart.14.1"
             val releaseSigning = signingConfigs.getByName("release")
             if (releaseSigning.storeFile?.exists() == true && !releaseSigning.storePassword.isNullOrEmpty()) {
                 signingConfig = releaseSigning

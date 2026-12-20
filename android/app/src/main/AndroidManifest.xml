@@ -3,6 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Local development build. PC grant for the manual wireless debugging
+         toggle and restoring an opted-in, user-initiated cast's prior state. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -11,6 +15,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 可选电池优化入口：不等于跨品牌保活保证；不依赖 OEM 私有权限/root/adb -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -34,6 +39,13 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         tools:targetApi="33">
+        <activity android:name=".link.DeskActivity" android:exported="false" android:launchMode="singleTop" />
+        <service android:name=".link.DeskService" android:foregroundServiceType="connectedDevice" android:exported="false" />
+        <service android:name=".link.DeskTileService" android:exported="true"
+            android:icon="@drawable/ic_stat_miplay" android:label="@string/desktop_link"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -100,6 +112,18 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/wireless_pairing_accessibility_service" />
+        </service>
+        <service
+            android:name=".cast.VolumeKeyAccessibilityService"
+            android:label="@string/cast_key_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/cast_volume_keys" />
         </service>
         <service
             android:name=".NowPlayingNotificationListener"

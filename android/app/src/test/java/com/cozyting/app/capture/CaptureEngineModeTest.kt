@@ -25,7 +25,7 @@ class CaptureEngineModeTest {
 
         val std = caps.validate(
             requestedEngine = CaptureEngineMode.STANDARD,
-            requestedScope = CaptureScopeMode.SINGLE_APP,
+            requestedScope = CaptureScopeMode.GLOBAL_MEDIA,
             hasPairedCertificate = false,
             keepLocalOutput = false,
         )

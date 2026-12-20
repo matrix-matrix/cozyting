@@ -38,6 +38,7 @@ class ShellCaptureBackend(
     private val context: Context,
     private val isSessionRunning: () -> Boolean,
     private val onEvent: (String) -> Unit,
+    private val onRoute: ((Int, String) -> Unit)? = null,
 ) : AudioCaptureBackend {
     companion object {
         private const val TAG = "ShellCaptureBackend"
@@ -77,9 +78,10 @@ class ShellCaptureBackend(
     @Volatile private var ctlReader: BufferedReader? = null
     @Volatile private var heartbeatThread: Thread? = null
     @Volatile private var pcmThread: Thread? = null
-    @Volatile private var currentUid: Int = -1
-    @Volatile private var currentKeepLocal: Boolean = false
-    @Volatile private var currentScope: CaptureScopeMode = CaptureScopeMode.SINGLE_APP
+    @Volatile private var currentRequest = AudioCaptureBackend.CaptureRequest(CaptureScopeMode.SINGLE_APP, -1, false)
+    private val currentUid get() = currentRequest.targetUid
+    private val currentKeepLocal get() = currentRequest.keepLocalOutput
+    private val currentScope get() = currentRequest.scopeMode
     @Volatile private var activePcmCallback: ((ByteArray, Int) -> Unit)? = null
     @Volatile private var activeFatalCallback: ((String) -> Unit)? = null
 
@@ -91,9 +93,7 @@ class ShellCaptureBackend(
         heartbeatPolicy.resetAll()
         activePcmCallback = onPcmFrame
         activeFatalCallback = onFatalError
-        currentScope = request.scopeMode
-        currentUid = request.targetUid
-        currentKeepLocal = request.keepLocalOutput
+        currentRequest = request
 
         return when (val connected = connectAndStartHelper(request, isRespawn = false)) {
             is ConnectResult.Ok -> {
@@ -112,54 +112,48 @@ class ShellCaptureBackend(
         }
     }
 
-    override fun hotSwitchUid(newUid: Int, keepLocalOutput: Boolean): AudioCaptureBackend.StartResult {
-        if (!active.get()) {
-            return AudioCaptureBackend.StartResult.Failed("无感采集未处于运行状态")
-        }
-        if (currentScope != CaptureScopeMode.SINGLE_APP) {
-            return AudioCaptureBackend.StartResult.Failed("当前为全局媒体模式，无需切换单 App UID")
-        }
-        if (newUid < 0) {
-            return AudioCaptureBackend.StartResult.Failed("目标 UID 无效")
-        }
-        val prevUid = currentUid
-        val prevKeep = currentKeepLocal
-        val cmd = ShellCaptureProtocol.encodeCommand(
-            cmd = ShellCaptureProtocol.CMD_UPDATE_UID,
-            uid = newUid,
-            muteLocal = !keepLocalOutput,
+    override fun hotSwitchUid(newUid: Int, keepLocalOutput: Boolean): AudioCaptureBackend.StartResult =
+        switchCapture(AudioCaptureBackend.CaptureRequest(CaptureScopeMode.SINGLE_APP, newUid, keepLocalOutput))
+
+    private fun encodeRoute(request: AudioCaptureBackend.CaptureRequest, update: Boolean): String {
+        val global = request.scopeMode == CaptureScopeMode.GLOBAL_MEDIA
+        return ShellCaptureProtocol.encodeCommand(
+            cmd = when {
+                global -> ShellCaptureProtocol.CMD_START_GLOBAL_MEDIA
+                update -> ShellCaptureProtocol.CMD_UPDATE_UID
+                else -> ShellCaptureProtocol.CMD_START_SINGLE_UID
+            },
+            uid = if (global) -1 else request.targetUid,
+            muteLocal = !request.keepLocalOutput,
+            muteTargetTracks = !global && !request.keepLocalOutput && request.muteTargetTracks,
         )
-        val outcome = sendCommandBlocking(cmd)
-        if (outcome is CommandOutcome.Ok) {
-            val resp = outcome.response
-            currentUid = newUid
-            currentKeepLocal = keepLocalOutput
-            val muteHandling = runCatching {
-                AudioCaptureBackend.LocalMuteHandling.valueOf(resp.muteHandling)
-            }.getOrDefault(
-                if (keepLocalOutput) {
-                    AudioCaptureBackend.LocalMuteHandling.KEEP_LOCAL_OUTPUT
-                } else {
-                    AudioCaptureBackend.LocalMuteHandling.ISOLATED_APP_LOOPBACK
-                },
-            )
-            return AudioCaptureBackend.StartResult.Started(
-                muteHandling,
-                resp.status.ifBlank { "已零弹窗热切换单 App 捕获（uid=$newUid）" },
-            )
-        }
-        // Fail-Closed：尝试恢复原 UID
-        if (prevUid >= 0 && isSessionRunning()) {
-            val restoreCmd = ShellCaptureProtocol.encodeCommand(
-                cmd = ShellCaptureProtocol.CMD_UPDATE_UID,
-                uid = prevUid,
-                muteLocal = !prevKeep,
-            )
-            sendCommandBlocking(restoreCmd)
-        }
-        val errMsg = (outcome as? CommandOutcome.Rejected)?.response?.error?.ifBlank { null }
-        return AudioCaptureBackend.StartResult.Failed(errMsg ?: "无感采集热切换音源失败")
     }
+
+    /** Serialize route changes with helper recovery. Store one snapshot so a
+     * respawn cannot combine the scope and UID of two different requests. */
+    override fun switchCapture(request: AudioCaptureBackend.CaptureRequest): AudioCaptureBackend.StartResult =
+        synchronized(respawnLock) {
+            if (!active.get()) return@synchronized AudioCaptureBackend.StartResult.Failed("无感采集未处于运行状态")
+            if (request.scopeMode == CaptureScopeMode.SINGLE_APP && request.targetUid < 0)
+                return@synchronized AudioCaptureBackend.StartResult.Failed("目标 UID 无效")
+            val prior = currentRequest
+            val result = sendCommandBlocking(encodeRoute(request, update = true))
+            if (result is CommandOutcome.Ok) {
+                val mode = runCatching {
+                    AudioCaptureBackend.LocalMuteHandling.valueOf(result.response.muteHandling)
+                }.getOrNull()
+                if (mode != null && request.accepts(mode)) {
+                    currentRequest = request
+                    return@synchronized AudioCaptureBackend.StartResult.Started(mode, result.response.status)
+                }
+            }
+            // After a request to narrow the scope, never resume a global capture.
+            if (prior.scopeMode == CaptureScopeMode.SINGLE_APP && prior.targetUid >= 0 && isSessionRunning() &&
+                sendCommandBlocking(encodeRoute(prior, update = true)) is CommandOutcome.Ok) {
+                return@synchronized AudioCaptureBackend.StartResult.Failed("音轨切换失败，已恢复原音源")
+            }
+            AudioCaptureBackend.StartResult.Failed("无感采集切换失败")
+        }
 
     override fun stop() {
         val wasActive = active.getAndSet(false)
@@ -193,7 +187,7 @@ class ShellCaptureBackend(
             return ConnectResult.Failed(locStr(R.string.shell_err_not_paired))
         }
         val endpoint = WirelessAdbDiscovery(context)
-            .discoverOnce(WirelessAdbDiscovery.SERVICE_CONNECT, timeoutMs = 3_500L)
+            .waitForLocalConnection(timeoutMs = if (isRespawn) 3_500L else 6_000L)
             ?: return ConnectResult.Failed(locStr(R.string.shell_err_no_wireless_service))
 
         val tokenBytes = ShellCaptureProtocol.generateRandomTokenBytes()
@@ -311,19 +305,7 @@ class ShellCaptureBackend(
 
             val writer = BufferedWriter(OutputStreamWriter(ctl.outputStream, Charsets.UTF_8))
 
-            val startCmd = if (request.scopeMode == CaptureScopeMode.SINGLE_APP) {
-                ShellCaptureProtocol.encodeCommand(
-                    cmd = ShellCaptureProtocol.CMD_START_SINGLE_UID,
-                    uid = request.targetUid,
-                    muteLocal = !request.keepLocalOutput,
-                )
-            } else {
-                ShellCaptureProtocol.encodeCommand(
-                    cmd = ShellCaptureProtocol.CMD_START_GLOBAL_MEDIA,
-                    uid = -1,
-                    muteLocal = !request.keepLocalOutput,
-                )
-            }
+            val startCmd = encodeRoute(request, update = false)
             val startOutcome = sendCommandOnStreams(writer, reader, startCmd)
             val resp = when (startOutcome) {
                 is CommandOutcome.Ok -> startOutcome.response
@@ -341,13 +323,11 @@ class ShellCaptureBackend(
 
             val muteHandling = runCatching {
                 AudioCaptureBackend.LocalMuteHandling.valueOf(resp.muteHandling)
-            }.getOrDefault(
-                if (request.keepLocalOutput) {
-                    AudioCaptureBackend.LocalMuteHandling.KEEP_LOCAL_OUTPUT
-                } else {
-                    AudioCaptureBackend.LocalMuteHandling.SYSTEM_ROUTE_LOOPBACK
-                },
-            )
+            }.getOrNull()
+            if (muteHandling == null || !request.accepts(muteHandling)) {
+                closeQuietly(null, null, ctl, pcm)
+                return ConnectResult.Failed(locStr(R.string.shell_err_helper_start_failed))
+            }
             val statusLine = resp.status.ifBlank { "内置无线调试无感采集已启动" }
             ConnectResult.Ok(
                 ctlSocket = ctl,
@@ -403,7 +383,15 @@ class ShellCaptureBackend(
                 }
                 if (!active.get() || !isSessionRunning() || sessionGen.get() != gen) break
                 when (val outcome = sendCommandBlocking(pingJson)) {
-                    is CommandOutcome.Ok -> heartbeatPolicy.onHeartbeatSuccess()
+                    is CommandOutcome.Ok -> {
+                        heartbeatPolicy.onHeartbeatSuccess()
+                        val status = outcome.response.status
+                        val uid = status.substringBefore(':').toIntOrNull()
+                        if (uid != null && uid == currentUid && !currentKeepLocal &&
+                            currentScope == CaptureScopeMode.SINGLE_APP && sessionGen.get() == gen) {
+                            onRoute?.invoke(uid, status.substringAfter(':'))
+                        }
+                    }
                     is CommandOutcome.Timeout -> {
                         val canRetry = heartbeatPolicy.onHeartbeatTimeout()
                         val count = heartbeatPolicy.consecutiveTimeoutCount()
@@ -502,11 +490,7 @@ class ShellCaptureBackend(
             if (canRespawn) {
                 AppLog.i(TAG, "attempting silent Helper auto-respawn (reason=$detail, uid=$currentUid)")
                 onEvent(locStr(R.string.shell_event_helper_reconnecting))
-                val req = AudioCaptureBackend.CaptureRequest(
-                    scopeMode = currentScope,
-                    targetUid = currentUid,
-                    keepLocalOutput = currentKeepLocal,
-                )
+                val req = currentRequest
                 val reconnected = connectAndStartHelper(req, isRespawn = true)
                 if (reconnected is ConnectResult.Ok && active.get() && isSessionRunning() && sessionGen.get() == nextGen) {
                     heartbeatPolicy.resetTimeouts()

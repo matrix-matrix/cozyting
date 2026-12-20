@@ -260,6 +260,13 @@ pub extern "C" fn cozyting_engine_set_playback_delay(handle: i64, delay_ms: i32)
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn cozyting_engine_set_receiver_adjustment(
+    handle: i64, ip: *const c_char, ms: i32,
+) -> *mut c_char {
+    into_c_string(engine::set_receiver_adjustment(handle, cstr_to_str(ip), ms))
+}
+
+#[no_mangle]
 pub extern "C" fn cozyting_engine_stats_json(handle: i64) -> *mut c_char {
     into_c_string(engine::stats_json(handle))
 }

@@ -10,6 +10,13 @@ import org.junit.Test
  * 支持最近使用置顶与常用音乐应用白名单分类。
  */
 class LaunchableAppCatalogTest {
+    @Test fun bothReadersAreAutoDetectableEvenWithNeutralLabels() {
+        val packages=listOf("com.dragon.read","com.dragon.read.oversea.gp")
+        val apps=packages.map { LaunchableApp(it,"Books",true) }
+        val result=LaunchableAppCatalog.defaultFavoriteSources(apps)
+        assertEquals(packages.toSet(),result.map { it.packageName }.toSet())
+        assertTrue(result.all { it.autoDetectEnabled })
+    }
     @Test
     fun filtersToLaunchableMainLauncherOnly() {
         val apps = listOf(

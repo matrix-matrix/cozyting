@@ -91,8 +91,8 @@
     <string name="main_source_unselected_sub">Tap to choose a music or audio app</string>
     <string name="main_source_unselected_sub_manage">Tap to manage favorite sources or auto-detect</string>
     <string name="main_source_selected">Source · %1$s</string>
-    <string name="main_source_global_title">Global Media (Silent Capture)</string>
-    <string name="main_source_global_sub">Captures all device media · Switch back to Single App in Settings</string>
+    <string name="main_source_global_title">All media</string>
+    <string name="main_source_global_sub">Casting media from apps that allow capture. Switch to one app in Settings.</string>
     <string name="main_source_auto_badge">Auto</string>
     <string name="main_source_manage">Manage</string>
 
@@ -179,8 +179,8 @@
     <string name="settings_wireless_unpaired">Unpaired</string>
 
     <string name="settings_local_mute_title">Mute Phone While Casting</string>
-    <string name="settings_local_mute_sub_single">Mutes only the cast music app while other apps play normally (ROM dependent)</string>
-    <string name="settings_local_mute_sub_standard">Mutes phone media volume; turn off to keep local playback (Compatibility mode cannot mute a single app)</string>
+    <string name="settings_local_mute_sub_single">Mute only the selected app’s media on this phone. Other apps can still play locally.</string>
+    <string name="settings_local_mute_sub_standard">Mute phone media while casting. Turn off to hear media on the phone too.</string>
     <string name="settings_current_status">Status: %1$s</string>
 
     <string name="settings_volume_guard_title">High-Volume Guard</string>
@@ -243,8 +243,8 @@
     <string name="about_check_updates_title">Check for Updates</string>
     <string name="about_beta_updates_title">Receive Beta Updates</string>
     <string name="about_beta_updates_sub">Get early access to preview (RC) builds before stable release</string>
-    <string name="about_feedback_title">Send Feedback</string>
-    <string name="about_feedback_sub">Bugs / compatibility / ideas · one-tap GitHub Issues</string>
+    <string name="about_feedback_title">CozyTing Link · Project</string>
+    <string name="about_feedback_sub">Setup, troubleshooting and source code</string>
     <string name="about_releases_title">Releases &amp; Changelog</string>
     <string name="about_releases_sub">GitHub Releases · AGPL-3.0</string>
     <string name="about_sponsor_title">Support CozyTing</string>
@@ -642,4 +642,51 @@
     <string name="settings_qs_tile_guide_msg">1. Swipe down from the top to open Quick Settings;\n2. Tap the Edit (pencil) button;\n3. Drag \"CozyTing\" from the available tiles into your active panel, then tap it anytime to open the floating cast card.</string>
     <string name="settings_qs_tile_guide_ok">Got it</string>
     <string name="settings_qs_tile_preview_btn">Preview floating card</string>
+    <string name="smart_strategy">Mute mode · %1$s</string>
+    <string name="smart_mode">Smart</string>
+    <string name="smart_native">App only</string>
+    <string name="smart_compat">Compatible</string>
+    <string name="smart_mode_help">Smart first tries isolated routing, then mutes only the player tracks of that app if routing fails. Changes apply live and are saved per source.</string>
+    <string name="smart_compat_on">Receiving audio with phone media muted</string>
+    <string name="smart_compat_wait">Requested media mute, waiting for playback</string>
+    <string name="smart_local_restored">Phone media unmuted</string>
+    <string name="smart_retry_failed">Compatibility failed. Check the source.</string>
+    <string name="cast_remote_title">Speaker volume in background</string>
+    <string name="cast_remote_help">Use volume keys while casting, even on the lock screen. Steps of 5% respect the volume limit.</string>
+    <string name="cast_key_service_label">CozyTing · Cast volume keys</string>
+    <string name="cast_key_service_title">Cast volume key helper (optional)</string>
+    <string name="cast_key_service_help">Off. Enable this accessibility service to adjust speaker volume from other apps while casting.</string>
+    <string name="cast_keys_on">On. Only volume keys are handled during casting. No screen content is read.</string>
+    <string name="cast_keys_need_remote">The service is on. Enable Speaker volume in background above to use it.</string>
+    <string name="cast_keys_starting">Enabling the service…</string>
+    <string name="cast_keys_stopping">Disabling the service…</string>
+    <string name="cast_keys_not_bound">Enabled in system settings. Waiting for the service to connect.</string>
+    <string name="cast_keys_unreadable">Service status is unavailable.</string>
+    <string name="cast_keys_system">Open accessibility settings</string>
+    <string name="cast_keys_missing_grant">System settings access is missing. You can enable the service manually.</string>
+    <string name="cast_keys_check_system">The change has not been confirmed. Tap to check the service.</string>
+    <string name="cast_key_service_desc">During casting Android sends key events to this service. Only volume up and down control the speaker. No screen access, storage or transmission of key events. Controls return to Android during calls or when casting stops.</string>
+    <string name="target_track_mute">Single-app compatibility mode, targeting only the selected app’s media tracks</string>
+    <string name="scope_switch_failed">Casting stopped because the new capture scope could not be applied. Select the source again.</string>
+    <string name="projection_scope_help">Compatibility mode casts all permitted media after Android projection consent. Wireless debugging is not required.</string>
+    <string name="scope_engine_restart">The new capture engine will be used when you next start casting.</string>
+    <string name="projection_source_caption">All media that permits capture</string>
+    <string name="projection_notifications">Notification access (Now playing)</string>
+    <string name="projection_notifications_help">Display track information and controls without changing what is captured.</string>
+    <string name="wifi_debug_on">Turn on wireless debugging</string>
+    <string name="wifi_debug_off">Turn off wireless debugging</string>
+    <string name="wifi_debug_open_settings">Wireless debugging settings</string>
+    <string name="wifi_debug_help">Only needed for seamless casting. Tap to toggle. Android may ask you to confirm a new network.</string>
+    <string name="wifi_debug_no_permission">Tap to open developer options. A computer must grant permission for direct control.</string>
+    <string name="wifi_debug_need_wifi">Connect to a trusted Wi-Fi network first.</string>
+    <string name="wifi_debug_auto">Enable wireless debugging when casting</string>
+    <string name="wifi_debug_auto_help">With pairing and developer options enabled, casting turns wireless debugging on if needed. Stopping turns it off only if this cast turned it on.</string>
+    <string name="wifi_debug_auto_blocked">Check developer options and system settings permission to enable wireless debugging.</string>
+    <string name="wifi_debug_restore_failed">Could not turn off wireless debugging. Check the switch in Quick Settings.</string>
+    <string name="cast_keys_on_demand">Enable the volume key helper while casting</string>
+    <string name="cast_keys_on_demand_help">When you start a cast with background keys on, the helper turns on temporarily. Stopping restores the previous state unless you changed it manually.</string>
+    <string name="cast_keys_on_demand_grant">Automatic switching requires permission to write system settings.</string>
+    <string name="cast_keys_auto_failed">Could not enable the helper. Casting continues. Check the helper switch.</string>
+    <string name="cast_keys_restore_failed">Could not restore the volume key helper. Check CozyTing settings.</string>
+    <string name="desktop_link">Desktop link · Control and mix</string>
 </resources>

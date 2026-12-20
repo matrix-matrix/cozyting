@@ -8,6 +8,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import com.cozyting.app.link.DeskLink
+import com.cozyting.app.link.packet
+import com.cozyting.app.link.rooms
 import android.content.pm.ServiceInfo
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -25,6 +28,12 @@ import com.cozyting.app.capture.CaptureEngineCapabilities
 import com.cozyting.app.capture.CaptureEngineMode
 import com.cozyting.app.capture.CaptureFailReason
 import com.cozyting.app.capture.CaptureScopeMode
+import com.cozyting.app.capture.FanqieRoute
+import com.cozyting.app.capture.SmartMuteProbe
+import com.cozyting.app.cast.CastVolumeSession
+import com.cozyting.app.cast.VolumeKeyCastSession
+import com.cozyting.app.cast.VolumeKeyServiceControl
+import com.cozyting.app.cast.CastLevels
 import com.cozyting.app.capture.CaptureTargetResolver
 import com.cozyting.app.capture.CaptureTargetResult
 import com.cozyting.app.capture.MediaProjectionBackend
@@ -71,6 +80,9 @@ class CastService : Service() {
     companion object {
         const val TAG = "CozyTing"
         const val ACTION_START = "com.cozyting.app.START"
+        internal const val EXTRA_DESKTOP_MIX = "user_selected_desktop_mix"
+        internal const val EXTRA_REQUEST_WIRELESS_DEBUG = "request_wireless_debug_for_cast"
+        internal const val EXTRA_REQUEST_VOLUME_KEYS = "request_volume_keys_for_cast"
         const val ACTION_STOP = "com.cozyting.app.STOP"
         const val ACTION_VOLUME = "com.cozyting.app.VOLUME"
         const val ACTION_PAUSE = "com.cozyting.app.PAUSE"
@@ -78,6 +90,7 @@ class CastService : Service() {
         const val ACTION_ADD = "com.cozyting.app.ADD"
         const val ACTION_REMOVE = "com.cozyting.app.REMOVE"
         const val ACTION_SWITCH_SOURCE = "com.cozyting.app.SWITCH_SOURCE"
+        const val ACTION_APPLY_AUDIO_SETTINGS = "com.cozyting.app.APPLY_AUDIO_SETTINGS"
         const val ACTION_SET_DELAY = "com.cozyting.app.SET_DELAY"
         const val EXTRA_IPS = "ips"
         const val EXTRA_IP = "ip"
@@ -127,6 +140,9 @@ class CastService : Service() {
         @Volatile var targetLabel: String = ""
         @Volatile var targetAutoDetected: Boolean = false
         @Volatile var targetChangeListener: (() -> Unit)? = null
+        @Volatile var remoteVolumeRevision = 0L
+            private set
+        internal fun levelsChanged() { remoteVolumeRevision++ }
         @Volatile var lastFailMessage: String = ""
         private val hotSwitchFeedback = AtomicReference("")
         /** 最近一次捕获 PCM 探针摘要（验收变体用于 A/B 量化；静音时不可证明过滤） */
@@ -302,11 +318,16 @@ class CastService : Service() {
     private var captureBackend: AudioCaptureBackend? = null
     private var encoder: AacEncoder? = null
     private val captureLock = Any()
+    private var debugSession: WirelessDebugSession? = null
+    private var unwatchDebug: (() -> Unit)? = null
+    @Volatile private var keySession: VolumeKeyCastSession? = null
+    private var unwatchKeys: (() -> Unit)? = null
     private val pcmBlocks = AtomicInteger(0)
     private var pcmPeak = 0
     @Volatile private var activeMuteHandling: AudioCaptureBackend.LocalMuteHandling =
         AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE
     @Volatile private var activeKeepLocalOutput: Boolean = false
+    @Volatile private var routeProbe: SmartMuteProbe? = null
     private val switchExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "capture-switch") }
     private var sessionTracker: NowPlayingTracker? = null
     private var blockedUntilNewPlaySeq: Map<String, Long> = emptyMap()
@@ -329,6 +350,7 @@ class CastService : Service() {
      * 仅在 [onCreate] 之后赋值。
      */
     private lateinit var localMute: LocalOutputMute
+    private var remoteVolume: CastVolumeSession? = null
     private lateinit var settingsStore: PrefsCastSettingsStore
     private lateinit var targetStore: PrefsTargetAppStore
     private lateinit var deviceStore: PrefsDiscoveredDeviceStore
@@ -344,6 +366,9 @@ class CastService : Service() {
         localMute = LocalOutputMute(
             AndroidStreamMusicVolume.fromAttachedContext(applicationContext),
             restoreVolumeIndex = AcceptanceAudioDefaults.restoreLocalVolumeIndex(BuildConfig.IS_ACCEPTANCE),
+            // Once muted audio has been captured, a spoken-word pause must
+            // not turn the phone speaker back on.
+            verifyAudibleSamples = 1,
         )
     }
 
@@ -351,6 +376,13 @@ class CastService : Service() {
 
     private fun publishMute(snap: LocalOutputMute.Snapshot) {
         localMuteStatus = snap.status
+        localMuteStatusResId = when (snap.status) {
+            LocalOutputMute.Status.ACTIVE_VERIFIED -> R.string.smart_compat_on
+            LocalOutputMute.Status.PENDING_VERIFY, LocalOutputMute.Status.UNVERIFIED_NO_CAPTURE_ENERGY ->
+                R.string.smart_compat_wait
+            LocalOutputMute.Status.EXTERNAL_UNMUTED -> R.string.smart_local_restored
+            else -> 0
+        }
         localMuteStatusZh = snap.messageZh
         AppLog.i(
             TAG,
@@ -370,7 +402,15 @@ class CastService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val h = handle
+        if(DeskLink.relay && running.get() && intent!=null && relayCommand(intent))return START_NOT_STICKY
         when (intent?.action) {
+            ACTION_APPLY_AUDIO_SETTINGS -> {
+                if (!running.get()) stopSelf()
+                else if (source == "app" && activeEngineMode == settingsStore.captureEngineMode) {
+                    switchExecutor.execute { applyAudioSettings(h) }
+                }
+                return START_NOT_STICKY
+            }
             ACTION_STOP -> {
                 val stopSource = CastStopDiagnostics.normalizeActionStopSource(
                     intent.getStringExtra(EXTRA_STOP_SOURCE),
@@ -387,6 +427,8 @@ class CastService : Service() {
                 if (h != 0L && running.get()) {
                     VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
                     val res = NativeBridge.queueSetVolumeChecked(h, ip, v, confirmed)
+                    val applied = runCatching { JSONObject(res).optInt("volume",-1) }.getOrDefault(-1)
+                    if (applied in 0..100) remoteVolume?.localChange(ip,applied)
                     event("协调音量(${ip.ifEmpty { "全组" }}, $v, confirmed=$confirmed): $res")
                     QuickSettingsTileCompat.requestListeningState(this)
                 }
@@ -400,6 +442,7 @@ class CastService : Service() {
                 val confirmed = intent.getBooleanExtra(EXTRA_VOLUME_CONFIRMED, false)
                 if (ip.isNotEmpty() && running.get() && h != 0L) {
                     addActiveReceiverIps(listOf(ip))
+                    NativeBridge.adjustRoom(h,ip,DeskLink.roomTrim(this,ip))
                     activeInitialIps = activeReceiverIps().toList()
                     val res = NativeBridge.queueAddReceiver(h, ip)
                     if (reqVol in 0..100) {
@@ -463,41 +506,15 @@ class CastService : Service() {
             }
         }
 
-        source = intent?.getStringExtra(EXTRA_SOURCE) ?: "silent"
-        val requestedEngine = CaptureEngineMode.fromId(
-            intent?.getStringExtra(EXTRA_CAPTURE_ENGINE) ?: settingsStore.captureEngineMode.id,
-        )
-        val requestedScope = CaptureScopeMode.fromId(
-            intent?.getStringExtra(EXTRA_CAPTURE_SCOPE) ?: settingsStore.captureScopeMode.id,
-        )
-        val policyArgEarly = intent?.getStringExtra(EXTRA_LOCAL_MUTE_POLICY).orEmpty()
-        activeKeepLocalOutput = policyArgEarly == "keep_local"
-        activeEngineMode = if (source == "app") requestedEngine else CaptureEngineMode.STANDARD
-        activeScopeMode = if (source == "app" && activeEngineMode == CaptureEngineMode.WIRELESS_DEBUG) {
-            requestedScope
-        } else {
-            CaptureScopeMode.SINGLE_APP
-        }
         val ips = intent?.getStringExtra(EXTRA_IPS).orEmpty()
         val initialIps = parseIps(ips)
-        if (!running.get()) {
-            activeInitialIps = initialIps
-            setActiveReceiverIps(initialIps)
-            if (source == "app" && activeScopeMode == CaptureScopeMode.SINGLE_APP) {
-                val earlyPkg = intent?.getStringExtra(EXTRA_TARGET_PACKAGE).orEmpty().trim()
-                val earlyLabel = intent?.getStringExtra(EXTRA_TARGET_LABEL).orEmpty().trim()
-                if (earlyPkg.isNotEmpty()) targetPackage = earlyPkg
-                if (earlyLabel.isNotEmpty()) targetLabel = earlyLabel
-            }
-        }
-        // 无感模式无需 mediaProjection 前台类型，彻底避免「正在投屏」系统状态栏提示
-        projectionType = source == "app" && activeEngineMode == CaptureEngineMode.STANDARD
-
-        // Android 14+：先进入对应类型的 FGS，再 getMediaProjection（无感模式仅用 mediaPlayback）
-        startForegroundCompat()
-
-        if (running.getAndSet(true)) {
+        // An additional receiver must not overwrite an existing capture scope.
+        if (running.get()) {
             if (initialIps.isNotEmpty() && h != 0L) {
+                if(DeskLink.relay){
+                    initialIps.forEach{DeskLink.send(packet("room","id" to it,"on" to true))}
+                    return START_NOT_STICKY
+                }
                 addActiveReceiverIps(initialIps)
                 activeInitialIps = activeReceiverIps().toList()
                 initialIps.forEach { ip -> NativeBridge.queueAddReceiver(h, ip) }
@@ -509,6 +526,36 @@ class CastService : Service() {
             }
             return START_NOT_STICKY
         }
+        source = intent?.getStringExtra(EXTRA_SOURCE) ?: "silent"
+        val requestedEngine = CaptureEngineMode.fromId(
+            intent?.getStringExtra(EXTRA_CAPTURE_ENGINE) ?: settingsStore.captureEngineMode.id,
+        )
+        val requestedScope = CaptureScopeMode.fromId(
+            intent?.getStringExtra(EXTRA_CAPTURE_SCOPE),
+        )
+        val policyArgEarly = intent?.getStringExtra(EXTRA_LOCAL_MUTE_POLICY).orEmpty()
+        activeKeepLocalOutput = policyArgEarly == "keep_local"
+        activeEngineMode = if (source == "app") requestedEngine else CaptureEngineMode.STANDARD
+        activeScopeMode = if (source == "app") {
+            requestedScope
+        } else {
+            CaptureScopeMode.SINGLE_APP
+        }
+        activeInitialIps = initialIps
+        setActiveReceiverIps(initialIps)
+        if (source == "app" && activeScopeMode == CaptureScopeMode.SINGLE_APP) {
+            val earlyPkg = intent?.getStringExtra(EXTRA_TARGET_PACKAGE).orEmpty().trim()
+            val earlyLabel = intent?.getStringExtra(EXTRA_TARGET_LABEL).orEmpty().trim()
+            if (earlyPkg.isNotEmpty()) targetPackage = earlyPkg
+            if (earlyLabel.isNotEmpty()) targetLabel = earlyLabel
+        }
+        // 无感模式无需 mediaProjection 前台类型，彻底避免「正在投屏」系统状态栏提示
+        projectionType = source == "app" && activeEngineMode == CaptureEngineMode.STANDARD
+
+        // Android 14+：先进入对应类型的 FGS，再 getMediaProjection（无感模式仅用 mediaPlayback）
+        startForegroundCompat()
+
+        running.set(true)
         paused = false
         lastFailMessage = ""
         noAudioHintPosted = false
@@ -555,7 +602,7 @@ class CastService : Service() {
                 targetAutoDetected = false
                 initialBlockedPackage = null
                 captureUid = -1
-                event("已显式启用无感全局媒体捕获模式")
+                event("已显式启用全局媒体捕获模式 engine=$activeEngineMode")
             }
 
             if (activeEngineMode == CaptureEngineMode.STANDARD) {
@@ -608,13 +655,55 @@ class CastService : Service() {
         }
         val ref = intent?.getStringExtra(EXTRA_REF).orEmpty()
         val secs = intent?.getIntExtra(EXTRA_SECS, 0) ?: 0
+        if (source == "app" && activeEngineMode == CaptureEngineMode.WIRELESS_DEBUG &&
+            intent?.action == ACTION_START && initialIps.isNotEmpty() &&
+            intent.getBooleanExtra(EXTRA_REQUEST_WIRELESS_DEBUG, false) && settingsStore.wirelessDebugOnDemand
+        ) {
+            val result = synchronized(captureLock) {
+                val session = WirelessDebugControl.newSession(applicationContext)
+                debugSession = session
+                runCatching {
+                    unwatchDebug = WirelessDebugControl.observe(applicationContext, session)
+                    session.begin()
+                }.getOrDefault(WirelessDebugControl.Result.USE_SETTINGS)
+            }
+            if (result != WirelessDebugControl.Result.SUBMITTED) {
+                lastFailMessage = getString(if (result == WirelessDebugControl.Result.NEED_WIFI)
+                    R.string.wifi_debug_need_wifi else R.string.wifi_debug_auto_blocked)
+                event(lastFailMessage)
+                abortEarlyStart()
+                return START_NOT_STICKY
+            }
+        }
+        if (source == "app" && !BuildConfig.IS_ACCEPTANCE && initialIps.isNotEmpty() &&
+            intent?.action == ACTION_START && intent.getBooleanExtra(EXTRA_REQUEST_VOLUME_KEYS, false) &&
+            settingsStore.volumeKeysOnDemand && settingsStore.remoteKeys
+        ) {
+            synchronized(captureLock) {
+                // This snapshots the pre-cast setting. No service is turned on until audio is streaming.
+                runCatching {
+                    val session = VolumeKeyServiceControl.newSession(applicationContext)
+                    unwatchKeys = VolumeKeyServiceControl.observe(applicationContext, session)
+                    keySession = session
+                }.onFailure { AppLog.w(TAG, "Volume key helper observation unavailable") }
+            }
+        }
+        val mixRequested=source=="app" && intent?.getBooleanExtra(EXTRA_DESKTOP_MIX,false)==true
+        if(mixRequested && !DeskLink.canMix){abortEarlyStart();return START_NOT_STICKY}
         val sessionHandle = NativeBridge.create(source == "silent")
         handle = sessionHandle
+        DeskLink.relay=mixRequested
+        DeskLink.suspended=false
+        DeskLink.recovering=false
+        DeskLink.castAction=::linkAction
         bg("cast-start") {
             val srcLabel = if (source == "app") "app=$targetPackage uid=$captureUid" else "silent"
             event("连接音箱 $ips（source=$srcLabel, delay=${delay}ms${if (reqDelay <= 0) "(自动)" else ""}, 音量=$premute）")
             if (source == "app") {
-                val started = synchronized(captureLock) { startCaptureLocked(captureUid, reuseEncoder = false) }
+                val started = synchronized(captureLock) {
+                    if (!running.get() || handle != sessionHandle) return@bg
+                    startCaptureLocked(captureUid, reuseEncoder = false)
+                }
                 if (!started) {
                     if (handle == sessionHandle) {
                         stopCast(CastStopDiagnostics.TRIGGER_CAPTURE_START_FAILED)
@@ -627,7 +716,15 @@ class CastService : Service() {
             event("auth_mode_requested=$authReq (${AuthModeResolve.label(authReq)})")
             NativeBridge.setAuthMode(authReq)
             VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
-            val st = NativeBridge.connectWithVolumeConfirm(
+            initialIps.forEach{NativeBridge.adjustRoom(sessionHandle,it,DeskLink.roomTrim(this,it))}
+            val st = if(mixRequested){
+                if (!DeskLink.canMix) {
+                    stopCast(CastStopDiagnostics.TRIGGER_CONNECT_FAILED);stopSelf();return@bg
+                }
+                DeskLink.sendJoin()
+                scheduleJoinTimeout(sessionHandle)
+                mergeConnectingReceivers("",initialIps.toSet())
+            }else NativeBridge.connectWithVolumeConfirm(
                 sessionHandle,
                 ips,
                 delay,
@@ -644,14 +741,17 @@ class CastService : Service() {
             if (st.contains("\"error\"") && !st.contains("\"receivers\"")) {
                 stopCast(CastStopDiagnostics.TRIGGER_CONNECT_FAILED); stopSelf(); return@bg
             }
-            speakerVolumesMap.forEach { (ip, vol) ->
+            if(!mixRequested) speakerVolumesMap.forEach { (ip, vol) ->
                 if (vol != premute) {
                     NativeBridge.queueSetVolumeChecked(sessionHandle, ip, vol, volumeConfirmed)
                 }
             }
             lastStats = st
             if (source == "app") {
-                applyLocalMuteForActiveBackend()
+                synchronized(captureLock) {
+                    if (!running.get() || handle != sessionHandle) return@bg
+                    applyLocalMuteForActiveBackend()
+                }
                 event(localMuteStatusZh)
                 if (activeScopeMode == CaptureScopeMode.SINGLE_APP) {
                     main.post { startAutoSourceMonitor() }
@@ -711,6 +811,205 @@ class CastService : Service() {
     }
 
     private var statsTick = 0
+    @Volatile private var yieldRequested:Boolean?=null
+
+    private fun updateRemoteVolume(h: Long, stats: JSONObject) {
+        if (!running.get() || handle != h || source != "app" || BuildConfig.IS_ACCEPTANCE) return
+        runCatching {
+            val volume = remoteVolume ?: CastVolumeSession(this, enabledForCast = {
+                running.get() && handle == h && !paused && settingsStore.remoteKeys
+            }) { current,wanted,levels ->
+                if (!running.get() || handle != h || paused || !settingsStore.remoteKeys ||
+                    levels.isEmpty()) return@CastVolumeSession null
+                val policy=settingsStore.volumeGuardPolicy()
+                val target=CastLevels.safe(current,levels.values,wanted,policy)
+                if (target==current) return@CastVolumeSession current
+                VolumeSafetyGuard.syncToNative(policy)
+                if(DeskLink.relay) {
+                    if(!DeskLink.roomVolume("",target))return@CastVolumeSession null
+                    return@CastVolumeSession target
+                }
+                val reply=runCatching {
+                    JSONObject(NativeBridge.queueSetVolumeChecked(h,"",target,false))
+                }.getOrNull() ?: return@CastVolumeSession null
+                val applied=reply.optInt("volume",-1)
+                if (!reply.optBoolean("queued") || applied !in 0..100) return@CastVolumeSession null
+                settingsStore.saveMasterVolume(applied)
+                settingsStore.saveSpeakerVolumes(settingsStore.loadSpeakerVolumes() + levels.mapValues { applied })
+                remoteVolumeRevision++
+                AppLog.i(TAG,"REMOTE_VOLUME before=$current target=$wanted applied=$applied")
+                applied
+            }.also { remoteVolume=it }
+            volume.sync(stats,settingsStore.remoteKeys && !paused,settingsStore.loadMasterVolume(30))
+            if (volume.acceptsKeys() &&
+                keySession?.onStreaming(settingsStore.volumeKeysOnDemand && settingsStore.remoteKeys) == false
+            ) {
+                android.widget.Toast.makeText(this, R.string.cast_keys_auto_failed,
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }.onFailure {
+            remoteVolume?.release()
+            remoteVolume=null
+            AppLog.w(TAG,"REMOTE_VOLUME unavailable: ${it.javaClass.simpleName}")
+        }
+    }
+
+
+    private fun relayCommand(intent:Intent):Boolean {
+        val ip=intent.getStringExtra(EXTRA_IP).orEmpty()
+        when(intent.action){
+            ACTION_VOLUME -> {
+                val value=intent.getIntExtra(EXTRA_VOLUME,0).coerceIn(0,100)
+                DeskLink.roomVolume(ip,value)
+                remoteVolume?.localChange(ip,value)
+            }
+            ACTION_PAUSE, ACTION_RESUME -> {
+                paused=intent.action==ACTION_PAUSE
+                DeskLink.clearAudio()
+                updateNotification(force=true)
+                QuickSettingsTileCompat.requestListeningState(this)
+            }
+            ACTION_ADD, ACTION_REMOVE -> DeskLink.send(packet("room","id" to ip,"on" to (intent.action==ACTION_ADD)))
+            ACTION_SET_DELAY -> DeskLink.send(packet("delay","v" to intent.getIntExtra(EXTRA_DELAY,400).coerceIn(200,3000)))
+            else -> return false
+        }
+        return true
+    }
+
+    private fun scheduleJoinTimeout(expected:Long){
+        main.postDelayed({
+            if(running.get() && handle==expected && DeskLink.relay && !DeskLink.state.optBoolean("receiving")){
+                if(DeskLink.pcLive) {
+                    DeskLink.invite(this,"电脑未接受混音，手机已停止发送")
+                    stopCast();stopSelf()
+                }else resumeDirect()
+            }
+        },16500)
+    }
+
+    private fun linkAction(action:String){
+        if(!running.get() || handle==0L || source!="app")return
+        when(action){
+            "sync"->{
+                if(!DeskLink.relay || !DeskLink.state.optBoolean("receiving"))return
+                val state=DeskLink.state
+                val known=deviceStore.loadDevices().filter{it.isCastSink}.map{it.id}.toSet()+activeInitialIps
+                val selected=state.rooms().filter{it.optBoolean("on") && it.optString("id") in known}
+                if(selected.isEmpty())return
+                val ids=selected.map{it.optString("id")}
+                if(activeInitialIps!=ids){activeInitialIps=ids;setActiveReceiverIps(ids)}
+                val master=state.optInt("master",35).coerceIn(0,100)
+                val volumes=settingsStore.loadSpeakerVolumes()
+                val changes=selected.associate { it.optString("id") to it.optInt("volume",master).coerceIn(0,100) }
+                if(settingsStore.loadMasterVolume(35)!=master || changes.any{volumes[it.key]!=it.value}){
+                    settingsStore.saveMasterVolume(master)
+                    settingsStore.saveSpeakerVolumes(volumes+changes)
+                    remoteVolumeRevision++
+                }
+                for(d in selected) {
+                    val ip=d.optString("id")
+                    val adjust=d.optInt("trim")
+                    if(DeskLink.roomTrim(this,ip)!=adjust) DeskLink.setTrim(this,ip,adjust)
+                }
+            }
+            "suspend"->{
+                if(DeskLink.relay){DeskLink.suspended=!DeskLink.suspended;DeskLink.clearAudio()}
+            }
+            "mix"->{
+                if(DeskLink.relay || !DeskLink.canMix || DeskLink.recovering || paused)return
+                if(!lastStats.contains("streaming"))return
+                val old=handle
+                val fresh=NativeBridge.create(false)
+                if(fresh==0L)return
+                val ids=activeReceiverIps()
+                if(ids.isEmpty()){NativeBridge.stop(fresh);return}
+                activeInitialIps=ids.toList()
+                remoteVolume?.release()
+                remoteVolume=null
+                DeskLink.relay=true
+                DeskLink.suspended=false
+                handle=fresh
+                lastStats=mergeConnectingReceivers("",ids)
+                bg("phone-to-desktop"){
+                    NativeBridge.stop(old)
+                    if(handle==fresh && running.get() && DeskLink.relay){
+                        if(DeskLink.canMix) {
+                            DeskLink.sendJoin()
+                            scheduleJoinTimeout(fresh)
+                        }else main.post{if(handle==fresh)resumeDirect()}
+                    }
+                }
+            }
+            "yield","remoteYield"->{
+                if(!DeskLink.canControl || DeskLink.relay)return
+                yieldRequested=action=="remoteYield"
+                stopCast()
+                stopSelf()
+            }
+            "requestBack"->{
+                if(DeskLink.relay)DeskLink.requestRelease {resumeDirect()}
+            }
+            "direct"->{
+                if(DeskLink.relay)resumeDirect()
+            }
+            "lost"->{
+                if(!DeskLink.relay)return
+                DeskLink.clearAudio()
+                val expected=handle
+                main.postDelayed({
+                    if(!running.get() || !DeskLink.relay || handle!=expected)return@postDelayed
+                    if(com.cozyting.app.link.LinkWire.wifiIp(this).isBlank()){
+                        DeskLink.invite(this,"已离开家庭 Wi-Fi，手机停止发送声音")
+                        stopCast();stopSelf()
+                        return@postDelayed
+                    }
+                    if(DeskLink.online && DeskLink.canMix && DeskLink.pcLive) {
+                        DeskLink.sendJoin()
+                        scheduleJoinTimeout(expected)
+                    }else resumeDirect()
+                },4000)
+            }
+        }
+    }
+
+    /** The relay's native engine is unused until hand-back. Keep the same capture,
+     * audio permission and on-demand session through the change of output. */
+    private fun resumeDirect(){
+        if(!running.get() || !DeskLink.relay || DeskLink.recovering)return
+        val h=handle
+        val ids=activeInitialIps
+        if(ids.isEmpty()){stopCast();stopSelf();return}
+        val delay=DeskLink.state.optInt("delay",settingsStore.delayMs).let{if(it>0)it else autoDelayMs(this)}
+        DeskLink.recovering=true
+        DeskLink.relay=false
+        DeskLink.suspended=false
+        DeskLink.clearAudio()
+        DeskLink.send(packet("leave"))
+        remoteVolume?.release(); remoteVolume=null
+        lastStats=mergeConnectingReceivers("",ids.toSet())
+        bg("desktop-to-phone"){
+            val result=runCatching{
+                ids.forEach{NativeBridge.adjustRoom(h,it,DeskLink.roomTrim(this,it))}
+                NativeBridge.connectWithVolumeConfirm(h,ids.joinToString(","),delay,-1,-1,
+                    if(ids.size>1)"multi_room" else "single_room",Build.MODEL?:"Android",false)
+            }
+            main.post{
+                if(handle!=h || !running.get())return@post
+                DeskLink.recovering=false
+                val data=result.getOrNull()
+                if(data==null || !data.contains("\"receivers\"")){
+                    DeskLink.invite(this,"直投重连失败，请检查家庭网络后点恢复上次")
+                    stopCast(CastStopDiagnostics.TRIGGER_CONNECT_FAILED)
+                    stopSelf()
+                }else{
+                    lastStats=data
+                    if(paused)bg("pause-return"){NativeBridge.pause(h)}
+                    updateNotification(force=true)
+                    QuickSettingsTileCompat.requestListeningState(this)
+                }
+            }
+        }
+    }
 
     private fun statsLoop() {
         main.post(object : Runnable {
@@ -719,12 +1018,14 @@ class CastService : Service() {
                 val h = handle
                 bg("stats") {
                     if (!running.get() || handle != h) return@bg
-                    val rawStats = NativeBridge.stats(h)
+                    val rawStats = if (DeskLink.relay) DeskLink.desktopStats() else NativeBridge.stats(h)
                     if (!running.get() || handle != h) return@bg
                     lastStats = rawStats
                     AppLog.i(TAG, "STATS pushed=$pushed dropped=$dropped " + lastStats)
                     runCatching {
-                        val lat = JSONObject(lastStats).optJSONObject("latency")
+                        val stats = JSONObject(rawStats)
+                        main.post { updateRemoteVolume(h,stats) }
+                        val lat = stats.optJSONObject("latency")
                         if (lat != null) {
                             AppLog.i(
                                 TAG,
@@ -872,6 +1173,8 @@ class CastService : Service() {
     }
 
     private fun onActiveSessionsChanged(sessions: List<ActiveMediaSessionSelector.SessionSnapshot>) {
+        if (activeScopeMode != CaptureScopeMode.SINGLE_APP) return
+        remoteVolume?.onSourcePlaying(sessions.firstOrNull { it.packageName == targetPackage && it.isPlaying }?.tokenKey)
         if (!running.get() || source != "app") return
         if (!initialSessionsSnapshotted) {
             initialSessionsSnapshotted = true
@@ -901,6 +1204,8 @@ class CastService : Service() {
         }
 
         if (!settingsStore.autoDetectAudioSource || settingsStore.sourceMode != "app") return
+        // Do not move a second app onto the speaker while both are playing.
+        // Once the selected source pauses, the normal auto-selection rules apply.
         val favs = targetStore.loadFavoriteSources()
         if (favs.isEmpty()) return
 
@@ -911,6 +1216,7 @@ class CastService : Service() {
             currentSelectedPackage = targetPackage,
             selfPackage = packageName,
             blockedUntilNewPlaySeq = blockedUntilNewPlaySeq,
+            separateLocalPlayback = activeEngineMode == CaptureEngineMode.WIRELESS_DEBUG,
         ) ?: return
 
         val decision = AutoSourceSelectionPolicy.decide(
@@ -931,18 +1237,133 @@ class CastService : Service() {
     }
 
     private fun requestHotSwitchTarget(newPackage: String, newLabel: String, autoDetected: Boolean) {
+        // Snapshot on the main thread. Session state is only a routing hint.
+        // The capture UID is still verified in hotSwitchCaptureTarget.
+        val alreadyPlaying = autoDetected || sessionTracker?.currentSessionsSnapshot().orEmpty().any {
+            it.packageName == newPackage && it.isPlaying
+        }
         switchingToPackage = newPackage
         switchExecutor.execute {
             try {
-                hotSwitchCaptureTarget(newPackage, newLabel, autoDetected)
+                hotSwitchCaptureTarget(newPackage, newLabel, autoDetected, alreadyPlaying)
             } finally {
                 if (switchingToPackage == newPackage) switchingToPackage = null
             }
         }
     }
 
+    private fun routeFor(pkg: String, previous: String = "", playing: Boolean = false) = FanqieRoute.resolve(
+        pkg, activeEngineMode, activeScopeMode, activeKeepLocalOutput, previous, playing, settingsStore.muteMode(pkg)
+    )
+
+    /** Change the audio mix without recreating the encoder or MiPlay connections.
+     * Scope changes originate only in the user's capture settings. */
+    private fun applyAudioSettings(session: Long) = synchronized(captureLock) {
+        if (!running.get() || handle != session ||
+            settingsStore.captureEngineMode != activeEngineMode) return@synchronized
+        val backend = captureBackend ?: return@synchronized
+        val scope = settingsStore.captureScopeMode
+        val keep = settingsStore.keepLocalOutput
+        val single = scope == CaptureScopeMode.SINGLE_APP
+        val resolved = if (single) resolveTargetOrFail("", "") else null
+        val pkg = resolved?.packageName.orEmpty()
+        val uid = resolved?.uid ?: -1
+        val route = FanqieRoute.resolve(pkg, activeEngineMode, scope, keep, mode = settingsStore.muteMode(pkg))
+        routeProbe = null
+        val result = if (single && resolved == null) null else backend.switchCapture(
+            AudioCaptureBackend.CaptureRequest(scope, uid, keep, route.muteTargetTracks)
+        )
+        if (!running.get() || handle != session) return@synchronized
+        if (result !is AudioCaptureBackend.StartResult.Started) {
+            // Do not keep a global mix running when switching back failed.
+            lastFailMessage = AppLocaleManager.localizedContext(this).getString(R.string.scope_switch_failed)
+            event(lastFailMessage)
+            stopCast(CastStopDiagnostics.TRIGGER_HOT_SWITCH_FAILED)
+            main.post { stopSelf(); targetChangeListener?.invoke() }
+            return@synchronized
+        }
+        val oldHandling = activeMuteHandling
+        activeScopeMode = scope
+        activeKeepLocalOutput = keep
+        targetPackage = pkg
+        targetLabel = if (single) resolveAppLabel(pkg)
+            else AppLocaleManager.localizedContext(this).getString(R.string.cast_notif_global_media)
+        targetAutoDetected = false
+        captureUid = uid
+        activeMuteHandling = result.muteHandling
+        if (oldHandling != activeMuteHandling) {
+            if (oldHandling == AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE)
+                publishMute(localMute.restore())
+            applyLocalMuteForActiveBackend()
+        }
+        armProbe(route, uid)
+        noAudioHintPosted = false
+        event("CAPTURE_SCOPE scope=$scope uid=$uid mute=$activeMuteHandling")
+        main.post {
+            if (running.get() && handle == session && activeScopeMode == scope) {
+                if (single) startAutoSourceMonitor() else stopAutoSourceMonitor()
+                updateNotification()
+                targetChangeListener?.invoke()
+            }
+        }
+        Unit
+    }
+
+    private fun armProbe(route: FanqieRoute, uid: Int) {
+        routeProbe = if (route.watch && uid >= 0)
+            SmartMuteProbe(uid,route.legacyTrack) else null
+    }
+
+    private fun reportIsolatedRoute(uid: Int, name: String) {
+        val probe = routeProbe ?: return
+        if (probe.uid != uid) return
+        val hint = SmartMuteProbe.Route.entries.firstOrNull { it.name == name } ?: return
+        main.post {
+            if (probe !== routeProbe || !running.get() || paused ||
+                activeMuteHandling != AudioCaptureBackend.LocalMuteHandling.ISOLATED_APP_LOOPBACK) return@post
+            val matching = sessionTracker?.currentSessionsSnapshot().orEmpty()
+                .filter { it.packageName == targetPackage }
+            val playing = matching.takeIf { it.isNotEmpty() }?.any { it.isPlaying }
+            if (!probe.shouldRetry(hint,playing,android.os.SystemClock.elapsedRealtime())) return@post
+            switchExecutor.execute {
+                synchronized(captureLock) {
+                    if (probe !== routeProbe || !running.get() || uid != captureUid ||
+                        activeKeepLocalOutput || activeScopeMode != CaptureScopeMode.SINGLE_APP ||
+                        probe.heard) return@synchronized
+                    val backend = captureBackend as? ShellCaptureBackend ?: return@synchronized
+                    routeProbe = null
+                    AppLog.i(TAG,"SMART_MUTE retry uid=$uid route=$hint captured=${probe.heard}")
+                    val result = backend.switchCapture(AudioCaptureBackend.CaptureRequest(
+                        CaptureScopeMode.SINGLE_APP, uid, keepLocalOutput = false, muteTargetTracks = true
+                    ))
+                    if (!running.get()) return@synchronized
+                    if (result is AudioCaptureBackend.StartResult.Started) {
+                        activeMuteHandling = result.muteHandling
+                        applyLocalMuteForActiveBackend()
+                        main.post { updateNotification() }
+                    } else if (result is AudioCaptureBackend.StartResult.Failed) {
+                        localMuteStatusResId = R.string.smart_retry_failed
+                        if (!result.messageZh.contains("已恢复原音源")) main.post {
+                            if (captureBackend === backend && uid == captureUid) {
+                                stopCast(CastStopDiagnostics.TRIGGER_HOT_SWITCH_FAILED)
+                                stopSelf()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun applyLocalMuteForActiveBackend() {
         when (activeMuteHandling) {
+            AudioCaptureBackend.LocalMuteHandling.TARGET_TRACK_MUTE -> {
+                localMute.skip("per-player gain on single-app secondary mix")
+                localMuteStatus = LocalOutputMute.Status.PENDING_VERIFY
+                localMuteStatusResId = R.string.target_track_mute
+                localMuteStatusZh = "单 App 兼容投送，仅处理目标应用的媒体音轨"
+                AppLog.i(TAG, "LOCAL_MUTE mode=TARGET_TRACK_MUTE")
+            }
             AudioCaptureBackend.LocalMuteHandling.ISOLATED_APP_LOOPBACK -> {
                 localMute.skip("isolated single-app loopback mute")
                 localMuteStatus = LocalOutputMute.Status.ACTIVE_VERIFIED
@@ -972,7 +1393,7 @@ class CastService : Service() {
      * 在保持当前采集后端与音箱投送会话不断线的前提下，按严格单 UID 热切换捕获目标。
      * 任何解析或重建失败一律 fail-closed（尝试恢复原 UID，无法恢复则停止会话），绝不退化全系统捕获。
      */
-    private fun hotSwitchCaptureTarget(newPackage: String, newLabel: String, autoDetected: Boolean) {
+    private fun hotSwitchCaptureTarget(newPackage: String, newLabel: String, autoDetected: Boolean, alreadyPlaying: Boolean) {
         synchronized(captureLock) {
             val backend = captureBackend ?: return
             if (!running.get() || source != "app" || activeScopeMode != CaptureScopeMode.SINGLE_APP) return
@@ -998,13 +1419,29 @@ class CastService : Service() {
             val prevLabel = targetLabel.ifBlank { prevPkg.substringAfterLast('.') }
             event("正在${modeLabel}热切换音源：$prevLabel -> $newLabel（uid $prevUid -> ${resolved.uid}）")
 
-            when (val switched = backend.hotSwitchUid(resolved.uid, activeKeepLocalOutput)) {
+            val route = routeFor(resolved.packageName, prevPkg, alreadyPlaying)
+            val change = if (backend is ShellCaptureBackend) {
+                backend.switchCapture(AudioCaptureBackend.CaptureRequest(
+                    CaptureScopeMode.SINGLE_APP, resolved.uid, route.renderLocally, route.muteTargetTracks
+                ))
+            } else backend.hotSwitchUid(resolved.uid, route.renderLocally)
+            when (val switched = change) {
                 is AudioCaptureBackend.StartResult.Started -> {
-                    activeMuteHandling = switched.muteHandling
+                    if (!running.get()) return
+                    val next = switched.muteHandling
+                    val previous = activeMuteHandling
+                    if (previous != next) {
+                        activeMuteHandling = next
+                        if (previous == AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE) {
+                            publishMute(localMute.restore())
+                        }
+                        applyLocalMuteForActiveBackend()
+                    }
                     targetPackage = resolved.packageName
                     targetLabel = newLabel
                     targetAutoDetected = autoDetected
                     captureUid = resolved.uid
+                    armProbe(route, resolved.uid)
                     noAudioHintPosted = false
                     lastFailMessage = ""
                     targetStore.saveSelection(
@@ -1025,6 +1462,8 @@ class CastService : Service() {
                         },
                     )
                     main.post {
+                        remoteVolume?.onSourcePlaying(sessionTracker?.currentSessionsSnapshot()
+                            ?.firstOrNull { it.packageName==targetPackage && it.isPlaying }?.tokenKey)
                         updateNotification()
                         targetChangeListener?.invoke()
                     }
@@ -1082,6 +1521,7 @@ class CastService : Service() {
                     context = applicationContext,
                     isSessionRunning = { running.get() },
                     onEvent = { event(it) },
+                    onRoute = ::reportIsolatedRoute,
                 )
             }
         }
@@ -1099,10 +1539,12 @@ class CastService : Service() {
 
         pcmBlocks.set(0)
         pcmPeak = 0
+        val route = routeFor(targetPackage)
         val req = AudioCaptureBackend.CaptureRequest(
             scopeMode = activeScopeMode,
             targetUid = uid,
-            keepLocalOutput = activeKeepLocalOutput,
+            keepLocalOutput = route.renderLocally,
+            muteTargetTracks = route.muteTargetTracks,
         )
         val result = backend.start(
             request = req,
@@ -1121,6 +1563,7 @@ class CastService : Service() {
             is AudioCaptureBackend.StartResult.Started -> {
                 captureBackend = backend
                 activeMuteHandling = result.muteHandling
+                armProbe(route, uid)
                 true
             }
             is AudioCaptureBackend.StartResult.Failed -> {
@@ -1144,6 +1587,7 @@ class CastService : Service() {
         val blocks = pcmBlocks.incrementAndGet().toLong()
         if (blocks % 12 == 0L) {
             val snap = PcmProbe.analyzeInterleavedS16LeStereo(buf, len)
+            if (snap.rms >= 80.0) routeProbe?.heard = true
             if (BuildConfig.IS_ACCEPTANCE) {
                 lastPcmProbe =
                     "RMS=${"%.0f".format(snap.rms)} peak=${snap.peak} " +
@@ -1164,7 +1608,10 @@ class CastService : Service() {
             AppLog.i(TAG, "capture blocks=$blocks peak=$pcmPeak aacProduced=${enc.produced}")
             pcmPeak = 0
         }
-        enc.encode(buf, len)
+        if(DeskLink.relay){
+            DeskLink.audio(buf,len)
+            pushed++
+        }else enc.encode(buf, len)
     }
 
     internal fun registerProjectionCallback(createdProjection: MediaProjection): MediaProjection.Callback {
@@ -1200,7 +1647,33 @@ class CastService : Service() {
         }
     }
 
+    private fun finishOnDemandSettingsLocked() {
+        val keys = keySession
+        keySession = null
+        runCatching { unwatchKeys?.invoke() }
+        unwatchKeys = null
+        if (keys != null && !runCatching { keys.finish() }.getOrDefault(false)) {
+            AppLog.w(TAG, "Could not restore volume key helper after cast")
+            main.post {
+                android.widget.Toast.makeText(applicationContext, R.string.cast_keys_restore_failed,
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        val session = debugSession ?: return
+        debugSession = null
+        runCatching { unwatchDebug?.invoke() }
+        unwatchDebug = null
+        if (!runCatching { session.finish() }.getOrDefault(false)) {
+            AppLog.w(TAG, "Could not restore wireless debugging after cast")
+            main.post {
+                android.widget.Toast.makeText(applicationContext, R.string.wifi_debug_restore_failed,
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun abortEarlyStart() {
+        synchronized(captureLock) { finishOnDemandSettingsLocked() }
         projectionLifecycleGuard.reset()
         running.set(false)
         lastStats = ""
@@ -1216,25 +1689,38 @@ class CastService : Service() {
 
     internal fun stopCast(trigger: String = CastStopDiagnostics.SOURCE_UNSPECIFIED) {
         if (!running.getAndSet(false)) return
+        if(DeskLink.relay)DeskLink.send(packet("leave"))
+        DeskLink.relay=false
+        DeskLink.suspended=false
+        DeskLink.recovering=false
+        DeskLink.castAction=null
+        DeskLink.clearAudio()
+        val oldRemote=remoteVolume
+        remoteVolume=null
+        main.post { oldRemote?.release() }
         projectionLifecycleGuard.beginIntentionalStop()
         event(CastStopDiagnostics.stopCleanupEvent(trigger))
         switchingToPackage = null
+        routeProbe = null
         hotSwitchFeedback.set("")
         main.post { stopAutoSourceMonitor() }
-        val wasLoopbackMute = activeMuteHandling == AudioCaptureBackend.LocalMuteHandling.ISOLATED_APP_LOOPBACK ||
-            activeMuteHandling == AudioCaptureBackend.LocalMuteHandling.SYSTEM_ROUTE_LOOPBACK
-        if (wasLoopbackMute) {
-            localMute.skip("stopped")
+        synchronized(captureLock) {
+            if (activeMuteHandling == AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE) {
+                publishMute(localMute.restore())
+            } else {
+                localMute.skip("stopped")
+            }
             localMuteStatus = LocalOutputMute.Status.IDLE
             localMuteStatusResId = R.string.cast_mute_status_stopped
             localMuteStatusZh = "本机出声（已停止投送）"
-        } else {
-            localMuteStatusResId = 0
-            publishMute(localMute.restore())
-        }
-        activeMuteHandling = AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE
-        synchronized(captureLock) {
-            stopCaptureOnlyLocked()
+            activeMuteHandling = AudioCaptureBackend.LocalMuteHandling.MANAGED_BY_GLOBAL_STREAM_MUTE
+            // Stop the audio helper and restore its tracks before switching
+            // off debugging. A pause or a source/receiver change never comes here.
+            try {
+                stopCaptureOnlyLocked()
+            } finally {
+                finishOnDemandSettingsLocked()
+            }
             encoder?.release(); encoder = null
             val proj = projection
             val cb = projectionCallback
@@ -1247,6 +1733,8 @@ class CastService : Service() {
         }
         val h = handle
         handle = 0L
+        val notifyYield=yieldRequested
+        yieldRequested=null
         lastStats = ""
         activeInitialIps = emptyList()
         clearActiveReceiverIps()
@@ -1256,6 +1744,7 @@ class CastService : Service() {
                 val finalStats = NativeBridge.stats(h)
                 AppLog.i(TAG, "FINAL $finalStats")
                 NativeBridge.stop(h)
+                if(notifyYield!=null && !running.get())DeskLink.send(packet("yielded","requested" to notifyYield))
             }.start()
         }
         activeGrantSession?.let { sessionPolicy.hasReusableGrant(it) }
@@ -1276,6 +1765,7 @@ class CastService : Service() {
             AppLog.i(TAG, "STOP_TRIGGER trigger=${CastStopDiagnostics.TRIGGER_ON_DESTROY} running=false")
         }
         stopCast(CastStopDiagnostics.TRIGGER_ON_DESTROY)
+        synchronized(captureLock) { finishOnDemandSettingsLocked() }
         stopAutoSourceMonitor()
         switchExecutor.shutdownNow()
         super.onDestroy()

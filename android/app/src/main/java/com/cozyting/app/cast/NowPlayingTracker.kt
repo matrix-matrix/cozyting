@@ -142,7 +142,8 @@ class NowPlayingTracker(
         state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
 
     private fun refreshControllers(list: List<MediaController>?) {
-        val incoming = list.orEmpty()
+        // Our volume-only session must never become the source or player card.
+        val incoming = list.orEmpty().filterNot { it.packageName == context.packageName }
         val incomingTokens = incoming.mapTo(linkedSetOf()) { it.sessionToken }
 
         // 清理已消失的会话回调
@@ -246,6 +247,10 @@ class NowPlayingTracker(
                 preferredPackage = preferredPkg,
                 isCasting = isCasting,
                 selfPackage = context.packageName,
+                separateLocalPlayback = com.cozyting.app.CastService.activeScopeMode ==
+                    com.cozyting.app.capture.CaptureScopeMode.SINGLE_APP &&
+                    com.cozyting.app.CastService.activeEngineMode ==
+                    com.cozyting.app.capture.CaptureEngineMode.WIRELESS_DEBUG,
             )
             controller = chosen?.let { sel ->
                 observed.values.firstOrNull { it.tokenKey == sel.tokenKey }?.controller

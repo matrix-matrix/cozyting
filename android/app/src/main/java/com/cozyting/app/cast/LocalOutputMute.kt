@@ -78,6 +78,7 @@ class LocalOutputMute(
 
     private var status: Status = Status.IDLE
     private var savedIndex: Int? = null
+    private var ownsMute = false
     private var hadEnergyBeforeOrDuring: Boolean = false
     private var audibleCount: Int = 0
     private var probeLocked: Boolean = false
@@ -85,7 +86,7 @@ class LocalOutputMute(
     private var silentStreak: Int = 0
     private var pendingZeroStreak: Int = 0
 
-    fun snapshot(): Snapshot {
+    @Synchronized fun snapshot(): Snapshot {
         val mutedNow = runCatching { volume.isMuted() }.getOrDefault(false)
         return Snapshot(
             status = status,
@@ -117,7 +118,7 @@ class LocalOutputMute(
         )
     }
 
-    fun skip(reason: String = "non-app source"): Snapshot {
+    @Synchronized fun skip(reason: String = "non-app source"): Snapshot {
         activePolicy = Policy.GLOBAL_STREAM_MUTE
         probeLocked = false
         audibleCount = 0
@@ -126,7 +127,7 @@ class LocalOutputMute(
     }
 
     /** 开始投送后调用：mute 并进入探针窗口。 */
-    fun beginMuteForCast(policy: Policy = Policy.GLOBAL_STREAM_MUTE): Snapshot {
+    @Synchronized fun beginMuteForCast(policy: Policy = Policy.GLOBAL_STREAM_MUTE): Snapshot {
         activePolicy = policy
         if (policy == Policy.KEEP_LOCAL_OUTPUT) {
             probeLocked = false
@@ -136,15 +137,21 @@ class LocalOutputMute(
             status = Status.SKIPPED
             return snapshot()
         }
-        if (status == Status.ACTIVE_VERIFIED || status == Status.PENDING_VERIFY) return snapshot()
-        savedIndex = volume.getIndex()
+        val alreadyMuted = runCatching { volume.isMuted() }.getOrDefault(false)
+        if (alreadyMuted && (status == Status.ACTIVE_VERIFIED || status == Status.PENDING_VERIFY ||
+                status == Status.UNVERIFIED_NO_CAPTURE_ENERGY)) return snapshot()
+        savedIndex = if (alreadyMuted) null else runCatching { volume.getIndex() }.getOrNull()
+        ownsMute = false
         hadEnergyBeforeOrDuring = false
         audibleCount = 0
         probeLocked = false
         silentStreak = 0
         pendingZeroStreak = 0
         runCatching {
-            volume.mute()
+            if (!alreadyMuted) {
+                volume.mute()
+                ownsMute = true
+            }
             status = Status.PENDING_VERIFY
         }.onFailure {
             status = Status.UNAVAILABLE_CAPTURE_SILENCED
@@ -156,21 +163,24 @@ class LocalOutputMute(
     /**
      * @param captureEnergy 捕获侧 RMS 或 peak（同一尺度即可）；null = 本拍无样本，忽略。
      */
-    fun onCaptureEnergy(captureEnergy: Double?): Snapshot {
+    @Synchronized fun onCaptureEnergy(captureEnergy: Double?): Snapshot {
         if (status != Status.PENDING_VERIFY &&
             status != Status.ACTIVE_VERIFIED &&
-            status != Status.EXTERNAL_UNMUTED
+            status != Status.EXTERNAL_UNMUTED &&
+            status != Status.UNVERIFIED_NO_CAPTURE_ENERGY
         ) {
             return snapshot()
         }
         if (captureEnergy == null) return snapshot()
         val mutedNow = runCatching { volume.isMuted() }.getOrDefault(false)
-        if (status == Status.ACTIVE_VERIFIED && !mutedNow) {
+        if (!mutedNow) {
             status = Status.EXTERNAL_UNMUTED
+            ownsMute = false
+            savedIndex = null
             return snapshot()
         }
-        if (status == Status.EXTERNAL_UNMUTED && mutedNow) {
-            status = Status.ACTIVE_VERIFIED
+        if (status == Status.EXTERNAL_UNMUTED) {
+            status = if (probeLocked) Status.ACTIVE_VERIFIED else Status.PENDING_VERIFY
         }
         if (captureEnergy >= energyFloor) {
             hadEnergyBeforeOrDuring = true
@@ -180,7 +190,7 @@ class LocalOutputMute(
             }
             silentStreak = 0
             pendingZeroStreak = 0
-            if (status == Status.PENDING_VERIFY) status = Status.ACTIVE_VERIFIED
+            status = Status.ACTIVE_VERIFIED
             return snapshot()
         }
         // 能量过低
@@ -205,14 +215,17 @@ class LocalOutputMute(
         return snapshot()
     }
 
-    fun restore(): Snapshot {
+    @Synchronized fun restore(): Snapshot {
         restoreInternal(fromFailure = false)
         return snapshot()
     }
 
     private fun restoreInternal(fromFailure: Boolean) {
         runCatching {
-            if (volume.isMuted()) volume.unmute()
+            // Don't raise the volume if the user started muted or changed it
+            // themselves while casting. Only undo a mute this session owns.
+            if (!ownsMute || !volume.isMuted()) return@runCatching
+            volume.unmute()
             if (restoreVolumeIndex) {
                 val idx = savedIndex
                 if (idx != null) {
@@ -221,6 +234,8 @@ class LocalOutputMute(
                 }
             }
         }
+        ownsMute = false
+        savedIndex = null
         status = if (fromFailure) Status.UNAVAILABLE_CAPTURE_SILENCED else Status.RESTORED
         audibleCount = 0
         probeLocked = false

@@ -80,16 +80,19 @@ object ShellCaptureProtocol {
         cmd: String,
         uid: Int = -1,
         muteLocal: Boolean = true,
+        muteTargetTracks: Boolean = false,
     ): String = JSONObject().apply {
         put("cmd", cmd)
         if (uid >= 0) put("uid", uid)
         put("mute_local", muteLocal)
+        if (muteTargetTracks) put("target_tracks", true)
     }.toString()
 
     data class ParsedCommand(
         val cmd: String,
         val uid: Int,
         val muteLocal: Boolean,
+        val muteTargetTracks: Boolean = false,
     )
 
     fun parseCommand(line: String?): ParsedCommand? {
@@ -102,6 +105,7 @@ object ShellCaptureProtocol {
                 cmd = cmd,
                 uid = o.optInt("uid", -1),
                 muteLocal = o.optBoolean("mute_local", true),
+                muteTargetTracks = o.optBoolean("target_tracks", false),
             )
         }.getOrNull()
     }
