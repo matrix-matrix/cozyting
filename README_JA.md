@@ -2,13 +2,13 @@
 
 [简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.0) · [ビルド手順](docs/link/build.md)
 
-[JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) の [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14) に上流の画面共有修正を含めた [a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb) を基にした非公式派生版です。Windows 版と、スマートフォンと PC の音声を家庭内 LAN でミックスする機能を追加しました。追加機能の画面表示は主に中国語です。
+スマートフォンで朗読を、PC で音楽を再生。CozyTing Link は二つの音声を Windows でミックスし、家庭内 LAN を通じて各部屋の MiPlay 対応スピーカーやスマートディスプレイに配信できます。
 
 [Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.9.14+smart.15 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Link-Android-0.9.14-smart15-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/SHA256SUMS.txt)
 
-CozyTing Link は独立したパッケージ名 `io.github.matrixmatrix.cozyting.link` を使用し、元の `com.cozyting.app` と共存できます。元のアプリを削除する必要はありません。権限とペアリングは Link で別途設定してください。Link のキャストと PC 連携は一つの常駐通知にまとまります。同じ部屋に配信する前に、もう一方のアプリの配信を停止してください。Windows 版のインストーラーは未署名です。
+Windows インストーラーは未署名です。インストールする前に SHA-256 の値を照合してください。
 
-Link のアイコンは青い背景になりました。ホーム画面と通知から開く操作パネルでは、PC 連携のボタンか右側の歯車をタップすると設定を開けます。[画面例](docs/link/android.md#图标和电脑协同入口)もご覧ください。前の Link 版から上書きで更新できます。
+Android ではキャストと PC 連携を一つの常駐通知で操作できます。ホーム画面や通知から開く操作パネルで、歯車をタップすると PC 連携の設定を開けます。[画面例](docs/link/android.md#图标和电脑协同入口)
 
 ## 使い方
 
@@ -49,3 +49,5 @@ Link のアイコンは青い背景になりました。ホーム画面と通知
 ```powershell
 .\adb.exe -d shell pm revoke io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
 ```
+
+[JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) の [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14) と [a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb) までの修正を基にした非公式フォークです。

@@ -2,13 +2,13 @@
 
 [简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.0) · [Build instructions](docs/link/build.md)
 
-This unofficial fork of [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) builds on [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14) plus the upstream projection fix at [a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb). It adds a Windows sender and a local phone-to-PC mixer. Most new controls use Chinese labels.
+Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
 [Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.9.14+smart.15 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Link-Android-0.9.14-smart15-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/SHA256SUMS.txt)
 
-CozyTing Link uses `io.github.matrixmatrix.cozyting.link` and installs alongside the original `com.cozyting.app`. Keep the original app installed. Pair and grant permissions separately in Link. One ongoing notification handles casting and PC control in Link. Stop the other app before casting to the same room. The Windows installer is unsigned. Verify the files before installing.
+The Windows installer is unsigned. Verify the file against the published SHA-256 checksum before installing.
 
-The Link launcher now has a blue background. On the home screen and the casting notification panel, tap the control row or the gear on its right to open PC settings. [View previews](docs/link/android.md#图标和电脑协同入口). You can install this APK over the previous Link version.
+On Android, one ongoing notification covers casting and PC control. Tap the gear on the home screen or notification panel to open PC settings. [See the phone controls](docs/link/android.md#图标和电脑协同入口).
 
 ## Getting started
 
@@ -49,3 +49,5 @@ Check for `granted=true`. In Link, separately enable the on-demand switches you 
 ```powershell
 .\adb.exe -d shell pm revoke io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
 ```
+
+This unofficial fork of [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) is based on [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14) and upstream fixes through [a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb).
