@@ -14,6 +14,9 @@ internal sealed partial class MainForm : Form
     readonly ContextMenuStrip menu=new();
     readonly ToolStripMenuItem launch=new("登录 Windows 时启动"),toggle=new("开始投送");
     readonly Panel list;
+    readonly FlowLayoutPanel columns;
+    readonly Panel desktop;
+    readonly LinkPanel linkView;
     readonly Fader master;
     readonly ActionButton guardButton;
     readonly ToolStripMenuItem guard=new("高音量保护"),thresholdMenu=new("保护阈值");
@@ -64,32 +67,39 @@ internal sealed partial class MainForm : Form
         BackColor=Canvas;
         AutoScaleDimensions=new SizeF(96,96);
         AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new(640,688);
+        ClientSize=new(1226,753);
+        columns=new FlowLayoutPanel {
+            Dock=DockStyle.Fill, FlowDirection=FlowDirection.LeftToRight,
+            WrapContents=false, AutoScroll=true, Margin=Padding.Empty, Padding=Padding.Empty
+        };
+        Controls.Add(columns);
+        desktop=new Panel {Size=new(618,753),Margin=Padding.Empty,AccessibleName="电脑投送"};
+        columns.Controls.Add(desktop);
+        linkView=new LinkPanel(this,link,config.Link) {Margin=Padding.Empty};
+        columns.Controls.Add(linkView);
         DoubleBuffered=true;
-        At(this,new PictureBox {Image=new Icon(Icon!,64,64).ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom},22,16,44,44);
-        TextAt(this,"窝爱听",76,10,94,35,16,true,Primary);
-        TextAt(this,"Windows 全局投音",78,39,206,22,9,false,Muted);
-        status=TextAt(this,"未连接",245,19,159,34,10,true,Secondary);
-        linkButton=Btn(this,"手机协同",413,19,116,34);
-        linkButton.Click+=(_,_)=>OpenLink();
+        At(desktop,new PictureBox {Image=new Icon(Icon!,64,64).ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom},22,16,44,44);
+        TextAt(desktop,"窝爱听",76,10,94,35,16,true,Primary);
+        TextAt(desktop,"Windows 全局投音",78,39,206,22,9,false,Muted);
+        status=TextAt(desktop,"未连接",290,19,230,34,10,true,Secondary);
         status.TextAlign=ContentAlignment.MiddleRight;
-        more=Btn(this,"设置",540,19,78,34);
+        more=Btn(desktop,"设置",540,19,78,34);
         more.Click+=(_,_)=>menu.Show(more,new Point(more.Width-menu.PreferredSize.Width,more.Height));
 
-        var a=At(this,new Card(),22,74,596,253);
+        var a=At(desktop,new Card(),22,74,596,318);
         TextAt(a,"输出设备",16,9,99,32,11,true,Primary);
         deviceText=TextAt(a,"正在搜索…",119,10,345,30,9.2f,false,Muted);
         refresh=Btn(a,"重新搜索",485,10,92,31,9);
         refresh.Click+=async(_,_)=>await Discover(true);
-        list=At(a,new Panel {BackColor=White,AutoScroll=true,AccessibleName="音箱列表"},17,49,563,134);
-        At(a,new Panel {BackColor=Edge},18,184,558,1);
-        TextAt(a,"总音量",16,196,80,41,10.5f,true,Primary);
-        master=At(a,new Fader("总音量",338),93,201,338,34);
+        list=At(a,new Panel {BackColor=White,AutoScroll=true,AccessibleName="音箱列表"},17,49,563,199);
+        At(a,new Panel {BackColor=Edge},18,249,558,1);
+        TextAt(a,"总音量",16,261,80,41,10.5f,true,Primary);
+        master=At(a,new Fader("总音量",338),93,266,338,34);
         master.Committed+=v=>ChangeVolume(null,v);
-        guardButton=Btn(a,"保护 60%",448,199,128,34,9.3f);
+        guardButton=Btn(a,"保护 60%",448,264,128,34,9.3f);
         guardButton.Click+=(_,_)=>menu.Show(guardButton,new Point(0,guardButton.Height));
         tips.SetToolTip(guardButton,"打开设置，调整高音量保护阈值或关闭保护。");
-        var b=At(this,new Card(),22,339,596,148);
+        var b=At(desktop,new Card(),22,404,596,148);
         TextAt(b,"电脑声音",16,9,145,28,11,true,Primary);
         details=Btn(b,"声音设置",485,9,92,30,9);
         details.Click+=(_,_)=>Process.Start(new ProcessStartInfo("ms-settings:sound"){ UseShellExecute=true });
@@ -101,7 +111,7 @@ internal sealed partial class MainForm : Form
         follow=At(b,new CheckBox { Text="在 Windows 中选中虚拟声卡时自动投送",Font=Face(9.2f),ForeColor=Secondary,Checked=config.Follow },19,111,550,27);
         follow.CheckedChanged+=(_,_)=>{config.Follow=follow.Checked;config.Save();};
         hint=TextAt(b,"跟随当前默认输出，电脑也会出声。",16,111,552,27,9.2f,false,Muted);
-        var c=At(this,new Card(),22,499,596,83);
+        var c=At(desktop,new Card(),22,564,596,83);
         TextAt(c,"全组缓冲",16,11,90,27,10,true,Primary);
         delay=At(c,new NumericUpDown {Minimum=200,Maximum=3000,Increment=50,Value=config.Delay,
             AccessibleName="全组缓冲毫秒数",Font=Face(10),TextAlign=HorizontalAlignment.Center},112,13,102,29);
@@ -110,11 +120,11 @@ internal sealed partial class MainForm : Form
         delay.ValueChanged+=(_,_)=>{config.Delay=(int)delay.Value;config.Save();delayTicks=3;RenderLevels();};
         meter=At(c,new LevelBar(),337,50,238,10);
         levelText=TextAt(c,"等待投送",333,10,246,29,9.3f,false,Muted);
-        test=Btn(this,"测试音",22,596,152,45,11);
+        test=Btn(desktop,"测试音",22,661,152,45,11);
         test.Click+=async(_,_)=>await Chimes();
-        cast=Btn(this,"开始投送",186,596,432,45,11);
+        cast=Btn(desktop,"开始投送",186,661,432,45,11);
         cast.Click+=async(_,_)=>await Toggle();
-        info=TextAt(this,"",21,645,598,36,9,false,Secondary);
+        info=TextAt(desktop,"",21,710,598,36,9,false,Secondary);
         info.TextAlign=ContentAlignment.MiddleCenter;
         tray=new NotifyIcon {Icon=Icon,Text="窝爱听 · 未连接",ContextMenuStrip=menu,Visible=true};
         tray.MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left) ShowApp();};
@@ -157,9 +167,12 @@ internal sealed partial class MainForm : Form
         menu.Items.Add("使用说明",null,(_,_)=>Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"使用说明.txt")) {UseShellExecute=true}));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出窝爱听",null,(_,_)=>ExitApp());
+        Load+=(_,_)=>FitWorkspace(Screen.FromControl(this).WorkingArea);
+        DpiChanged+=(_,e)=>BeginInvoke((Action)(()=>FitWorkspace(Screen.FromRectangle(e.SuggestedRectangle).WorkingArea)));
         Shown+=async(_,_)=>{
             if(hidden) Hide();
             InitializeLink();
+            linkView.Start();
             config.Restore();
             Observe();
             if(cableDevice==null) config.Virtual=false;
@@ -175,6 +188,26 @@ internal sealed partial class MainForm : Form
         FormClosing+=ClosingApp;
         FormClosed+=(_,_)=>{pulse.Stop();CloseLink();tray.Visible=false;tray.Dispose();tips.Dispose();menu.Dispose();pulse.Dispose();};
         ResumeLayout(true);
+    }
+
+    // Fit both columns at the current DPI. A narrow desktop gets a single scrollable
+    // page with the same controls and live connection, never a second form.
+    void FitWorkspace(Rectangle area)
+    {
+        if(IsDisposed || Disposing)return;
+        var chrome=Size-ClientSize;
+        int maxWidth=Math.Max(1,area.Width-chrome.Width);
+        int maxHeight=Math.Max(1,area.Height-chrome.Height);
+        int full=desktop.Width+linkView.Width;
+        int bar=SystemInformation.VerticalScrollBarWidth+4;
+        int required=full+(desktop.Height>maxHeight?bar:0);
+        bool narrow=required>maxWidth;
+        int width=narrow?Math.Max(desktop.Width,linkView.Width)+bar:required;
+        int height=narrow?desktop.Height+linkView.Height:desktop.Height;
+        columns.AutoScrollPosition=Point.Empty;
+        columns.FlowDirection=narrow?FlowDirection.TopDown:FlowDirection.LeftToRight;
+        ClientSize=new Size(Math.Min(width,maxWidth),Math.Min(height,maxHeight));
+        Location=new Point(area.Left+(area.Width-Width)/2,area.Top+(area.Height-Height)/2);
     }
 
     void ShowApp()

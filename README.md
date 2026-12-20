@@ -4,17 +4,19 @@
 
 这是 [matrix-matrix/cozyting](https://github.com/matrix-matrix/cozyting) 维护的非官方衍生版，基于 [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) 的 [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14)，并包含上游随后合入的 [投屏停止修复 #102](https://github.com/JasirVoriya/cozyting/pull/102)。准确基线为 [`a0e3357`](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb)。感谢原作者和项目贡献者。与小米官方无隶属关系。
 
-[**下载安装包**](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3) · [**手动与自动授权 · WRITE_SECURE_SETTINGS**](#手动和自动授权) · [混音与接管](#一起播放) · [常见问题](#常见问题) · [源码构建](docs/link/build.md) · [English](README_EN.md) · [日本語](README_JA.md)
+[**下载安装包**](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.0) · [**免电脑授权与撤销**](#手动和自动授权) · [四种播放去向](#一起播放) · [常见问题](#常见问题) · [源码构建](docs/link/build.md) · [English](README_EN.md) · [日本語](README_JA.md)
 
 ![手机声音和电脑全局声音在 Windows 混合，向客厅家庭屏和卧室智能音箱分发同一份立体声](docs/link/signal.svg)
 
 ## 下载
 
+**本版推荐两端一起更新。** Windows 0.7.0 把手机协同放进主窗口，Android 0.9.14+smart.15 增加免电脑授权。已有 [上一版 Link](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3) 可直接覆盖安装。升级前先停投，升级后检查配对与授权状态。若应用内没有提示更新，可直接下载下表中的安装包。
+
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.6.1 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Windows-0.6.1-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.9.14+smart.14.3 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Link-Android-0.9.14-smart14.3-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Windows-0.6.1-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Android-smart14.3-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.6.3) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/SHA256SUMS.txt) |
+| Windows | [下载 0.7.0 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Windows-0.7.0-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.9.14+smart.15 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Link-Android-0.9.14-smart15-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Windows-0.7.0-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/CozyTing-Android-smart15-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.0) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.0/SHA256SUMS.txt) |
 
 > [!IMPORTANT]
 > **可与原版并存。** 新版桌面名称为「窝爱听 Link」，应用 ID 为 `io.github.matrixmatrix.cozyting.link`。原版与旧协同版使用 `com.cozyting.app`。两个包可以同时安装，无需卸载原版。新包的设置、权限、调试配对和电脑配对相互独立，首次使用请按引导配置。
@@ -23,11 +25,19 @@
 >
 > Windows 安装程序未做商业代码签名。请核对仓库和文件哈希。虚拟声卡驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供，已有 VB-CABLE 时无需重复安装。
 
-**安卓新版外观**　Link 保留原来的小屋和小猫，浅色图标用浅青蓝底，深色图标用深海蓝底。首页与通知快捷面板的「电脑协同」按钮右侧都有齿轮。点按钮或齿轮都能打开协同设置。
+## Windows 双栏主界面
+
+左侧「输出设备」选房间、调音箱总音量和单台延迟。右侧「手机协同」直接切换播放去向、调节两路音量，或遥控手机播放器。窗口较窄时，协同区会排到下面。在托盘选择「手机协同与混音」也能定位到该区域。
+
+[![Windows 主窗口左侧是两间房的音箱，右侧是四种播放去向、混音、遥控和配对](docs/link/windows-rooms.png)](docs/link/windows-rooms.png)
+
+*图为布局测试生成的配对前界面。示例使用两个模拟接收端和回环地址。配对并允许遥控后，当前去向会出现蓝色对勾。*
+
+**安卓入口**　Link 保留原来的小屋和小猫，浅色图标用浅青蓝底，深色图标用深海蓝底。首页与通知快捷面板的「电脑协同」按钮右侧都有齿轮。点按钮或齿轮都能打开协同设置。
 
 <p align="center"><img src="docs/link/link-icons.png" width="264" alt="窝爱听 Link 浅青蓝与深海蓝两款桌面图标"></p>
 
-[手动开关、ADB 授权和撤销](#手动和自动授权) · [查看两处按钮的浅色和深色预览](docs/link/android.md#图标和电脑协同入口) · [新旧版本并存、迁移与通知控制 →](docs/link/android.md#新旧版本并存)
+[手机授权、撤销与 USB 备用方法](#手动和自动授权) · [查看两处按钮的浅色和深色预览](docs/link/android.md#图标和电脑协同入口) · [新旧版本并存、迁移与通知控制 →](docs/link/android.md#新旧版本并存)
 
 ## 相比上游增加了什么
 
@@ -38,9 +48,10 @@
 | 从音乐切回听书 | 把 Google Play 版番茄免费小说 `com.dragon.read.oversea.gp` 加入常用音源候选。兼顾国内版 `com.dragon.read`，处理播放器沿用旧音轨时手机仍出声、音箱无声的问题。静音策略按音源保存。 |
 | 只想让音箱读小说 | 无感模式选「单 App 隔离」和「智能」。优先让所选应用单独送到音箱，检测到旧音轨未切换才尝试兼容路径。其他应用可以继续在手机播放，效果取决于系统和播放器。 |
 | 想让几个应用一起响 | 「兼容模式（旧机投屏）」固定为全局媒体。投屏确认后可同时采集多个应用允许共享的媒体声音，例如番茄朗读和小红书视频。 |
+| 没有电脑也想配置自动开关 | Android 11 及以上可复用 Link 与本机的无线调试配对，在手机上授予、检测或撤销 `WRITE_SECURE_SETTINGS`。首次配对后有可跳过的引导。 |
 | 每次投送都要找开关 | 已配对且授权后，无感模式可在主动投送时按需开启无线调试。按需音量键辅助在投送期间接管音量加减。正常停止后，仅恢复本次临时改过的开关。 |
 | 在电脑选输出设备 | 新增 Windows 客户端。用系统回环采集全局音频，或把 VB-CABLE 的播放端命名为「小米妙播」，从系统声音菜单切换。包含托盘、安装及卸载流程。 |
-| 手机与电脑同时播放 | 手机经局域网把声音送给电脑。电脑混合两路音频，统一投给所选房间。两路分别调音量、静音和延迟，可开启混音限幅，以及手机出声时自动压低电脑音量。 |
+| 手机与电脑同时播放 | 在两端都能选择「双端投送、仅电脑投送、仅手机投送、各自本地」。双端投送时，手机经局域网把声音送给电脑。电脑混合两路音频，统一投给所选房间。两路分别调音量、静音和延迟，可开启混音限幅，以及手机出声时自动压低电脑音量。 |
 | 两端相互遥控 | 自动发现、临时配对码、双向授权。手机可控电脑的音箱组、播放器与输出设备。电脑可控手机播放器、手机音源及手机直投时的音箱音量。 |
 | 不同房间音量、延迟不同 | 总音量统一设置，分音量独立微调。可逐台加减或输入毫秒数，重连后沿用。支持高音量保护、空闲停投、交还手机直投和失联恢复。 |
 
@@ -63,9 +74,23 @@
 | 无感模式的无线调试 | 在「开发者选项」手动开关「无线调试」，首次按 App 引导完成本机配对 | 保留开发者选项，先完成无线调试配对，再打开「投送时按需开启无线调试」。连接可信 Wi-Fi 后，从前台主动开始无感投送时按需启用 |
 
 > [!WARNING]
-> **权限范围**　[WRITE_SECURE_SETTINGS](https://developer.android.com/reference/android/Manifest.permission#WRITE_SECURE_SETTINGS) 可读写多项系统安全设置，权限范围大于这两个开关。Link 在这里用它切换无线调试、管理自己的音量键辅助。两项自动功能可分别关闭。只在信任安装包和电脑时授权。仅使用手动路径可跳过下面的命令。
+> **权限范围**　[WRITE_SECURE_SETTINGS](https://developer.android.com/reference/android/Manifest.permission#WRITE_SECURE_SETTINGS) 可读写多项系统安全设置，权限范围大于这两个开关。Link 在这里用它切换无线调试、管理自己的音量键辅助。两项自动功能可分别关闭。请先核对安装包来源。仅使用手动路径时可跳过授权。
 
-**首次授权（Windows）**　先装「窝爱听 Link」。手机开启开发者选项和 USB 调试，用数据线连接一台可信电脑，在手机确认 USB 调试授权。下载并解压 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)，在含 `adb.exe` 的文件夹打开 PowerShell。只连接一部 USB 手机，依次执行下列命令。
+**免电脑授权（Android 11 及以上）**
+
+1. 在可信 Wi-Fi 下，打开开发者选项和「无线调试」。在 Link 里按无感模式引导完成**这部手机的无线调试配对**。已配对的手机可以直接继续。电脑协同的配对码只用于连接 Windows。
+2. 首次配对完成后，在「配对完成 · 可选自动化」中选择授权，或者随时回到「设置 → 投送与系统权限 → 高级自动化权限」。首次授权和撤销时都需要先打开无线调试。
+3. 点「一键授权（免电脑）」，阅读权限说明，在手机上点「确认授权」。保持页面打开几秒，点「检测状态」，看到「写入系统安全设置 · 已授权」后，按上表分别打开需要的按需开关。
+4. 若希望用完自动关闭无线调试和辅助，**先在未投送时把这两个系统开关关掉**，保留 Link 的按需选项。下次主动投送时临时启用，正常停止后恢复先前状态。
+
+**在手机撤销**　正常停止投送和音量键遥控，等临时开关恢复。手动开启无线调试，进入同一权限卡片，点「撤销授权 → 确认撤销」。若 Android 重启应用，重新打开并点「检测状态」。两项按需偏好会保留，撤权期间不生效。最后在系统里关闭不再需要的服务和调试开关。
+
+[查看无线调试配对、权限范围与故障排查](docs/link/android.md#自动路径)
+
+<details>
+<summary>备用方式 · 通过可信电脑用 USB 授予、检测或撤销权限</summary>
+
+先装「窝爱听 Link」。手机开启开发者选项和 USB 调试，用数据线连接一台可信电脑，在手机确认 USB 调试授权。下载并解压 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)，在含 `adb.exe` 的文件夹打开 PowerShell。只连接一部 USB 手机，依次执行下列命令。
 
 ```powershell
 .\adb.exe devices
@@ -92,6 +117,8 @@
 
 只想停止自动开关其中一项时，在 Link 里关闭对应选项即可。撤销系统权限会同时影响两项。部分系统不允许授予此权限，可继续使用手动路径。详见 [首次配对、开关恢复规则和常见报错](docs/link/android.md#自动路径)。
 
+</details>
+
 ### Windows 单独投送
 
 1. 安装 .NET 8 桌面运行时和窝爱听。先用「系统回环」与「测试音」核对设备。回环模式下电脑也可能出声。
@@ -99,33 +126,31 @@
 3. 希望电脑扬声器安静时，安装官方 VB-CABLE，按安装器提示完成设置。把 **CABLE Input** 的播放设备别名改成「小米妙播」。在窝爱听选择「虚拟声卡」，勾选自动投送，让程序在托盘运行。
 4. Windows 11 按 `Win + Ctrl + V`，选「小米妙播」。切回耳机或原扬声器可停止自动投送。独占输出或固定到其他声卡的程序可能不进入这一路。
 
-<details>
-<summary><b>查看 Windows 界面示例</b> · 客厅 45%，卧室 30%，卧室额外延迟 120 毫秒</summary>
-
-<p align="center"><img src="docs/link/windows-rooms.png" width="600" alt="Windows 多房间投送界面。两个房间分别有音量和延迟按钮，下方可控制总音量、虚拟声卡和全组缓冲。"></p>
-
-图片由正式界面的布局测试生成，使用两个模拟接收端和回环地址。示例数值可按自己的房间调整。
-
-</details>
-
 ## 一起播放
 
-**先在手机打开「电脑协同 · 遥控与混音」，再在 Windows 点「手机协同」。**
+1. 手机打开「电脑协同 · 遥控与混音」，留在这个页面。电脑在主窗口右侧找到「手机协同」，在下方选择手机。只有一台响应时会自动选中，找不到时可点「搜索手机」或手填手机的 Wi-Fi 地址。
+2. 电脑点「开始配对」。按提示允许指定手机在专用网络回连。核对两端指纹后，将电脑显示的 6 位临时码输入手机。如果手机地址变化，可在电脑上点「搜索手机 → 更新地址」。
+3. 电脑勾选「允许手机遥控电脑」和「允许接收手机声音」，手机按需开启「允许电脑控制手机播放」。在电脑左侧勾选在线音箱，手机也要能发现目标音箱。只用手机遥控电脑时无需采集手机声音。
+4. 在任一端的「播放去向」选一项。电脑发出需要新增手机采音或发送手机声音的邀请时，**在手机的「电脑协同」里点相同选项确认**。以两端实际显示的对勾为准。
 
-1. **找手机**　手机停在协同页时响应搜索。仅有一台应答时电脑自动选中，多台时从列表选择。必要时点「搜索手机」，不支持广播的网络可手填手机 Wi-Fi 地址。
-2. **核对身份**　电脑点「开始配对」。按提示允许指定手机在专用网络回连。两端显示的指纹一致后，把电脑显示的 6 位临时码输入手机。配对会保留，地址变化可用「搜索手机 → 更新地址」。
-3. **分别授权**　电脑按需勾选「允许手机遥控电脑」「允许接收手机声音」，手机按需开启「允许电脑控制手机播放」。只当遥控器用时，手机无需采音。
-4. **开始混音**　电脑选择音箱并投送，手机点「加入混音」。手机已经直投时也能发起交接。看到「双端混音」后，两端可以播放不同内容，各房间听到同一份混合后的立体声节目。
-5. **离开电脑**　手机点「手机接管」，或电脑点「交还手机」。电脑退出、休眠或失联时手机也会尝试恢复直投，前提是手机仍能采音并访问音箱。重建连接可能短暂停顿。
+| 播放去向 | 手机选定音源 | 电脑全局声音 | 适合的场景 |
+| --- | --- | --- | --- |
+| **双端投送** | 送到电脑混音 | 混合后由电脑投到音箱 | 手机听书，电脑放背景音乐，多个房间一起听 |
+| **仅电脑投送** | 手机本地播放 | 电脑投到音箱 | 家人听电脑音乐，自己用手机耳机 |
+| **仅手机投送** | 手机直投音箱 | 电脑本地播放 | 离开电脑继续听书 |
+| **各自本地** | 手机本地播放 | 电脑本地播放 | 停止音箱投送，保留协同连接和配对 |
 
-电脑托盘可以邀请混音或交还投送。手机可从协同通知进入，也可自行将「电脑协同」磁贴添加到控制中心。协商模式可选智能协商、混音优先、独占播放、每次询问。
+「本地」沿用各端当前播放设备，可能是耳机。切换只改变声音去向，播放器仍需自行播放。Windows 用系统回环时，电脑可能同时出声。希望投送时电脑扬声器安静，可使用虚拟声卡。手机端是否同时出声也取决于本机播放和静音设置。
+
+「双端投送」选不了时，检查是否允许电脑接收手机声音，并退出「独占播放」。下拉菜单中的智能协商、混音优先、独占播放和每次询问用于处理投送冲突。手机失去电脑连接时会尝试恢复直投，前提是手机仍能采音并访问音箱。交接重连可能短暂停顿。
 
 ### 怎么调声音
 
 | 想调什么 | 操作 |
 | --- | --- |
+| 从哪里调音量 | 双端或仅电脑投送时用左侧「输出设备」，仅手机投送时用右侧「遥控手机」。混音比例只影响相应音源，右键电脑音源滑块可静音或恢复。 |
 | 小说被音乐盖住 | 先降低电脑音源比例，或打开「手机出声时自动压低电脑音量」。手机安静后电脑音量逐渐恢复。该选项对手机发送的所有声音生效。 |
-| 只想暂时听电脑 | 将手机音源比例调到 0，或点「暂停传输」。恢复后无需重新配对。 |
+| 暂时只听电脑 | 想让手机改回本地播放时选「仅电脑投送」。想保持混音连接时，将手机比例调到 0 或选「暂停传输」。 |
 | 客厅与卧室音量不同 | 先设总音量，再分别微调。再次调整总音量会把已选音箱设为同一数值。Windows 范围 0–100%，默认跨过 60% 前确认，可在设置调整保护阈值或关闭保护。 |
 | 两个房间有回声 | 给先响的房间增加单台补偿，建议从 10 毫秒开始。全组缓冲影响所有房间。电脑和手机的音源延迟只改变两路混合前的相对时间。 |
 | 暂停很久也想保持连接 | 「空闲停投」设 0 表示保持。设为 1–60 分钟时，两路均持续安静达到设定时长后释放音箱。 |
@@ -140,7 +165,7 @@
 
 **会把声音上传到云端吗？** 协同音频经局域网传输，双端链路使用 TLS 和配对证书指纹。混音无需小米账号或麦克风，不保存朗读或音乐。自动检查更新可能访问本 Fork 的 GitHub 发布服务。全局投送可能包含其他应用和提示音，请在可信网络里使用。
 
-**验证到了哪一步？** Windows、魅族 22 与一台小米智能家庭屏 10 完成双端听感测试、双向遥控、交接和自动发现。两个模拟接收端验证了同一时间轴、分音量、独立延迟与重连。多台真实音箱的听感、突然断电和不同厂商的后台策略仍需实机验证。
+**验证到了哪一步？** Windows、魅族 22 与一台小米智能家庭屏 10 已完成双端听感、双向遥控和自动发现测试。本次还核对了四种去向对应的实际连接、手机本机授权与撤销，以及 Windows 双栏界面。两个模拟接收端验证了同一时间轴、分音量、独立延迟与重连。多台真实音箱的听感、突然断电和不同厂商的后台策略仍需实机验证。
 
 ## 源码与许可
 

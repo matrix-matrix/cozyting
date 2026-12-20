@@ -110,8 +110,10 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private val automation by lazy { AutomationAccess(this) { renderUi() } }
     private val probeTicker = object : Runnable {
         override fun run() {
+            automation.refreshIfChanged()
             refreshDebugButton()
             refreshKeySwitch()
             routeStatus?.let {
@@ -149,6 +151,7 @@ class SettingsActivity : Activity() {
     }
 
     override fun onPause() {
+        automation.close()
         main.removeCallbacks(probeTicker)
         main.removeCallbacks(checkKeySwitch)
         super.onPause()
@@ -305,11 +308,13 @@ class SettingsActivity : Activity() {
         root.addView(UiComponents.sectionTitle(this, palette, getString(R.string.settings_section_cast)))
         val castCard = UiComponents.panelCard(this, palette, padDp = 14)
         buildCaptureEngineSection(castCard)
+        automation.addTo(castCard, palette)
         debugSwitchHost = null
         renderedDebugState = null
         if (settingsStore.captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             castCard.addView(spacer(8))
+            val wifiAllowed = WirelessDebugControl.canWrite(this)
             val host = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             debugSwitchHost = host
             castCard.addView(host)
@@ -319,11 +324,15 @@ class SettingsActivity : Activity() {
                 context = this,
                 palette = palette,
                 title = getString(R.string.wifi_debug_auto),
-                subtitle = getString(R.string.wifi_debug_auto_help),
-                initialChecked = settingsStore.wirelessDebugOnDemand,
+                subtitle = getString(if (wifiAllowed) R.string.wifi_debug_auto_help else R.string.access_no_switch),
+                initialChecked = wifiAllowed && settingsStore.wirelessDebugOnDemand,
             ) { checked ->
-                settingsStore.wirelessDebugOnDemand = checked
-            }.apply { filterTouchesWhenObscured = true })
+                if (wifiAllowed) settingsStore.wirelessDebugOnDemand = checked
+            }.apply {
+                filterTouchesWhenObscured = true
+                isEnabled = wifiAllowed
+                if (!wifiAllowed) alpha = .7f
+            })
         }
         castCard.addView(spacer(10))
 

@@ -31,6 +31,8 @@ internal static class LayoutCheck
         var list=Field<Panel>("list");
         if(lines.Any(l=>l.Bottom>list.ClientSize.Height || l.Right>list.ClientSize.Width))
             throw new InvalidOperationException("Room list does not fit");
+        int Dip(int value)=>(int)Math.Round(value*form.DeviceDpi/96d);
+        Call("FitWorkspace",new Rectangle(0,0,Dip(1920),Dip(1200)));
         using var image=new Bitmap(form.Width,form.Height);
         static void Realize(Control parent){
             _=parent.Handle;
@@ -39,6 +41,30 @@ internal static class LayoutCheck
         Realize(form);
         form.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
         image.Save(Path.Combine(Settings.Folder,"layout.png"));
+        var collaboration=Field<LinkPanel>("linkView");
+        var desktop=Field<Panel>("desktop");
+        var columns=Field<FlowLayoutPanel>("columns");
+        if(collaboration.Parent!=columns || desktop.Parent!=columns || collaboration.Left<desktop.Right ||
+            collaboration.Top!=desktop.Top || collaboration.Right>form.ClientSize.Width || collaboration.Bottom>form.ClientSize.Height)
+            throw new InvalidOperationException($"Desktop must contain both panels: {desktop.Bounds} {collaboration.Bounds} {form.ClientSize}");
+        var tiles=(ActionButton[])typeof(LinkPanel).GetField("choices",hidden)!.GetValue(collaboration)!;
+        if(tiles.Length!=4 || tiles.Any(t=>t.Left<0 || t.Right>t.Parent!.ClientSize.Width ||
+            t.Bottom>t.Parent.ClientSize.Height || tiles.Any(k=>k!=t && k.Bounds.IntersectsWith(t.Bounds))))
+            throw new InvalidOperationException("Route buttons");
+        using var snapshot=new Bitmap(collaboration.Width,collaboration.Height);
+        collaboration.DrawToBitmap(snapshot,new Rectangle(Point.Empty,snapshot.Size));
+        snapshot.Save(Path.Combine(Settings.Folder,"link-panel.png"));
+        Console.WriteLine("PASS four distinct output buttons embedded in main window");
+        foreach (var area in new[]{new Rectangle(0,0,Dip(960),Dip(660)),new Rectangle(0,0,Dip(1366),Dip(720)),new Rectangle(0,0,Dip(1920),Dip(1040))}) {
+            Call("FitWorkspace",area);
+            columns.PerformLayout();
+            if(!area.Contains(form.Bounds) || desktop.Bounds.IntersectsWith(collaboration.Bounds) ||
+                (area.Width<Dip(1000) && collaboration.Top<desktop.Bottom) ||
+                (area.Width>Dip(1200) && collaboration.Left<desktop.Right) ||
+                (collaboration.Bottom>columns.ClientSize.Height && columns.DisplayRectangle.Height<collaboration.Bottom))
+                throw new InvalidOperationException($"Panel overflow in {area} {form.Bounds} {desktop.Bounds} {collaboration.Bounds} {columns.DisplayRectangle}");
+            Console.WriteLine($"PASS screen {area.Size} stacked={collaboration.Top>=desktop.Bottom}");
+        }
         lines[1].Pick.Checked=false;
         if(Settings.Load().Targets?.Count!=1) throw new InvalidOperationException("Uncheck");
         lines[1].Pick.Checked=true;

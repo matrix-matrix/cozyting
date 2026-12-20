@@ -20,6 +20,8 @@ class DeskActivity:Activity() {
     private val prefs by lazy{linkPrefs()}
     private val discovery by lazy{PhoneDiscovery(this)}
     private var signature=""
+    private var requested: OutputChoice? = null
+    private var waitUntil = 0L
     private var editing=false
     private var lastEdit=0L
     private val code by lazy { EditText(this).apply {
@@ -32,12 +34,19 @@ class DeskActivity:Activity() {
     private val update=object:Runnable{
         override fun run(){
             val state=DeskLink.state
+            if (requested != null && (!DeskLink.online || selectedOutput() == requested ||
+                        SystemClock.elapsedRealtime() > waitUntil)) {
+                if (requested != selectedOutput() && DeskLink.online)
+                    Toast.makeText(this@DeskActivity, R.string.route_failed, Toast.LENGTH_LONG).show()
+                requested = null
+                signature = ""
+            }
             val sig=listOf(DeskLink.online,DeskLink.host,DeskLink.status,DeskLink.invitation,DeskLink.relay,
                 DeskLink.suspended,DeskLink.recovering,CastService.running.get(),DeskLink.paired(this@DeskActivity),
                 state.optString("rooms"),state.optInt("master"),state.optInt("delay"),state.optBoolean("accept"),
                 state.optBoolean("control"),state.optBoolean("active"),state.optBoolean("duck"),state.optBoolean("limit"),
                 state.optBoolean("hasPc"),state.optBoolean("hasPhone"),state.optInt("mode"),state.optInt("pc"),
-                state.optInt("mobile"),state.optInt("dpc"),state.optInt("dmobile"),state.optInt("idle"),DeskLink.service!=null).joinToString("/")
+                state.optBoolean("busy"),state.optBoolean("receiving"),state.optBoolean("ready"),state.optInt("mobile"),state.optInt("dpc"),state.optInt("dmobile"),state.optInt("idle"),DeskLink.service!=null).joinToString("/")
             if(sig!=signature && !editing && SystemClock.elapsedRealtime()-lastEdit>600){
                 signature=sig;render()
             }
@@ -106,16 +115,62 @@ class DeskActivity:Activity() {
     private fun command(op:String,vararg fields:Pair<String,Any?>){
         if(!DeskLink.send(packet(op,*fields))) Toast.makeText(this,"电脑未连接",Toast.LENGTH_SHORT).show()
     }
-    private fun join(){
-        if(!DeskLink.canMix)return
-        DeskLink.invitation=""
-        if(CastService.running.get())DeskLink.castAction?.invoke("mix")
-        else {
-            DeskLink.mixGestureUntil=SystemClock.elapsedRealtime()+8000
-            startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-            finish()
+    private fun selectedOutput() = OutputChoice.current(
+        CastService.running.get(), DeskLink.pcLive, DeskLink.relay,
+        DeskLink.state.optBoolean("receiving")
+    )
+
+    private fun beginPhone(mix: Boolean) {
+        if (isFinishing || isDestroyed || !hasWindowFocus() || !DeskLink.canControl) return
+        val expiry = SystemClock.elapsedRealtime() + 8000
+        DeskLink.mixGestureUntil = if (mix) expiry else -expiry
+        startActivity(Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
+    }
+
+    private fun chooseOutput(choice: OutputChoice) {
+        if (isFinishing || !hasWindowFocus() || !DeskLink.canControl || requested != null) return
+        val from = selectedOutput() ?: return
+        if (DeskLink.state.optBoolean("busy") || DeskLink.recovering || choice == from) return
+        if (choice == OutputChoice.BOTH && (!DeskLink.canMix || DeskLink.mode == 2)) return
+        if (choice == OutputChoice.PC && !DeskLink.pcLive && !DeskLink.state.optBoolean("ready",true)) {
+            Toast.makeText(this, R.string.route_pc_no_sink, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (from == OutputChoice.PHONE && choice == OutputChoice.BOTH && CastService.paused) {
+            Toast.makeText(this, R.string.route_paused, Toast.LENGTH_LONG).show()
+            return
+        }
+        requested = choice
+        waitUntil = SystemClock.elapsedRealtime() + 18000
+        DeskLink.invitation = ""
+        DeskLink.service?.refreshNotice()
+        signature = ""
+        when (from.transitionTo(choice)) {
+            OutputChoice.Transition.KEEP -> Unit
+            OutputChoice.Transition.START_PC -> command("start")
+            OutputChoice.Transition.STOP_PC -> command("output","virtual" to false)
+            OutputChoice.Transition.START_PHONE -> beginPhone(false)
+            OutputChoice.Transition.RELEASE_TO_PHONE -> DeskLink.requestRelease { beginPhone(false) }
+            OutputChoice.Transition.YIELD_TO_PC -> DeskLink.castAction?.invoke("yield")
+            OutputChoice.Transition.STOP_PHONE -> stopPhone()
+            OutputChoice.Transition.JOIN -> {
+                if (CastService.running.get()) DeskLink.castAction?.invoke("mix") else beginPhone(true)
+            }
+            OutputChoice.Transition.HAND_BACK -> DeskLink.castAction?.invoke("requestBack")
+            OutputChoice.Transition.KEEP_PC -> DeskLink.castAction?.invoke("pcOnly")
+            OutputChoice.Transition.STOP_BOTH -> {
+                DeskLink.castAction?.invoke("bothLocal")
+                if (!DeskLink.state.optBoolean("routes")) command("output","virtual" to false)
+            }
         }
     }
+
+    private fun stopPhone() {
+        startService(Intent(this, CastService::class.java).setAction(CastService.ACTION_STOP))
+    }
+
     private fun trimDialog(room:JSONObject,delay:Int){
         val v=EditText(this).apply{
             inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
@@ -138,17 +193,11 @@ class DeskActivity:Activity() {
         val host=DeskLink.host
         val paired=DeskLink.paired(this)
         val s=DeskLink.state
-        val current=card(when{
-            DeskLink.recovering->"正在交还手机"
-            DeskLink.relay->if(DeskLink.suspended)"手机声音已暂停" else "双端混音"
-            DeskLink.pcLive->"电脑正在投送"
-            CastService.running.get()->"手机正在投送"
-            else->"局域网连接"
-        })
-        label(current,DeskLink.status+(host?.let{"  ·  "+it.address}?:""))
-        val ip=LinkWire.wifiIp(this)
-        label(current,"本机 Wi-Fi 地址    "+ip.ifBlank{"请接入家庭 Wi-Fi"},13f)
+        val current=card(if (paired) getString(R.string.route_heading) else "局域网连接")
+        label(current, DeskLink.status + (if (paired) "" else host?.let{"  ·  "+it.address}.orEmpty()),13f)
         if(!paired) {
+            val ip=LinkWire.wifiIp(this)
+            label(current,"本机 Wi-Fi 地址    "+ip.ifBlank{"请接入家庭 Wi-Fi"},13f)
             label(current,"保持此页打开，电脑「手机协同」会自动搜索并选择手机。核对两端指纹一致后输入电脑显示的配对码。找不到时可在电脑手动填写上方地址。")
             if(host!=null){
                 label(current,"电脑指纹    "+host.fingerprint.take(12).chunked(4).joinToString("  "),15f,true)
@@ -165,34 +214,28 @@ class DeskActivity:Activity() {
                 button(current,"重新连接",true){DeskLink.start(this,true)}
             if(DeskLink.invitation.isNotEmpty())label(current,DeskLink.invitation,15f,true)
             if(DeskLink.online && DeskLink.canControl){
-                val work=row(current)
-                if(DeskLink.relay){
-                    button(work,if(DeskLink.suspended)"恢复传输" else "暂停传输"){DeskLink.castAction?.invoke("suspend")}
-                    button(work,"手机接管"){DeskLink.castAction?.invoke("requestBack")}
-                }else{
-                    if(DeskLink.canMix && DeskLink.mode!=2)button(work,"加入混音",true){join()}
-                    if(!CastService.running.get())button(work,if(DeskLink.pcLive)"停止电脑投送" else "电脑投送"){command(if(DeskLink.pcLive)"stop" else "start")}
-                    else button(work,"交给电脑"){
-                        AlertDialog.Builder(this).setTitle("停止手机投送后改由电脑播放？")
-                            .setNegativeButton("取消",null).setPositiveButton("交接"){_,_->DeskLink.castAction?.invoke("yield")}.show()
+                val selected = selectedOutput()
+                val waiting = requested != null || DeskLink.recovering || s.optBoolean("busy") || selected == null
+                val allowMix = DeskLink.canMix && DeskLink.mode != 2
+                current.addOutputChoices(palette, selected, waiting, allowMix, ::chooseOutput)
+                val hint = when {
+                    requested != null -> R.string.route_busy
+                    waiting -> R.string.route_wait
+                    !allowMix -> R.string.route_block
+                    selected == OutputChoice.BOTH -> R.string.route_both_hint
+                    else -> R.string.route_local_tip
+                }
+                label(current,getString(hint),12f)
+                if (DeskLink.relay) {
+                    button(current, if(DeskLink.suspended) "恢复传输" else "暂停传输") {
+                        DeskLink.castAction?.invoke("suspend")
                     }
                 }
-                if(DeskLink.pcLive && !CastService.running.get())button(current,"接回手机独立投送"){
-                    DeskLink.requestRelease {
-                        if(!isFinishing){
-                            DeskLink.mixGestureUntil=-(SystemClock.elapsedRealtime()+8000)
-                            startActivity(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP));finish()
-                        }
-                    }
-                }
-                val play=row(current)
+                val play=row(card(getString(R.string.route_win_controls)))
                 button(play,"上一曲"){command("media","key" to "prev")}
                 button(play,"播放 / 暂停"){command("media","key" to "toggle")}
                 button(play,"下一曲"){command("media","key" to "next")}
-                val outputs=row(current)
-                button(outputs,"切到小米妙播"){command("output","virtual" to true)}
-                button(outputs,"恢复电脑本机"){command("output","virtual" to false)}
-                val mix=card("音源混音")
+                val mix=card(getString(R.string.route_mix_controls))
                 label(mix,"电脑"+(if(s.optBoolean("hasPc"))"有声音" else "静音")+"   ·   手机"+(if(s.optBoolean("hasPhone"))"有声音" else "静音"),13f)
                 slider(mix,"电脑",s.optInt("pc",100)){command("mix","k" to "pc","v" to it)}
                 slider(mix,"手机",s.optInt("mobile",85)){command("mix","k" to "mobile","v" to it)}
@@ -201,7 +244,7 @@ class DeskActivity:Activity() {
                 for((key,title) in listOf("dpc" to "电脑音源延迟","dmobile" to "手机音源延迟"))
                     slider(mix,title,s.optInt(key),0,1000," ms"){command("mix","k" to key,"v" to it)}
                 slider(mix,"空闲停投 · 0 为关闭",s.optInt("idle"),0,60," 分钟"){command("mix","k" to "idle","v" to it)}
-                button(mix,"模式 · "+listOf("智能","混音","独占","手动")[DeskLink.mode.coerceIn(0,3)]){
+                button(mix,getString(R.string.route_policy,listOf("智能","混音","独占","手动")[DeskLink.mode.coerceIn(0,3)])){
                     AlertDialog.Builder(this).setTitle("有其他设备正在投送时").setItems(arrayOf("智能 · 主动开始时协商","混音 · 主动开始时加入","独占 · 不加入混音","手动 · 每次询问")){_,which->
                         command("mix","k" to "mode","v" to which)
                     }.show()
@@ -222,7 +265,9 @@ class DeskActivity:Activity() {
                 }
                 button(rooms,"重新搜索音箱"){command("discover")}
             }
+            if (DeskLink.online && !DeskLink.canControl) label(current,getString(R.string.route_no_control),13f)
             val privacy=card("授权与连接")
+            label(privacy,"Wi-Fi   "+LinkWire.wifiIp(this)+"   ·   PC   "+host?.address.orEmpty(),12f)
             toggle(privacy,"允许电脑控制手机播放",prefs.getBoolean("control",false)){
                 prefs.edit().putBoolean("control",it).apply()
             }

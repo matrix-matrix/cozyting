@@ -54,6 +54,7 @@ class WirelessDebugGuideActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val scrollHost by lazy(LazyThreadSafetyMode.NONE) { UiComponents.ScrollContentHost(this) }
 
+    private val automation by lazy { com.cozyting.app.AutomationAccess(this) { renderUi() } }
     private var connectionVerified = false
     private var connectedPort = 0
     private var testingConnection = false
@@ -79,6 +80,11 @@ class WirelessDebugGuideActivity : Activity() {
         settingsStore = PrefsCastSettingsStore(this)
         autoCheckPending = intent?.getBooleanExtra(EXTRA_AUTO_VERIFY, false) == true
         renderUi()
+    }
+
+    override fun onPause() {
+        automation.close()
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -298,6 +304,7 @@ class WirelessDebugGuideActivity : Activity() {
 
         // —— 底部主操作：完成并启用无感模式 ——
         if (state.paired) {
+            if (previewStateOverride == null) automation.addTo(root, palette, guide = true)
             val enableLabel = if (state.connectionVerified) {
                 getString(R.string.guide_btn_enable_done)
             } else {

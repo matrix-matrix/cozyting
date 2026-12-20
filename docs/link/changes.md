@@ -1,6 +1,22 @@
 # 双端协同版变更记录
 
-**2026-12-20 · link-v0.6.3**
+## [link-v0.7.0](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.0) · 2026-12-20
+
+**Windows 0.7.0**
+
+- 「手机协同」常驻主窗口右侧。房间与音箱音量在左侧，两路音源、遥控、配对在右侧。窗口较窄时上下排列，托盘可以直接定位。移除原来的独立协同窗口。
+- 两端统一使用「双端投送」「仅电脑投送」「仅手机投送」「各自本地」。当前去向以双方上报状态为准。电脑邀请手机开始采音时需要在手机上确认。
+- 从混音切换为仅电脑投送时，即使两路暂时安静也保留电脑投送。「各自本地」释放音箱并保留连接。右键电脑音源滑块可静音或恢复。
+
+**Android 0.9.14+smart.15（58）**
+
+- 本机无线调试配对后可选免电脑授权，在「高级自动化权限」授予、检测或撤销 `WRITE_SECURE_SETTINGS`。保留手动开关和 USB 备用路径。
+- 投送或临时按键辅助仍在使用时先提示结束会话。撤销后保留按需偏好。授权和撤销均需手机上的明确确认。
+- 「电脑协同」顶部显示四种播放去向和说明。通过协同页启动手机投送后，服务就绪且用户仍在当前界面时返回协同页。
+
+[使用说明](../../README.md#一起播放) · [授权与撤销](android.md#在手机上授权) · [验证范围](build.md#版本核对)
+
+## [link-v0.6.3](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3) · 2026-12-20
 
 发布者为 [matrix-matrix](https://github.com/matrix-matrix)。本次从 [JasirVoriya/cozyting 的 a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb) 派生。该提交承接 [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14)，含上游对停止投屏时误报撤销的修复。保留原项目的版权、贡献历史和 [AGPL-3.0-only](../../LICENSE) 许可。
 

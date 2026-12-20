@@ -6,8 +6,6 @@ namespace CozyTing;
 internal sealed partial class MainForm
 {
     readonly LinkServer link=new();
-    readonly ActionButton linkButton;
-    LinkForm? linkView;
     internal JsonObject? Phone {get;private set;}
     internal bool Mixing=>feeding;
     readonly AudioMix mixer=new();
@@ -36,18 +34,18 @@ internal sealed partial class MainForm
         link.Message+=msg=>OnUi(()=>Receive(msg));
         link.Connection+=connected=>OnUi(()=>{
             if(!connected){
-                Phone=null;awaitingYield=false;pendingJoin=false;
+                Phone=null;awaitingYield=false;pendingJoin=false;requestedOutput=null;
                 // A phone leaving Wi-Fi must not stop ongoing PC playback.
                 if(feeding){feeding=false;phoneStartedHost=false;}
             }
-            linkButton.Text=connected?"手机已连接":"手机协同";
+            linkView.RefreshState();
             Share();
         });
         link.Restore();
     }
     void CloseLink(){
         SystemEvents.PowerModeChanged-=PowerEvent;
-        linkView?.Close();link.Dispose();
+        link.Dispose();
     }
     void PowerEvent(object sender,PowerModeChangedEventArgs e){
         if(e.Mode==PowerModes.Suspend)OnUi(()=>{
@@ -87,8 +85,8 @@ internal sealed partial class MainForm
         return false;
     }
     void OpenLink(){
-        if(linkView==null || linkView.IsDisposed)linkView=new(this,link,config.Link);
-        linkView.Show();linkView.WindowState=FormWindowState.Normal;linkView.Activate();
+        ShowApp();
+        linkView.FocusSection(columns);
     }
     internal void LinkChanged(){
         config.Link.Normalize();config.Save();mixer.Set(config.Link);
@@ -116,7 +114,7 @@ internal sealed partial class MainForm
             volume=reports.GetValueOrDefault(d.Id)?.Volume??config.SavedLevel(d)??config.Master??35,
             phase=reports.GetValueOrDefault(d.Id)?.Phase=="streaming"?"streaming":joined.Contains(d.Id)?"connecting":"idle"
         }).ToArray();
-        link.Send(new{op="state",control=set.Control,accept=set.Accept,active=session!=null && !testing,virt=config.Virtual,
+        link.Send(new{op="state",routes=true,ready=Online,control=set.Control,accept=set.Accept,active=session!=null && !testing,virt=config.Virtual,
             busy,receiving=feeding,pc=set.Pc,mobile=set.Phone,dpc=set.PcDelay,dmobile=set.PhoneDelay,idle=set.IdleMinutes,
             duck=set.Duck,limit=set.Limit,mode=set.Mode,master=mix.Master??config.Master??35,delay=config.Delay,
             hasPc=mixer.PcPeak>.0003f,hasPhone=mixer.PhonePeak>.0003f,rooms=set.Control?rooms:[]});
@@ -150,7 +148,7 @@ internal sealed partial class MainForm
             if(op=="state"){Phone=msg;return;}
             if(op=="forget"){await RevokePeer(false);return;}
             if(op=="leave"){
-                bool finish=phoneStartedHost && feeding && mixer.PcPeak<.0004f;
+                bool finish=RoutePolicy.StopOnLeave(msg.Text("next"),config.Link.Control,phoneStartedHost,feeding,mixer.PcPeak<.0004f);
                 phoneStartedHost=false;feeding=false;pendingJoin=false;
                 if(finish && session!=null && !busy)await Disconnect();
                 Share();return;
@@ -158,6 +156,7 @@ internal sealed partial class MainForm
             if(!config.Link.Control || testing){if(op=="join")link.Send(new{op="reject"});return;}
             if(op=="release"){
                 if(busy)return;
+                requestedOutput=null;
                 await ReleaseHost(false);
                 link.Send(new{op="releaseOK"});return;
             }
@@ -241,7 +240,7 @@ internal sealed partial class MainForm
             if(session==null || !link.Online || !pendingJoin || !config.Link.Accept || !config.Link.Control){
                 link.Send(new{op="reject"});return;
             }
-            phoneStartedHost=startHere; mixer.Incoming.Clear();feeding=true;Share();
+            phoneStartedHost=startHere; requestedOutput=null; mixer.Incoming.Clear();feeding=true;Share();
         } finally{pendingJoin=false;}
     }
 }

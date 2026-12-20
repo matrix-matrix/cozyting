@@ -10,6 +10,24 @@ internal static class MixCheck
         Console.WriteLine($"PASS {name}");
     }
     public static int Run(){
+        Check(RoutePolicy.Current(false,false,false,false)==OutputChoice.Local,"local output");
+        Check(RoutePolicy.Current(true,false,false,false)==OutputChoice.Phone,"phone output");
+        Check(RoutePolicy.Current(false,false,true,false)==OutputChoice.Computer,"PC output");
+        Check(RoutePolicy.Current(false,true,true,true)==OutputChoice.Both,"dual output");
+        Check(RoutePolicy.Current(false,true,true,false)==null,"pending mix not shown as active");
+        Check(!RoutePolicy.StopOnLeave("pc",true,true,true,true),"silent PC kept after explicit switch");
+        Check(RoutePolicy.StopOnLeave("local",true,false,true,false),"both local stops even a non-silent PC");
+        Check(!RoutePolicy.StopOnLeave("local",false,false,true,false),"denied host control respected");
+        Check(RoutePolicy.StopOnLeave("",true,true,true,true),"legacy quiet host cleanup");
+        var choices=new[]{OutputChoice.Both,OutputChoice.Computer,OutputChoice.Phone,OutputChoice.Local};
+        var expected=new RouteStep[,]{
+            { RouteStep.None,RouteStep.DropPhone,RouteStep.HandBack,RouteStep.StopBoth },
+            { RouteStep.InviteMix,RouteStep.None,RouteStep.InvitePhone,RouteStep.StopComputer },
+            { RouteStep.InviteMix,RouteStep.YieldComputer,RouteStep.None,RouteStep.StopPhone },
+            { RouteStep.InviteMix,RouteStep.StartComputer,RouteStep.InvitePhone,RouteStep.None }
+        };
+        for(int i=0;i<4;i++)for(int k=0;k<4;k++)
+            Check(RoutePolicy.Next(choices[i],choices[k])==expected[i,k],$"route {choices[i]} to {choices[k]}");
         var net=new NetworkAudio();
         var f=new float[Aac.Samples];
         var pcm=new short[Aac.Samples];

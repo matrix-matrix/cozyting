@@ -372,7 +372,12 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    // A local choice may require the main screen to start capture. Return to the
+    // controls once the service actually starts, unless the user moved on.
+    private var returnToDeskUntil = 0L
+
     override fun onPause() {
+        returnToDeskUntil = 0L
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(false)
         volumeKeyController.cancel()
         super.onPause()
@@ -384,6 +389,7 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) returnToDeskUntil = 0L
         if (quickChipDragController?.onDispatchTouchEvent(ev) == true) return true
         return super.dispatchTouchEvent(ev)
     }
@@ -428,6 +434,7 @@ class MainActivity : Activity() {
                         routeState=state
                         rememberSelectedSpeakers(ids)
                         renderDevices()
+                        returnToDeskUntil = kotlin.math.abs(linkRequest)
                         startCastTo(ids,true,linkRequest>0)
                     }
                 }
@@ -2582,6 +2589,14 @@ class MainActivity : Activity() {
             return
         }
         if (serviceRunning) {
+            if (returnToDeskUntil != 0L) {
+                val deadline = returnToDeskUntil
+                returnToDeskUntil = 0L
+                if (android.os.SystemClock.elapsedRealtime() < deadline && hasWindowFocus() &&
+                    !isFinishing && !isDestroyed && com.cozyting.app.link.DeskLink.online) {
+                    com.cozyting.app.link.DeskLink.open(this)
+                }
+            }
             wasServiceRunning = true
             castRequested = false
             val activeIps = CastService.activeReceiverIps()

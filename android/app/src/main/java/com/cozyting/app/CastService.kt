@@ -934,6 +934,11 @@ class CastService : Service() {
                     }
                 }
             }
+            "pcOnly", "bothLocal" -> {
+                if (!DeskLink.relay || !DeskLink.canControl) return
+                stopCast(nextOutput = if (action == "pcOnly") "pc" else "local")
+                stopSelf()
+            }
             "yield","remoteYield"->{
                 if(!DeskLink.canControl || DeskLink.relay)return
                 yieldRequested=action=="remoteYield"
@@ -1633,9 +1638,9 @@ class CastService : Service() {
         main.post { targetChangeListener?.invoke() }
     }
 
-    internal fun stopCast(trigger: String = CastStopDiagnostics.SOURCE_UNSPECIFIED) {
+    internal fun stopCast(trigger: String = CastStopDiagnostics.SOURCE_UNSPECIFIED, nextOutput: String = "") {
         if (!running.getAndSet(false)) return
-        if(DeskLink.relay)DeskLink.send(packet("leave"))
+        if(DeskLink.relay)DeskLink.send(packet("leave","next" to nextOutput))
         DeskLink.relay=false
         DeskLink.suspended=false
         DeskLink.recovering=false

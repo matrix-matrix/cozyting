@@ -127,6 +127,7 @@ internal class DeskService:Service(){
     private var unwatch:(()->Unit)?=null
     private fun usingRemoteKeys()=live && DeskLink.pcLive && DeskLink.canControl && !CastService.running.get() &&
         store.remoteKeys && prefs.getBoolean("keys",false)
+    fun hasTemporaryKeys() = keysSession != null
     fun armRemoteKeys(){
         if(!usingRemoteKeys() || !store.volumeKeysOnDemand || keysSession!=null)return
         runCatching {
@@ -306,7 +307,7 @@ internal class DeskService:Service(){
                 sources.put(JSONObject().put("id",it.packageName).put("name",label.take(50)))
             }
         }
-        return packet("state","direct" to direct,"relay" to DeskLink.relay,"suspended" to DeskLink.suspended,
+        return packet("state","routes" to true,"direct" to direct,"relay" to DeskLink.relay,"suspended" to DeskLink.suspended,
             "paused" to CastService.paused,"control" to control,"rooms" to rooms,"sources" to sources,
             "source" to if(!control || !CastService.running.get())"" else if(CastService.activeScopeMode==CaptureScopeMode.SINGLE_APP)CastService.targetLabel.take(64) else "全局媒体",
             "master" to master,"delay" to (stats?.optJSONObject("latency")?.optInt("playback_delay_ms",store.delayMs)?:store.delayMs))
@@ -352,11 +353,11 @@ internal class DeskService:Service(){
         if(!prefs.getBoolean("control",false))return
         val command=msg.optString("op")
         when(command){
-            "invite"->{DeskLink.invite(this,"电脑请求混音，请在协同页面确认");return}
+            "askPhone"->{DeskLink.invite(this,getString(R.string.route_invite_phone));return}
+            "invite","ask"->{DeskLink.invite(this,getString(R.string.route_invite_mix));return}
             "yield"->{DeskLink.castAction?.invoke("remoteYield");return}
             "media"->{media(msg.optString("key"));return}
             "suspend"->{if(DeskLink.relay)DeskLink.castAction?.invoke("suspend");return}
-            "ask"->{DeskLink.invite(this,"电脑请求手机发送声音，请点加入混音");return}
         }
         if(!CastService.running.get())return
         val id=msg.optString("id")
