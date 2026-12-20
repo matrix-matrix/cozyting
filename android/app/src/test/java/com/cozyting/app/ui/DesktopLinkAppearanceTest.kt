@@ -1,0 +1,84 @@
+package com.cozyting.app.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.cozyting.app.MainActivity
+import com.cozyting.app.QuickCastPanelActivity
+import com.cozyting.app.R
+import com.cozyting.app.link.DeskActivity
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DesktopLinkAppearanceTest {
+    @Test fun homeHasSettingsAndGap() = checkEntry(MainActivity::class.java)
+    @Test fun quickPanelHasSettingsAndGap() = checkEntry(QuickCastPanelActivity::class.java)
+
+    private fun <T : Activity> checkEntry(type: Class<T>) {
+        val controller = Robolectric.buildActivity(type, Intent().putExtra("ui_preview", true)).setup()
+        try {
+            val activity = controller.get()
+            val root = activity.findViewById<View>(android.R.id.content)
+            val metrics = activity.resources.displayMetrics
+            fun exact(size: Int) = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
+            root.measure(exact(metrics.widthPixels), exact(metrics.heightPixels))
+            root.layout(0, 0, metrics.widthPixels, metrics.heightPixels)
+            val matches = ArrayList<View>()
+            root.findViewsWithText(matches, activity.getString(R.string.desktop_link_settings),
+                View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            val entry = matches.single() as TextView
+            val parent = entry.parent as LinearLayout
+            val next = (parent.indexOfChild(entry) + 1 until parent.childCount)
+                .map { parent.getChildAt(it) }.first { it.visibility == View.VISIBLE }
+            assertEquals(UiComponents.dp(activity, 12), next.top - entry.bottom)
+            assertEquals(UiComponents.dp(activity, 20), entry.compoundDrawablesRelative[2].bounds.width())
+            assertEquals(entry.compoundPaddingLeft, entry.compoundPaddingRight)
+            assertTrue(entry.height >= UiComponents.dp(activity, 48))
+            assertTrue(entry.performClick())
+            assertEquals(DeskActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test fun linkBackgroundsAndAdaptiveIcons() {
+        val app = RuntimeEnvironment.getApplication()
+        val sheet = Bitmap.createBitmap(528, 256, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet)
+        for ((idx, night) in listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES).withIndex()) {
+            val config = Configuration(app.resources.configuration).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+            }
+            val ctx = app.createConfigurationContext(config)
+            val expected = Color.parseColor(if (idx == 0) "#92DCF5" else "#154981")
+            val background = requireNotNull(ctx.getDrawable(R.drawable.ic_launcher_background))
+            val tile = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+            background.setBounds(0, 0, 64, 64)
+            background.draw(Canvas(tile))
+            assertEquals(expected, tile.getPixel(32, 32))
+            val icon = requireNotNull(ctx.getDrawable(R.mipmap.ic_launcher))
+            icon.setBounds(idx * 272, 0, idx * 272 + 256, 256)
+            icon.draw(canvas)
+            assertEquals(expected, sheet.getPixel(idx * 272 + 128, 14))
+        }
+        val dir = File(System.getProperty("cozyting.uiPreviewDir") ?: "build/ui-previews").apply { mkdirs() }
+        File(dir, "link_icons.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

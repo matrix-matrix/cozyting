@@ -917,7 +917,7 @@ class MainActivity : Activity() {
         }
         topBar.addView(settingsWrap)
         content.addView(topBar)
-        content.addView(UiComponents.tonalButton(this,palette,getString(R.string.desktop_link)){
+        content.addView(UiComponents.desktopLinkButton(this, palette) {
             com.cozyting.app.link.DeskLink.open(this)
         })
 

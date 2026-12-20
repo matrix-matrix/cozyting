@@ -1,8 +1,15 @@
 # 双端协同版变更记录
 
-**2026-12-20 · link-v0.6.2**
+**2026-12-20 · link-v0.6.3**
 
 发布者为 [matrix-matrix](https://github.com/matrix-matrix)。本次从 [JasirVoriya/cozyting 的 a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb) 派生。该提交承接 [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14)，含上游对停止投屏时误报撤销的修复。保留原项目的版权、贡献历史和 [AGPL-3.0-only](../../LICENSE) 许可。
+
+## Android 0.9.14+smart.14.3
+
+- 桌面图标改用浅青蓝或深海蓝背景，保留原版前景图案。圆形和标准自适应图标使用同一套背景资源。
+- 应用首页与通知快捷面板共用同一个「电脑协同」按钮。标签居中，右侧显示 20 dp 齿轮，整行可点，下方与相邻卡片或设备列表间隔 12 dp。
+- 应用 ID 和签名保持不变，可从 [14.2](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.2) 覆盖升级。Windows 继续使用 0.6.1。
+- [查看图标和界面预览](android.md#图标和电脑协同入口)。
 
 ## Android 0.9.14+smart.14.2
 

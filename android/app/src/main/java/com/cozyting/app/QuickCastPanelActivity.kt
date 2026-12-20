@@ -579,7 +579,7 @@ class QuickCastPanelActivity : Activity() {
         }
         deviceHeader.addView(refreshBtn)
         card.addView(deviceHeader)
-        card.addView(UiComponents.tonalButton(this,palette,getString(R.string.desktop_link)){
+        card.addView(UiComponents.desktopLinkButton(this, palette) {
             com.cozyting.app.link.DeskLink.open(this)
         })
 

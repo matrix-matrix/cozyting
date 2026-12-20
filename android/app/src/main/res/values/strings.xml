@@ -689,6 +689,7 @@
     <string name="cast_keys_auto_failed">未能开启音量键辅助，投送会继续。请检查辅助开关。</string>
     <string name="cast_keys_restore_failed">未能恢复音量键辅助，请在窝爱听设置中检查。</string>
     <string name="desktop_link">电脑协同 · 遥控与混音</string>
+    <string name="desktop_link_settings">电脑协同，遥控与混音设置</string>
     <string name="link_notice_desktop">电脑协同</string>
     <string name="link_notice_takeover">手机接管</string>
     <string name="link_notice_disconnect">断开协同</string>

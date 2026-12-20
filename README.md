@@ -4,7 +4,7 @@
 
 这是 [matrix-matrix/cozyting](https://github.com/matrix-matrix/cozyting) 维护的非官方衍生版，基于 [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) 的 [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14)，并包含上游随后合入的 [投屏停止修复 #102](https://github.com/JasirVoriya/cozyting/pull/102)。准确基线为 [`a0e3357`](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb)。感谢原作者和项目贡献者。与小米官方无隶属关系。
 
-[**下载安装包**](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.2) · [首次授权](docs/link/android.md) · [混音与接管](#一起播放) · [常见问题](#常见问题) · [源码构建](docs/link/build.md) · [English](README_EN.md) · [日本語](README_JA.md)
+[**下载安装包**](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3) · [首次授权](docs/link/android.md) · [混音与接管](#一起播放) · [常见问题](#常见问题) · [源码构建](docs/link/build.md) · [English](README_EN.md) · [日本語](README_JA.md)
 
 ![手机声音和电脑全局声音在 Windows 混合，向客厅家庭屏和卧室智能音箱分发同一份立体声](docs/link/signal.svg)
 
@@ -12,9 +12,9 @@
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.6.1 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/CozyTing-Windows-0.6.1-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.9.14+smart.14.2 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/CozyTing-Link-Android-0.9.14-smart14.2-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/CozyTing-Windows-0.6.1-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/CozyTing-Android-smart14.2-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.6.2) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/SHA256SUMS.txt) |
+| Windows | [下载 0.6.1 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Windows-0.6.1-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.9.14+smart.14.3 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Link-Android-0.9.14-smart14.3-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Windows-0.6.1-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Android-smart14.3-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.6.3) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/SHA256SUMS.txt) |
 
 > [!IMPORTANT]
 > **可与原版并存。** 新版桌面名称为「窝爱听 Link」，应用 ID 为 `io.github.matrixmatrix.cozyting.link`。原版与旧协同版使用 `com.cozyting.app`。两个包可以同时安装，无需卸载原版。新包的设置、权限、调试配对和电脑配对相互独立，首次使用请按引导配置。
@@ -23,7 +23,11 @@
 >
 > Windows 安装程序未做商业代码签名。请核对仓库和文件哈希。虚拟声卡驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供，已有 VB-CABLE 时无需重复安装。
 
-[新旧版本并存、迁移与通知控制 →](docs/link/android.md#新旧版本并存)
+**安卓新版外观**　Link 保留原来的小屋和小猫，浅色图标用浅青蓝底，深色图标用深海蓝底。首页与通知快捷面板的「电脑协同」按钮右侧都有齿轮。点按钮或齿轮都能打开协同设置。
+
+<p align="center"><img src="docs/link/link-icons.png" width="264" alt="窝爱听 Link 浅青蓝与深海蓝两款桌面图标"></p>
+
+[查看两处按钮的浅色和深色预览](docs/link/android.md#图标和电脑协同入口) · [新旧版本并存、迁移与通知控制 →](docs/link/android.md#新旧版本并存)
 
 ## 相比上游增加了什么
 

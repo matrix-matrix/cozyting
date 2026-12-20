@@ -1,6 +1,32 @@
 # Android 采集、音量键与首次授权
 
-[返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.2)
+[返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3)
+
+## 图标和电脑协同入口
+
+从 0.9.14+smart.14.3 开始，桌面上带有「Link」字样的图标使用蓝色背景。系统主题图标、单色显示或第三方图标包可能会替换底色。已安装 14.2 的用户直接下载 Link 的新版 APK 覆盖安装即可，原配对和应用设置会保留。
+
+<p align="center"><img src="link-icons.png" width="264" alt="浅青蓝和深海蓝底的小屋图标"></p>
+
+- **应用首页**　顶部「电脑协同 · 遥控与混音」按钮与下面的播放卡片留有间距。
+- **快捷面板**　投送时点常驻通知正文，找到「输出设备」下方的「电脑协同」按钮。按钮与第一行设备之间留有同样的间距。
+- 两处都可点整行或右侧的齿轮，进入同一协同页设置遥控和混音。
+
+<details>
+<summary>查看首页预览 · 深色与浅色</summary>
+
+![电脑协同按钮位于首页播放卡片上方，齿轮位于右侧](link-home.png)
+
+</details>
+
+<details>
+<summary>查看通知快捷面板预览 · 深色与浅色</summary>
+
+![电脑协同按钮与第一行设备之间留有间距](link-panel.png)
+
+</details>
+
+以上预览由 Android 界面测试使用模拟数据生成。实际设备、图标形状和显示内容会随系统及播放状态变化。
 
 ## 新旧版本并存
 

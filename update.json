@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T12:41:35Z",
+  "generated_at": "2026-12-20T13:14:01Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
-      "tag": "link-v0.6.2",
-      "version": "0.9.14+smart.14.2",
+      "tag": "link-v0.6.3",
+      "version": "0.9.14+smart.14.3",
       "prerelease": false,
-      "published_at": "2026-12-20T12:41:35Z",
-      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.2",
-      "notes": "独立应用 ID io.github.matrixmatrix.cozyting.link，可与上游原版同时安装。音频投送与电脑协同共用一张常驻通知。旧包用户从发布页手动安装，首次使用 Link 请分别授权和配对。Windows 0.6.1 无需更新。",
+      "published_at": "2026-12-20T13:14:01Z",
+      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3",
+      "notes": "窝爱听 Link 采用浅青蓝与深海蓝桌面图标底色。主页和通知快捷面板中的电脑协同按钮右侧增加设置齿轮，按钮下方保留 12 dp 间距。已有 Link 可覆盖更新，Windows 0.6.1 无需重装。",
       "android": {
         "min_sdk": 29,
         "assets": [
           {
             "abi": "arm64-v8a",
-            "name": "CozyTing-Link-Android-0.9.14-smart14.2-arm64-v8a.apk",
-            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/CozyTing-Link-Android-0.9.14-smart14.2-arm64-v8a.apk",
+            "name": "CozyTing-Link-Android-0.9.14-smart14.3-arm64-v8a.apk",
+            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/CozyTing-Link-Android-0.9.14-smart14.3-arm64-v8a.apk",
             "size_bytes": 3224664,
-            "sha256": "486b546d08f6418f292a65f7901db29bfe56fb619a79e107c11c1c35a45c5755",
+            "sha256": "347799853d71d061c8c676230e8549528a8a2a53c65ecadc7a97229c3dc5da13",
             "signed": true
           }
         ]

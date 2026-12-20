@@ -1,19 +1,19 @@
-# 构建与校验 · link-v0.6.2
+# 构建与校验 · link-v0.6.3
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.2) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `link-v0.6.2`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `link-v0.6.3`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.2/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.6.3/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.6.1-x64-Setup.exe
-Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.9.14-smart14.2-arm64-v8a.apk
+Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.9.14-smart14.3-arm64-v8a.apk
 ```
 
-Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 56，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
+Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 57，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
 
 ```text
 6E:CA:AA:90:5E:CD:B7:26:12:AC:C8:35:04:70:A7:D0:10:43:79:D8:7B:A4:BF:95:1F:41:0D:9F:CC:27:08:4A
@@ -63,6 +63,6 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 
 ## 版本核对
 
-本次公开构建在编译时使用 Rust 的 `--remap-path-prefix` 移除本机用户目录。Windows 核心测试 103 项通过。另有混音和发现 12 项、配对与传输 8 项、界面布局 1 项、两个模拟接收端 21 项检查通过。Android 单元测试 300 项通过（含 4 项通知合并与服务切换测试），Lint 报告 0 个错误、84 条警告。警告涉及本地化、自定义 TLS 证书校验等。首配请核对指纹，勿在公共网络配对。
+本次公开构建在编译时使用 Rust 的 `--remap-path-prefix` 移除本机用户目录。Windows 核心测试 103 项通过。另有混音和发现 12 项、配对与传输 8 项、界面布局 1 项、两个模拟接收端 21 项检查通过。Android 单元测试 303 项通过（含 4 项通知合并与服务切换测试和 3 项界面测试），Lint 报告 0 个错误、84 条警告。警告涉及本地化、自定义 TLS 证书校验等。首配请核对指纹，勿在公共网络配对。
 
-原有双端混音听感验证使用一台家庭屏 10。此版正式签名 APK 另做了签名、包名、ABI、16 KB 对齐校验，与旧包在同一台手机上并存安装。实机分别核对了只投送、投送和电脑协同同时运行、退出再进入协同以及锁屏的状态。两个前台服务使用同一条常驻通知。
+此版在魅族 22 上覆盖安装，已核对主页和点击投送通知打开的快捷面板。两个齿轮均可进入电脑协同页。原有的无线调试配对、电脑配对和按需设置保留，覆盖安装后已重新加入混音。图标预览使用 Android 测试环境分别渲染浅色与深色自适应图标。

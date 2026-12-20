@@ -227,6 +227,31 @@ object UiComponents {
         setOnClickListener { onClick() }
     }
 
+    /** Both entry points open the same panel. The trailing icon is part of the tap target. */
+    fun desktopLinkButton(
+        context: Context,
+        palette: UiPalette,
+        onClick: () -> Unit,
+    ): TextView = tonalButton(context, palette, context.getString(R.string.desktop_link), onClick = onClick).apply {
+        val size = dp(context, 20)
+        val inset = dp(context, 14)
+        val gear = requireNotNull(context.getDrawable(R.drawable.ic_ui_settings)).mutate().apply {
+            setBounds(0, 0, size, size)
+            setTint(palette.textPrimary)
+        }
+        setCompoundDrawablesRelative(null, null, gear, null)
+        compoundDrawablePadding = dp(context, 8)
+        // Reserve matching space on the leading edge so the label stays centered.
+        setPaddingRelative(inset + size + compoundDrawablePadding, paddingTop, inset, paddingBottom)
+        minimumHeight = dp(context, 48)
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+        contentDescription = context.getString(R.string.desktop_link_settings)
+        layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(context, 12) }
+    }
+
     /** 统一自定义勾选圆形徽章（选中 = 主题蓝实心圆 + 白勾；未选 = 细边框圆环）。 */
     fun checkCircle(context: Context, palette: UiPalette, selected: Boolean, enabled: Boolean = true): FrameLayout {
         val size = dp(context, 22)
