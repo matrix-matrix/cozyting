@@ -4,7 +4,7 @@
 
 这是 [matrix-matrix/cozyting](https://github.com/matrix-matrix/cozyting) 维护的非官方衍生版，基于 [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) 的 [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14)，并包含上游随后合入的 [投屏停止修复 #102](https://github.com/JasirVoriya/cozyting/pull/102)。准确基线为 [`a0e3357`](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb)。感谢原作者和项目贡献者。与小米官方无隶属关系。
 
-[**下载安装包**](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3) · [首次授权](docs/link/android.md) · [混音与接管](#一起播放) · [常见问题](#常见问题) · [源码构建](docs/link/build.md) · [English](README_EN.md) · [日本語](README_JA.md)
+[**下载安装包**](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3) · [**手动与自动授权 · WRITE_SECURE_SETTINGS**](#手动和自动授权) · [混音与接管](#一起播放) · [常见问题](#常见问题) · [源码构建](docs/link/build.md) · [English](README_EN.md) · [日本語](README_JA.md)
 
 ![手机声音和电脑全局声音在 Windows 混合，向客厅家庭屏和卧室智能音箱分发同一份立体声](docs/link/signal.svg)
 
@@ -27,7 +27,7 @@
 
 <p align="center"><img src="docs/link/link-icons.png" width="264" alt="窝爱听 Link 浅青蓝与深海蓝两款桌面图标"></p>
 
-[查看两处按钮的浅色和深色预览](docs/link/android.md#图标和电脑协同入口) · [新旧版本并存、迁移与通知控制 →](docs/link/android.md#新旧版本并存)
+[手动开关、ADB 授权和撤销](#手动和自动授权) · [查看两处按钮的浅色和深色预览](docs/link/android.md#图标和电脑协同入口) · [新旧版本并存、迁移与通知控制 →](docs/link/android.md#新旧版本并存)
 
 ## 相比上游增加了什么
 
@@ -53,7 +53,44 @@
 3. 想投番茄同时在手机听其他声音，可在 Android 13 及以上选择「无感模式 → 单 App 隔离」。先按引导完成本机无线调试配对，再选「番茄免费小说」和「智能」静音策略。需要自动跟随正在播放的应用时，再开启通知使用权。
 4. 在桌面、锁屏或其他应用中按音量键，先试「后台音量键控制音箱」。部分系统优先调手机，可另开「投送音量键辅助」。**侧键调当前音箱组总音量，单个房间用分音量滑块。**
 
-[查看 Android 首次配对、按需授权和撤销方法 →](docs/link/android.md)
+### 手动和自动授权
+
+**只想调音箱音量，可以先走手动路径。** 在 Link 打开「设置 → 投送与系统权限 → 后台音量键控制音箱」。如果桌面、锁屏和阅读页的侧键都能调音箱，到这里就够了。
+
+| 需求 | 手动路径，无需额外 ADB 授权 | 自动路径，需要 `WRITE_SECURE_SETTINGS` |
+| --- | --- | --- |
+| 其他 App 在前台时用侧键控制音箱 | 到手机「设置 → 无障碍 → 已安装的服务」，选择「窝爱听 Link · 投送音量键辅助」并亲自确认。用完可在同处关闭 | 保留「后台音量键控制音箱」。未投送时先关闭「投送音量键辅助（可选）」，再打开「投送时按需开启音量键辅助」。音箱开始播放后临时启用，正常停止后恢复 |
+| 无感模式的无线调试 | 在「开发者选项」手动开关「无线调试」，首次按 App 引导完成本机配对 | 保留开发者选项，先完成无线调试配对，再打开「投送时按需开启无线调试」。连接可信 Wi-Fi 后，从前台主动开始无感投送时按需启用 |
+
+> [!WARNING]
+> **权限范围**　[WRITE_SECURE_SETTINGS](https://developer.android.com/reference/android/Manifest.permission#WRITE_SECURE_SETTINGS) 可读写多项系统安全设置，权限范围大于这两个开关。Link 在这里用它切换无线调试、管理自己的音量键辅助。两项自动功能可分别关闭。只在信任安装包和电脑时授权。仅使用手动路径可跳过下面的命令。
+
+**首次授权（Windows）**　先装「窝爱听 Link」。手机开启开发者选项和 USB 调试，用数据线连接一台可信电脑，在手机确认 USB 调试授权。下载并解压 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)，在含 `adb.exe` 的文件夹打开 PowerShell。只连接一部 USB 手机，依次执行下列命令。
+
+```powershell
+.\adb.exe devices
+.\adb.exe -d shell pm path io.github.matrixmatrix.cozyting.link
+```
+
+看到目标手机状态为 `device`，且第二条命令返回 `package:…/base.apk` 后，执行**授权**。
+
+```powershell
+.\adb.exe -d shell pm grant io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
+```
+
+**验证**　授权命令成功时通常没有输出。运行下方命令，看到 `granted=true` 后重新进入 Link 的「投送与系统权限」，再打开需要的按需选项。完成后可关闭 USB 调试。
+
+```powershell
+.\adb.exe -d shell "dumpsys package io.github.matrixmatrix.cozyting.link | grep 'android.permission.WRITE_SECURE_SETTINGS: granted='"
+```
+
+**撤销**　先正常停止投送，退出遥控，关闭两项按需开关，检查系统中的辅助和无线调试是否已关闭。重新连接已授权的 USB 调试设备，单独执行下方命令，再用上面的验证命令检查。撤销写权限不会替你关闭已经开启的服务。
+
+```powershell
+.\adb.exe -d shell pm revoke io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
+```
+
+只想停止自动开关其中一项时，在 Link 里关闭对应选项即可。撤销系统权限会同时影响两项。部分系统不允许授予此权限，可继续使用手动路径。详见 [首次配对、开关恢复规则和常见报错](docs/link/android.md#自动路径)。
 
 ### Windows 单独投送
 

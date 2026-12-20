@@ -2,6 +2,8 @@
 
 [返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3)
 
+**快捷导航**　[手动路径](#手动路径) · [自动路径与 WRITE_SECURE_SETTINGS](#自动路径) · [撤销权限](#5-撤销权限) · [常见报错](#常见报错)
+
 ## 图标和电脑协同入口
 
 从 0.9.14+smart.14.3 开始，桌面上带有「Link」字样的图标使用蓝色背景。系统主题图标、单色显示或第三方图标包可能会替换底色。已安装 14.2 的用户直接下载 Link 的新版 APK 覆盖安装即可，原配对和应用设置会保留。
@@ -68,45 +70,107 @@
 
 **两个容易混淆的选项**　单应用的「兼容」静音策略只处理选定音源的本机出声问题。采集引擎里的「兼容模式（旧机投屏）」则使用系统投屏授权，固定采集全局媒体。
 
-## 音量键是否需要首次授权
+## 手动路径
 
-**先试普通后台控制。** 打开「设置 → 投送与系统权限 → 后台音量键控制音箱」。系统允许时，桌面、后台和锁屏的音量键即可控制音箱组。部分手机在阅读页或其他应用前台会优先调本机音量，才需要额外的按键辅助。
+**普通后台音量控制**　先打开「设置 → 投送与系统权限 → 后台音量键控制音箱」。开始投送后在桌面、锁屏和阅读页分别按一次音量键。系统能把按键交给 Link 时，无需开启无障碍服务。
 
-| 希望的行为 | 打开方式 | 所需权限 |
+**跨应用音量键辅助**　部分系统在其他 App 前台会优先调手机，按下面的步骤手动启用即可。
+
+1. 手机进入「设置 → 无障碍 → 已安装的服务」或「已下载的应用」。也可在 Link 点「打开系统无障碍设置」。
+2. 选择 **窝爱听 Link · 投送音量键辅助**，阅读系统提示并亲自确认。名称相近的「无线调试自动配对助手」用于首次无线调试配对，请区分这两个服务。
+3. 回到 Link 查看「投送音量键辅助（可选）」的状态。再次投送，在原来会调到本机音量的页面验证。若系统已显示开启但尚未绑定，按提示检查服务。
+4. 不再需要时，到同一个无障碍设置页关闭。手动开启的服务在停止投送后通常仍保持开启，届时按键交还系统。
+
+音量键改变当前投送组的**总音量**，默认每次调整 5 个百分点。分房间微调用对应滑块。无法弹出确认框时侧键遵守高音量保护。仅作为电脑遥控器时，另在「电脑协同 → 授权与连接」启用「遥控电脑时使用手机音量键」。
+
+**无线调试**　使用「无感模式」时，先在开发者选项手动开启无线调试并按引导完成本机配对。Wi-Fi 断开或切换飞行模式后，系统可能关闭它。恢复可信网络后可在开发者选项重新开启。兼容投屏模式无需无线调试。
+
+以上手动操作都不需要通过电脑授予 `WRITE_SECURE_SETTINGS`。
+
+## 自动路径
+
+适合希望从 Link 直接开启音量键辅助，或只在投送时临时开启辅助、无线调试的用户。两项按需开关可以单独选用。
+
+### 授权前要知道什么
+
+- **写入系统安全设置**　[Android 的 WRITE_SECURE_SETTINGS 说明](https://developer.android.com/reference/android/Manifest.permission#WRITE_SECURE_SETTINGS) 将它列为受保护的系统权限。它能读写多项系统安全设置。Link 的相关代码只在开关逻辑中改动[无线调试开关](../../android/app/src/main/java/com/cozyting/app/WirelessDebugControl.kt)及[自己在无障碍服务列表里的条目](../../android/app/src/main/java/com/cozyting/app/cast/VolumeKeyServiceControl.kt)。Android 授权本身范围更大，请仅向信任的安装包授予。
+- **按键过滤**　开启无障碍服务时系统能向该服务提供按键事件。[音量键辅助](../../android/app/src/main/java/com/cozyting/app/cast/VolumeKeyAccessibilityService.kt)仅在需要遥控时处理音量加减，不申请读取窗口内容，不记录或上传按键。系统可能仍要求亲自确认或限制绑定服务。
+- **其他权限独立**　写安全设置权限不替代无线调试的首次配对、Wi-Fi 信任确认、通知使用权、录音或系统投屏授权。无线调试的配对码和电脑协同的配对码各自独立。不要把配对码发给他人。
+
+### 1. 确认设备与包名
+
+先安装 [Link 发布版](https://github.com/matrix-matrix/cozyting/releases/latest)，可用[发布证书指纹](build.md)核对来源。以下命令只给 `io.github.matrixmatrix.cozyting.link` 使用。原版 `com.cozyting.app` 即使已获得授权，也不会把权限转给 Link。
+
+1. 在可信电脑下载并解压 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)。Windows 用户进入包含 `adb.exe` 的目录，在文件夹空白处右键打开终端，选择 PowerShell。
+2. 手机开启「开发者选项 → USB 调试」，用能传数据的 USB 线连接，解锁并确认本次调试请求。确认只有一部目标手机通过 USB 接入。下列命令的 `-d` 只选择 USB 设备，避免同一部手机同时开启无线调试时选错连接。
+3. 执行以下两条命令。设备列表里应有状态为 `device` 的 USB 手机，包名查询应返回以 `package:` 开头、以 `base.apk` 结尾的路径。
+
+```powershell
+.\adb.exe devices
+.\adb.exe -d shell pm path io.github.matrixmatrix.cozyting.link
+```
+
+以下示例使用 Windows PowerShell。macOS 或 Linux 用户在解压目录将 `.\adb.exe` 换成 `./adb`。已把 Platform-Tools 加入 PATH 的用户可直接写 `adb`。参考 [Android 调试桥官方说明](https://developer.android.com/tools/adb)。
+
+### 2. 授予权限
+
+仅在确定需要自动路径时执行。此命令只授予写安全设置权限，不会立即打开无障碍服务或无线调试。
+
+```powershell
+.\adb.exe -d shell pm grant io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
+```
+
+### 3. 验证结果
+
+```powershell
+.\adb.exe -d shell "dumpsys package io.github.matrixmatrix.cozyting.link | grep 'android.permission.WRITE_SECURE_SETTINGS: granted='"
+```
+
+看到 `android.permission.WRITE_SECURE_SETTINGS: granted=true` 后，退出再进入 Link 设置页。授权通常可在同签名覆盖更新后保留，卸载、重装或系统重置时要重新核对。设置完成后可以关闭 USB 调试。
+
+### 4. 打开需要的按需选项
+
+进入 Link 的「设置 → 投送与系统权限」。
+
+| 选项 | 开始前 | 何时生效 |
 | --- | --- | --- |
-| 手动开启辅助 | 系统「无障碍」中选择「窝爱听 Link · 投送音量键辅助」，自行确认 | Android 系统的无障碍服务授权。无需为此额外授予写安全设置权限 |
-| 在 App 内直接开启或按投送状态开关 | 保留「后台音量键控制音箱」，再打开「投送时按需开启音量键辅助」 | 需要下文的 `WRITE_SECURE_SETTINGS`，并且系统允许写入并绑定服务。个别系统还会要求手动确认 |
-| 手机仅作为电脑遥控器，仍想用侧键 | 电脑允许手机遥控，手机打开「电脑协同 → 授权与连接 → 遥控电脑时使用手机音量键」 | 按需辅助可在电脑实际投送时临时启用。关闭此选项仍可用屏幕滑块 |
+| 投送时按需开启音量键辅助 | 开启「后台音量键控制音箱」。如果希望平时关闭辅助，请在未投送时先关掉「投送音量键辅助（可选）」，再开启按需选项 | 下次主动投送且音箱开始播放后尝试临时打开。只想随时手动切换时也可用 App 内的「投送音量键辅助（可选）」 |
+| 投送时按需开启无线调试 | 选择无感模式，保留开发者选项，完成首次无线调试配对，连上可信 Wi-Fi | 主动在前台发起投送时尝试开启。新网络的信任确认仍需自己操作。飞行模式下不会反复强开，兼容投屏模式也不会触发 |
 
-音量键改变当前投送组的**总音量**，默认步进为 5 个百分点。分房间微调用对应音箱的滑块。后台不能弹出高音量确认时会遵守保护上限。系统会把按键事件提供给无障碍服务。该辅助只处理投送期间的音量加减，未申请读取窗口内容，不记录或上传按键。请勿把它与「无线调试配对助手」混淆。
+**建议实测一次**　选项设好后，在未投送时把相应系统开关置为关闭。点家庭屏开始投送，检查相应开关是否开启。点「本机播放」或「停止」结束投送，若仅遥控时也启用了侧键，请一并结束遥控。再查看开关是否恢复。
 
-## 可选的按需开关
+| 投送前与期间的选择 | 正常停止后 |
+| --- | --- |
+| 原来关闭，本次由 Link 临时开启 | 尝试自动关回去 |
+| 原来已开启 | 保持开启 |
+| 投送中手动改过 | 保留手动选择 |
 
-只想手动开启无线调试或辅助服务的用户可以跳过本节。
+暂停播放、切歌、切换音源或增减房间通常不会结束会话。强制结束进程、重启、投送中撤权等情况可能让系统来不及恢复，请手动核对。
 
-> [!WARNING]
-> [WRITE_SECURE_SETTINGS](https://developer.android.com/reference/android/Manifest.permission#WRITE_SECURE_SETTINGS) 是可更改多项系统安全设置的高权限，范围大于这两个开关。仅在信任安装包与电脑、核对签名后自愿授予。厂商可能禁用此操作。拒绝或失败时可继续从系统设置手动控制，不需关闭系统安全保护。
+### 5. 撤销权限
 
-1. 手机开启开发者选项，临时开启 USB 调试，用数据线连接可信电脑并在手机确认这台电脑。电脑准备 [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools)。
-2. 确认只有目标手机连接，运行以下命令。授予的是**当前已安装且包名匹配的应用**。请勿在其他来源的同包名版本上盲目运行。
+1. 先正常停止投送和遥控，关闭两项按需选项。只想停用一项时，关闭对应选项即可。
+2. 在手机的无障碍设置和开发者选项里核对实际状态，关闭不再需要的服务或调试开关。
+3. 需要撤销全部写安全设置能力时，连接已通过 USB 调试授权的可信电脑，执行下面的命令。
 
-```sh
-adb devices
-adb shell pm grant io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
+```powershell
+.\adb.exe -d shell pm revoke io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
 ```
 
-3. 回到窝爱听设置，按需选择两项开关。完成后可以关闭 USB 调试。无线调试的首次配对仍需单独完成，授权不会自动信任新网络。
-   - **投送时按需开启无线调试**　仅在已配对、开发者选项已开、连接 Wi-Fi、使用无感模式，并从前台主动开始投送时尝试。它不会在飞行模式或 Wi-Fi 关闭时反复强开，也不会为兼容模式开启。
-   - **投送时按需开启音量键辅助**　如希望平时关闭，请在没有投送时先关掉手动辅助开关，保留后台控制及按需选项。下次主动投送、接收端开始播放后再临时启用。
-4. 正常停止投送时，App 只尝试关闭本次临时开启的开关。原先已开启或中途手动改动的状态会保留。只暂停、切源、加减房间通常不会结束会话。若被强制结束、重启或中途收回权限，请手动核对系统状态。
+4. 再运行第 3 步的查询命令。结果不应再显示 `granted=true`。部分系统会返回 `granted=false`，部分只省略这一行。若没有输出，请同时确认设备连接和包名无误，并检查 Link 是否重新提示缺少写入权限。随后可关闭 USB 调试。
 
-**撤销授权**　先正常结束投送，关闭两个按需选项，确认系统开关状态，再从已授权的可信电脑运行下方命令。撤销写权限本身不会替你关闭已启用的服务。
+撤销写权限不会自动关闭已启用的无障碍服务、清除配对或关闭无线调试。手动路径仍可使用。
 
-```sh
-adb shell pm revoke io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
-```
+### 常见报错
 
-首次授权通常可在同签名覆盖更新后保留。卸载重装、重置配对、系统撤权或换设备后请重新检查。手机连接本机无线调试与手机连接电脑协同是两套独立配对，**不可互用配对码**。详情可参考 [Android 无线调试说明](https://developer.android.com/tools/adb#wireless-android11-command-line)。
+| 现象 | 处理 |
+| --- | --- |
+| `adb` 无法识别 | 在包含 `adb.exe` 的目录打开 PowerShell，使用 `.\adb.exe` |
+| `unauthorized`、`offline` 或没有设备 | 解锁手机，确认 USB 调试提示，检查数据线和驱动 |
+| 同时连接多部 USB 手机 | 先拔掉其余设备，再用 `-d` 选择唯一的 USB 手机 |
+| `Unknown package` 或未返回安装路径 | 确认装的是独立包名的「窝爱听 Link」，且安装在当前使用的用户空间 |
+| `SecurityException`、`not a changeable permission type` 或授权被拒 | 设备策略可能不允许此授权。使用手动路径即可，无需为此关闭系统安全保护 |
+| 已授权但按需开启无反应 | 重新进入 Link 设置。核对后台音量控制、首次调试配对、Wi-Fi、开发者选项和实际的按需开关。停止当前会话后再主动投送一次 |
 
 ## 平时使用
 

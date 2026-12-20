@@ -20,3 +20,22 @@ The Link launcher now has a blue background. On the home screen and the casting 
 The optional volume-key accessibility service handles volume keys during casting. You can enable it manually in Android settings. On-demand toggling of that service and wireless debugging requires the powerful `WRITE_SECURE_SETTINGS` permission and compatible system behavior. These controls are optional. [Setup and revocation guide in Chinese](docs/link/android.md).
 
 The mix was heard on one real Xiaomi Smart Home Screen 10. Two simulated receivers were used to check group timing and recovery. Only MiPlay-compatible receivers are supported. See [source and changes](docs/link/changes.md) and [AGPL-3.0-only](LICENSE).
+
+## Optional Android permission
+
+**Manual** · Enable background volume controls in Link. If needed, enable the Link volume-key service under Android Accessibility and turn it off there when finished. For seamless capture, pair wireless debugging and toggle it in Developer options. These manual controls need no additional ADB grant.
+
+**Automatic** · Only if you trust the installed APK and this computer, connect one USB-debugging phone and confirm the USB dialog. The commands below use PowerShell in the [Platform-Tools](https://developer.android.com/tools/releases/platform-tools) directory. [WRITE_SECURE_SETTINGS](https://developer.android.com/reference/android/Manifest.permission#WRITE_SECURE_SETTINGS) can change multiple protected system settings. Link uses it to manage its own accessibility service and wireless debugging. It does not replace wireless pairing or user consent.
+
+```powershell
+.\adb.exe -d shell pm grant io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
+.\adb.exe -d shell "dumpsys package io.github.matrixmatrix.cozyting.link | grep 'android.permission.WRITE_SECURE_SETTINGS: granted='"
+```
+
+Check for `granted=true`. In Link, separately enable the on-demand switches you need. For temporary volume keys, start with the accessibility service off and background volume controls on. For wireless debugging, keep Developer options enabled and connect to trusted Wi-Fi.
+
+**Revoke** · End casting and remote control, turn off both automatic switches, and check the services in Android settings. Revoking alone will not turn off active services. Run the following command and repeat the check above.
+
+```powershell
+.\adb.exe -d shell pm revoke io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
+```

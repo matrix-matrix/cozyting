@@ -20,3 +20,22 @@ Link のアイコンは青い背景になりました。ホーム画面と通知
 音量キー補助は Android のユーザー補助設定で手動で有効にできます。この補助機能とワイヤレス デバッグの自動切り替えには、強力な `WRITE_SECURE_SETTINGS` 権限と対応する OS が必要です。[設定と権限の取り消し手順（中国語）](docs/link/android.md) を確認してください。
 
 実機でのミックス再生は Xiaomi Smart Home Screen 10 一台で確認しました。複数台の同期と再接続は二台の模擬受信機で検証しています。[変更点](docs/link/changes.md) · [AGPL-3.0-only](LICENSE)
+
+## Android の任意の権限
+
+**手動**　Link のバックグラウンド音量操作を有効にし、必要なら Android のユーザー補助で Link の音量キー補助を手動でオン・オフします。ワイヤレス デバッグはペア設定後に開発者向けオプションから切り替えます。手動操作には下記の権限は不要です。
+
+**自動**　[WRITE_SECURE_SETTINGS](https://developer.android.com/reference/android/Manifest.permission#WRITE_SECURE_SETTINGS) は、複数のシステム設定を変更できる強い権限です。Link は自分の音量キー補助とワイヤレス デバッグの切り替えに使います。信頼できる APK と PC でのみ設定してください。USB デバッグを許可したスマートフォンを一台だけ接続し、[Platform-Tools](https://developer.android.com/tools/releases/platform-tools) のフォルダで PowerShell を開きます。
+
+```powershell
+.\adb.exe -d shell pm grant io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
+.\adb.exe -d shell "dumpsys package io.github.matrixmatrix.cozyting.link | grep 'android.permission.WRITE_SECURE_SETTINGS: granted='"
+```
+
+`granted=true` を確認し、Link で必要な自動設定を選びます。音量キー補助はキャスト前にオフにし、バックグラウンド音量操作はオンにします。ワイヤレス デバッグには初回のペア設定、開発者向けオプションと Wi-Fi 接続が必要です。
+
+**取り消し**　キャストとリモコンを終了し、二つの自動設定をオフにして、Android 側でも不要なサービスを停止します。取り消しだけでは動作中のサービスは止まりません。次のコマンドを実行し、上記の確認を繰り返します。
+
+```powershell
+.\adb.exe -d shell pm revoke io.github.matrixmatrix.cozyting.link android.permission.WRITE_SECURE_SETTINGS
+```
