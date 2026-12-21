@@ -1,6 +1,14 @@
 # 双端协同版变更记录
 
-## [link-v0.7.7](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.7) · 2026-12-21
+## [v0.7.8](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.8) · 2026-12-21
+
+**Android 0.7.8，配套 Windows 0.7.7**
+
+- Link 的版本标签统一为 v 加版本号，历史发布保留原提交、安装包与源码。历史更新清单和校验文件另存为带 original 的归档。
+- 修复 Android 识别新版标签的问题。仅更新 Windows 时，不把附带的旧 APK 当成 Android 新版本。
+- 已安装 Link 0.7.7 或更早版本的用户请先手动覆盖安装一次。之后可在「设置 → 关于窝爱听 → 检查更新」查看新版本。[安装说明](android.md)
+
+## [v0.7.7](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.7) · 2026-12-21
 
 **Windows 与 Android 0.7.7**
 
@@ -9,7 +17,7 @@
 - Windows 增加标准、均衡、低延迟、极速及自定义档位。双端投送共用电脑的全组缓冲，保留手机直投设置。修正低缓冲下单台延迟补偿的下限。
 - 手机音频抵达时间不稳定时，Windows 会调整混音前的等待时间。切换档位保留排队的语音，新增本地播放统计。[延迟使用说明](../../README.md#延迟怎么选)
 
-## [windows-v0.7.6](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.6) · 2026-12-21
+## [v0.7.6](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.6) · 2026-12-21
 
 **Windows 0.7.6，配套 Android 0.7.4**
 
@@ -17,7 +25,7 @@
 - 只记录安装程序主动禁用的端点。重复升级保留原始记录。取消勾选重新安装，或卸载后恢复。原本已禁用的端点保持禁用。
 - 增加设备识别、重复安装和卸载恢复测试。[安装与卸载说明](../../windows/使用说明.txt)
 
-## [windows-v0.7.5](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.5) · 2026-12-21
+## [v0.7.5](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.5) · 2026-12-21
 
 **Windows 0.7.5，配套 Android 0.7.4**
 
@@ -26,7 +34,7 @@
 - 切回本地、仅手机投送或退出时恢复电脑音量及静音状态。仅手机投送不接管电脑音量。
 - [用 Windows 音量控制音箱](../../README.md#用-windows-音量控制音箱) · [构建与测试](build.md#版本核对)
 
-## [link-v0.7.4](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) · 2026-12-21
+## [v0.7.4](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.4) · 2026-12-21
 
 **Windows 0.7.4 与 Android 0.7.4（63）**
 
@@ -36,7 +44,7 @@
 - Android 11 及以上默认无感模式和全局媒体，Android 10 默认兼容模式。保留手动选择。
 - 项目首页增加浅色和深色手机截图。[查看操作说明](android.md#无感模式与电脑直切)
 
-## [link-v0.7.3](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.3) · 2026-12-21
+## [v0.7.3](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.3) · 2026-12-21
 
 **Android 0.7.3（62）**
 
@@ -45,7 +53,7 @@
 - 关于页和更新检查采用 [matrix-matrix/cozyting](https://github.com/matrix-matrix/cozyting/releases) 的 Link 版本，移除 Android 赞赏入口和支付资源。
 - Windows 保持 0.7.0。[操作说明](android.md#通知栏怎么用)
 
-## [link-v0.7.2](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.2) · 2026-12-21
+## [v0.7.2](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.2) · 2026-12-21
 
 **Android 0.9.14+smart.18（61）**
 
@@ -55,7 +63,7 @@
 - Windows 继续使用 0.7.0。四种播放去向和双栏界面保持不变。[通知操作指南](android.md#通知栏怎么用)
 
 
-## [link-v0.7.1](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.1) · 2026-12-20
+## [v0.7.1](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.1) · 2026-12-20
 
 **Android 0.9.14+smart.17（60）**
 
@@ -64,7 +72,7 @@
 - 断线、重连和交接时核对实际状态。点「重新连接」后记住协同偏好。手机本地快捷通知可以划掉，不需要持续采音。
 - Windows 沿用 0.7.0 的四键主窗口和原安装程序。[通知栏使用指南](android.md#通知栏怎么用)
 
-## [link-v0.7.0](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.0) · 2026-12-20
+## [v0.7.0](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.0) · 2026-12-20
 
 **Windows 0.7.0**
 
@@ -80,7 +88,7 @@
 
 [使用说明](../../README.md#一起播放) · [授权与撤销](android.md#在手机上授权) · [验证范围](build.md#版本核对)
 
-## [link-v0.6.3](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.3) · 2026-12-20
+## [link-v0.6.3](https://github.com/matrix-matrix/cozyting/tree/link-v0.6.3) · 2026-12-20
 
 发布者为 [matrix-matrix](https://github.com/matrix-matrix)。本次从 [JasirVoriya/cozyting 的 a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb) 派生。该提交承接 [v0.9.14](https://github.com/JasirVoriya/cozyting/releases/tag/v0.9.14)，含上游对停止投屏时误报撤销的修复。保留原项目的版权、贡献历史和 [AGPL-3.0-only](../../LICENSE) 许可。
 
@@ -88,7 +96,7 @@
 
 - 桌面图标改用浅青蓝或深海蓝背景，保留原版前景图案。圆形和标准自适应图标使用同一套背景资源。
 - 应用首页与通知快捷面板共用同一个「电脑协同」按钮。标签居中，右侧显示 20 dp 齿轮，整行可点，下方与相邻卡片或设备列表间隔 12 dp。
-- 应用 ID 和签名保持不变，可从 [14.2](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.6.2) 覆盖升级。Windows 继续使用 0.6.1。
+- 应用 ID 和签名保持不变，可从 [14.2](https://github.com/matrix-matrix/cozyting/tree/link-v0.6.2) 覆盖升级。Windows 继续使用 0.6.1。
 - 在主页和 [Android 授权指南](android.md#自动路径) 写明系统手动开关、按需选项、权限范围，以及通过 ADB 授予、验证和撤销权限的命令。
 - [查看图标和界面预览](android.md#图标和电脑协同入口)。
 

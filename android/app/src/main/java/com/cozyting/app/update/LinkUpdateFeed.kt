@@ -8,7 +8,7 @@ import org.json.JSONTokener
  * Older published manifests used the upstream version plus build metadata.
  * The tag identifies the release across both feed formats. */
 internal object LinkUpdateFeed {
-    private val tagPattern = Regex("""link-v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)""")
+    private val tagPattern = Regex("""(?:link-)?v([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)""")
     private val apkPattern = Regex("""CozyTing-Link-Android-[0-9A-Za-z.+-]+-arm64-v8a\.apk""")
     private val checksum = Regex("[0-9a-fA-F]{64}")
     private const val releases = UpdateConfig.PUBLIC_RELEASES_WEB_URL
@@ -22,11 +22,16 @@ internal object LinkUpdateFeed {
             val url = entry.optString(if (github) "html_url" else "release_url")
             if (url != "$releases/tag/$tag") return
             val assets = if (github) entry.optJSONArray("assets") else entry.optJSONObject("android")?.optJSONArray("assets")
+            // Windows-only releases can bundle an older Android installer.
+            // Do not promote a mismatched or absent APK to the Windows version.
+            val expected = "CozyTing-Link-Android-$version-arm64-v8a.apk"
+            val canonical = tag.startsWith("v")
             val apks = JSONArray()
             if (assets != null) for (i in 0 until assets.length()) {
                 val file = assets.optJSONObject(i) ?: continue
                 val name = file.optString("name")
                 if (!apkPattern.matches(name) || name.contains("-debug", true) || name.contains("-unsigned", true)) continue
+                if (canonical && name != expected) continue
                 val download = file.optString(if (github) "browser_download_url" else "download_url")
                 if (download != "$releases/download/$tag/$name") continue
                 val sum = if (github) file.optString("digest").removePrefix("sha256:") else file.optString("sha256")
@@ -35,7 +40,9 @@ internal object LinkUpdateFeed {
                     .put("sha256", sum).put("signed", true)
                     .put("size_bytes", file.optLong(if (github) "size" else "size_bytes", 0)))
             }
-            // An APK without a trusted hash may still be viewed in the release page.
+            // A standard tag is shared across platforms. Only offer a verified
+            // Android build of the same version from the configured fork.
+            if (canonical && apks.length() == 0) return
             val minimum = entry.optJSONObject("android")?.optInt("min_sdk", 29) ?: 29
             items.put(JSONObject().put("tag",tag).put("version",version).put("release_url",url)
                 .put("notes",entry.optString(if (github) "body" else "notes"))

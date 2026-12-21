@@ -8,9 +8,9 @@
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.7 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Windows-0.7.7-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.7 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Link-Android-0.7.7-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Windows-0.7.7-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Android-0.7.7-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.7) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/SHA256SUMS.txt) |
+| Windows | [下载 0.7.7 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Windows-0.7.7-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.8 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Link-Android-0.7.8-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Windows-0.7.7-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Android-0.7.8-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.8) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
 
@@ -146,7 +146,7 @@ Windows 显示的发送端估算是从编码后的音频入队到计划播放的
 
 **在哪里检查更新**
 
-手机打开「设置 → 关于窝爱听 → 检查更新」。应用按 [matrix-matrix/cozyting 的 Link 版本](https://github.com/matrix-matrix/cozyting/releases) 检查更新，下载时验证 APK 的 SHA-256 和签名。
+**Android 0.7.7 及更早的 Link 用户**请先从[最新正式版](https://github.com/matrix-matrix/cozyting/releases/latest)下载一次正式签名 APK，直接覆盖安装。之后可在手机打开「设置 → 关于窝爱听 → 检查更新」。应用按 [matrix-matrix/cozyting 的 Link 版本](https://github.com/matrix-matrix/cozyting/releases) 检查更新，下载时验证 APK 的 SHA-256 和签名。
 
 ## 手动和自动授权
 

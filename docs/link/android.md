@@ -1,6 +1,6 @@
 # Android 采集、音量键与首次授权
 
-[返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.7)
+[返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.8)
 
 **快捷导航**　[手动路径](#手动路径) · [免电脑授权](#在手机上授权) · [USB 备用方法](#通过电脑授权) · [权限范围](#授权前要知道什么) · [撤销权限](#撤销权限) · [常见报错](#常见报错)
 
@@ -50,7 +50,7 @@ Android 11 及以上首次安装默认选择「无感模式」和「全局媒体
 
 ## 检查 Link 版本
 
-打开「设置 → 关于窝爱听 → 检查更新」。版本发布与更新日志指向 [matrix-matrix/cozyting](https://github.com/matrix-matrix/cozyting/releases)。应用优先读取最新公开发行版的更新清单，也可以从仓库的 cozyting-link 分支和 Releases 列表读取。只有 Link 发行标签参与版本比较。下载 APK 后还会校验文件哈希和签名。
+打开「设置 → 关于窝爱听 → 检查更新」。版本发布与更新日志指向 [matrix-matrix/cozyting](https://github.com/matrix-matrix/cozyting/releases)。应用优先读取最新公开发行版的更新清单，也可以从仓库的 cozyting-link 分支和 Releases 列表读取。若当前安装的是 Link 0.7.7 或更早版本，请先从[最新发布页](https://github.com/matrix-matrix/cozyting/releases/latest)下载一次正式签名 APK 并覆盖安装。0.7.8 起识别统一的版本标签（例如 v0.7.8），并核对 Android 安装包版本，跳过只更新了 Windows 的发布。下载 APK 后还会校验文件哈希和签名。
 
 ## 通知栏怎么用
 

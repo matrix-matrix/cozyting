@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T05:27:53Z",
+  "generated_at": "2026-12-21T09:49:57Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
-      "tag": "link-v0.7.7",
-      "version": "0.7.7",
+      "tag": "v0.7.8",
+      "version": "0.7.8",
       "prerelease": false,
-      "published_at": "2026-12-21T05:27:53Z",
-      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.7",
-      "notes": "双端混音短暂断线后会尝试恢复原会话，避免手机自动直投抢占音箱。Windows 增加四档延迟与自适应混音缓冲。建议两端一起更新，听书先选低延迟 250 毫秒。播放不稳时可改用均衡 400 毫秒。",
+      "published_at": "2026-12-21T09:49:57Z",
+      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.8",
+      "notes": "修复 Android 识别统一版本标签的问题。应用会核对标签、安装包版本、下载地址和 SHA-256，跳过仅更新 Windows 的版本。Windows 沿用 0.7.7。",
       "android": {
         "min_sdk": 29,
         "assets": [
           {
             "abi": "arm64-v8a",
-            "name": "CozyTing-Link-Android-0.7.7-arm64-v8a.apk",
-            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Link-Android-0.7.7-arm64-v8a.apk",
+            "name": "CozyTing-Link-Android-0.7.8-arm64-v8a.apk",
+            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Link-Android-0.7.8-arm64-v8a.apk",
             "size_bytes": 2974864,
-            "sha256": "31a5e692c0a67c22ec854ba3e5f20002a2109d8f952d2418d64d55b835c97648",
+            "sha256": "3bb07071afcac0fd672de088b088a6cfca990d11fa8f862ec7c7e25813e9b0a1",
             "signed": true
           }
         ]
