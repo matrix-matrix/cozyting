@@ -117,6 +117,9 @@ internal sealed class Streamer : IDisposable
     volatile Exception? fault;
     volatile Chime? chime;
     volatile float level;
+    // Post-mix mute covers the phone as well as the PC. Never replace
+    // room volume settings with zero or pause the shared stream.
+    public volatile bool OutputMuted;
     int frames,active;
     public int Frames => Volatile.Read(ref frames);
     public int Active => Volatile.Read(ref active);
@@ -175,6 +178,7 @@ internal sealed class Streamer : IDisposable
                     chime?.Read(pcm,0,pcm.Length);
                 }
                 mixer?.Process(pcm);
+                if (OutputMuted) Array.Clear(pcm);
                 float peak=0;
                 for(int k=0;k<pcm.Length;k++){
                     float v=Math.Clamp(pcm[k],-1,1);

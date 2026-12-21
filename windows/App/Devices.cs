@@ -137,6 +137,7 @@ internal sealed class Settings
     public string? Previous {get;set;}
     public string? PreviousConsole {get;set;}
     public bool Routed {get;set;}
+    public VolumeSnapshot? BeforeCast {get;set;}
     public static Settings Load()
     {
         try {
@@ -176,6 +177,15 @@ internal sealed class Settings
     }
     public void Restore()
     {
+        // Also called at startup and by --quit after an interrupted cast.
+        if (BeforeCast is { } saved) {
+            try {
+                using var endpoint = new WindowsLevel(saved.Endpoint);
+                saved.Restore(endpoint);
+            } catch { /* The old audio device may have been unplugged. */ }
+            BeforeCast=null;
+            if (!Routed) Save();
+        }
         if(!Routed) return;
         var available=Devices.Active().Where(x=>!x.IsCable).ToList();
         foreach(var r in Devices.MediaRoles) {

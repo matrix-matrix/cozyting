@@ -1,5 +1,14 @@
 # 双端协同版变更记录
 
+## [windows-v0.7.5](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.5) · 2026-12-21
+
+**Windows 0.7.5，配套 Android 0.7.4**
+
+- 仅电脑投送和双端混音时，Windows 主音量与音箱总控双向联动。启动时保留分房间音量。
+- 系统静音作用于混音后的整路输出，不清空各房间音量。系统调节遵守高音量保护。
+- 切回本地、仅手机投送或退出时恢复电脑音量及静音状态。仅手机投送不接管电脑音量。
+- [用 Windows 音量控制音箱](../../README.md#用-windows-音量控制音箱) · [构建与测试](build.md#版本核对)
+
 ## [link-v0.7.4](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) · 2026-12-21
 
 **Windows 0.7.4 与 Android 0.7.4（63）**

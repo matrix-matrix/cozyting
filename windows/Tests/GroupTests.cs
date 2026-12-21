@@ -90,6 +90,7 @@ internal static class GroupTests
             Apply(null,0,false,false);await Until(()=>a.Volume==0 && b.Volume==0);
             Apply(null,45,false,false);await Until(()=>a.Volume==45 && b.Volume==45);
             Ensure(mixer.Master==45,"master sends exact value to every member");
+            await SystemVolumeCheck.Run(a,b,stream,mixer,Ensure);
             MiPlay.Guard(true,60);
             Ensure(stream.Volume(b.Ip,100,false)==60,"native guard clamp");
             await Until(()=>b.Volume==60);

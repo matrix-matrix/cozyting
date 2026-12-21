@@ -1,4 +1,4 @@
-# CozyTing Windows 0.7.4
+# CozyTing Windows 0.7.5
 
 本地构建基于 JasirVoriya/cozyting 的 a0e3357。Windows 客户端和安装脚本位于 windows 目录。单台设备的延迟补偿需要本地配套的 Rust C ABI 扩展和对应的动态库。主程序图标由 docs/assets/logo.svg 转为多尺寸 ICO。上游代码和本地修改沿用 AGPL-3.0-only。NAudio 的许可见 NAudio-LICENSE.txt。
 
@@ -20,7 +20,7 @@
     dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- --peer
     dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- --mix
 
-协同测试使用独立的临时目录。--peer 覆盖配对码、连接校验、双向状态、立体声数据、重启重连和解除配对。--layout 检查在主窗口并排显示音箱与手机协同，以及窄屏换行和矮屏滚动。--mix 检查四种播放去向的切换、退出混音后的电脑投送、缓冲、音源增益、限幅、自动压低、逐路延迟及手机发现回应。真机联调用Android 0.7.4。先打开手机「电脑协同」页面，再从电脑搜索手机。实际配对需要用户核对指纹及防火墙授权。业务连接使用 TCP 49761，局域网搜索向 UDP 49762 发送请求。
+双接收端测试通过模拟系统音量设备验证接管、系统静音、阈值保护、分房间独立调节及停投还原。模拟测试不会调整真实系统音量。协同测试使用独立的临时目录。--peer 覆盖配对码、连接校验、双向状态、立体声数据、重启重连和解除配对。--layout 检查在主窗口并排显示音箱与手机协同，以及窄屏换行和矮屏滚动。--mix 检查四种播放去向的切换、退出混音后的电脑投送、缓冲、音源增益、限幅、自动压低、逐路延迟及手机发现回应。真机联调用Android 0.7.4。先打开手机「电脑协同」页面，再从电脑搜索手机。实际配对需要用户核对指纹及防火墙授权。业务连接使用 TCP 49761，局域网搜索向 UDP 49762 发送请求。
 
 单台真实设备还可用 --check --silence --timing --to 加已发现的音箱地址，在静音会话内测试补偿 +60 毫秒和恢复 0 毫秒，核对两次 RTSP 应答。
 

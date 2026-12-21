@@ -1,16 +1,18 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.5) · [Build instructions](docs/link/build.md)
 
 Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
-[Windows 0.7.4 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Windows-0.7.4-x64-Setup.exe) · [Android 0.7.4 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/SHA256SUMS.txt)
+[Windows 0.7.5 x64](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Windows-0.7.5-x64-Setup.exe) · [Android 0.7.4 arm64](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/SHA256SUMS.txt)
 
 The Windows installer is unsigned. Verify the file against the published SHA-256 checksum before installing.
 
 Once the PC is online and allows remote control, the phone's **Output devices** section replaces the local playback row with four choices. Select both devices, only the PC, only the phone, or local playback on both. Disconnecting the PC restores the local row. Check for updates under **Settings → About**. Link follows [matrix-matrix/cozyting releases](https://github.com/matrix-matrix/cozyting/releases).
 
 With PC control connected, the Android notification has two switches. Tap **Phone** or **PC** to switch that source between casting and local playback. A blue check means casting. The first line shows playback status, source and receiver. Only the title opens the four-choice panel. The switches work directly in the shade with paired wireless capture. For a new screen-sharing session, tap the title to confirm system consent. Without PC control, the two options are **Cast phone** and **Play locally**. Tap the gear on the home screen or notification panel to open PC settings. [See the phone controls](docs/link/android.md#图标和电脑协同入口).
+
+**Windows volume keys and mute.** While the PC casts alone or mixes both sources, Windows follows the group master without changing existing room levels. Adjusting the Windows master sets all selected speakers to that value. Changing a single room leaves the master alone. Windows mute silences the whole mix and preserves the levels. With protection enabled, use CozyTing to confirm increases above the limit. Switching to phone-only or local playback restores the PC output, volume and mute state.
 
 <p align="center">
   <a href="docs/link/home-day.png"><img src="docs/link/home-day.png" width="285" alt="Android · Light"></a>

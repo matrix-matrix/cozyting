@@ -1,15 +1,15 @@
-# 构建与校验 · link-v0.7.4
+# 构建与校验 · windows-v0.7.5
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.5) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `link-v0.7.4`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `windows-v0.7.5`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.4-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.5-x64-Setup.exe
 Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.4-arm64-v8a.apk
 ```
 
@@ -63,7 +63,7 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 
 ## 版本核对
 
-Windows 和 Android 均按 0.7.4 重新构建。Windows 的 Rust 核心与 Android 复用的本机库均已移除本地用户路径。以下为本版测试结果。
+本次构建 Windows 0.7.5。配套的 Android 0.7.4 APK、Android 源码包和更新清单与 [Link 0.7.4](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) 一致。下表中 Android 部分为该版原有记录。
 
 | 项目 | 结果 |
 | --- | --- |
@@ -71,11 +71,13 @@ Windows 和 Android 均按 0.7.4 重新构建。Windows 的 Rust 核心与 Andro
 | 混音、播放去向和发现 | 44 项通过，覆盖四种去向之间的转换 |
 | 配对与传输 | 8 项通过 |
 | 界面 | 5 项通过，包括双栏、矮屏滚动和窄屏换行 |
-| 两个模拟接收端 | 21 项通过 |
+| 两个模拟接收端与系统音量 | 41 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
 | Android 标准调试版单元测试 | 333 项通过，无失败或跳过 |
 | Android Lint | 0 个错误，84 条警告，包含本地化和证书校验等提示 |
 
-**本版真机验证**　使用一部 Android 16 手机、一台 Windows 电脑和一台智能家庭屏 10。保留配对覆盖升级后，从手机通知控制电脑投送、切回本地、加入混音和退出混音，核对通知栏保持展开、两端的音频服务、虚拟声卡和到家庭屏的连接。
+**Windows 0.7.5 实测**　使用 Windows、虚拟声卡、一台家庭屏 10 和已配对手机。电脑投送时，分别修改系统主音量与应用总控，核对两者双向联动。单独调整房间音量后验证混音静音和取消静音。切到手机直投后，确认电脑本地音量恢复且独立可调。最后恢复双端投送。边界音量和多房间使用模拟接收端验证。
+
+**双端协同既有验证**　使用一部 Android 16 手机、一台 Windows 电脑和一台智能家庭屏 10。保留配对覆盖升级后，从手机通知控制电脑投送、切回本地、加入混音和退出混音，核对通知栏保持展开、两端的音频服务、虚拟声卡和到家庭屏的连接。
 
 手机锁屏且无线调试关闭时，在 Windows 主窗口从仅电脑投送切到仅手机投送，再加入混音。另从各自本地启动双端投送，再交还手机直投。最后切回各自本地，检查按需开启的无线调试及音量键辅助恢复原状，协同连接保留。
 

@@ -8,9 +8,9 @@
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.4 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Windows-0.7.4-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.4 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Windows-0.7.4-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Android-0.7.4-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.4) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/SHA256SUMS.txt) |
+| Windows | [下载 0.7.5 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Windows-0.7.5-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.4 APK](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Windows-0.7.5-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Android-0.7.4-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/windows-v0.7.5) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
 
@@ -72,6 +72,19 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 3. 在电脑主窗口或托盘选择「仅手机投送」或「双端投送」。手机已授权按需开启无线调试时，可以自动开启。兼容模式需要新建投屏会话时，请在手机上确认系统提示。
 
 **遥控范围**　仅在信任的电脑上开启。已配对电脑可在手机锁屏时启动当前音源的投送。选择「双端投送」会把选定的音频发送给电脑，全局媒体可能包含多个应用。切到「各自本地」可以停投并保留配对。要取消电脑的控制权，在手机关闭「允许电脑控制手机播放」。电脑重新连接本身不会发起采音。
+
+### 用 Windows 音量控制音箱
+
+选择「仅电脑投送」或「双端投送」后，Windows 的音量滑块自动对齐窝爱听总音量。连接时保留各房间原有音量。**只有主动调整总音量时，才会把各台音箱调成同一数值。**
+
+| 操作 | 结果 |
+| --- | --- |
+| 调整键盘音量键或 Windows 主音量 | 控制窝爱听总音量及所有已选音箱。高音量保护开启时，跨越阈值会停在阈值。需要更高音量时在窝爱听内确认。 |
+| 在电脑或手机遥控端调整电脑投送的总音量 | Windows 主音量同步更新。单独调某个房间时，主音量不变。 |
+| 按 Windows 静音键 | 暂时静音整个投送，包括混入的手机声音。取消静音后保留各房间的音量。 |
+| 选择「仅手机投送」「各自本地」或退出 | 电脑恢复投送前的本地输出、音量及静音状态。此后系统音量只调电脑。 |
+
+「小米妙播」虚拟声卡与本地播放设备各自保留原音量。使用系统回环时，电脑本身也可能出声，调 Windows 音量会同时影响该播放设备。系统音量合成器里的单个应用音量仍然只调对应的应用。
 
 ### 怎么调声音
 
@@ -144,7 +157,7 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 
 **能用哪些设备？** 接收端需要支持 MiPlay 并允许局域网连接。能连蓝牙或能在米家里看到设备，并不能保证支持妙播。小爱音箱 Play 增强版目前不支持。多房间同步指各房间播同一份节目，不提供左右声道拆分或 5.1 环绕声。
 
-**两端能控制对方的系统音量吗？** 双向遥控主要控制窝爱听的音源比例、投送总音量、分房间音量及播放器。电脑主音量和手机系统媒体音量仍由各自系统管理。切歌、暂停等命令需要播放器支持。
+**两端能控制对方的系统音量吗？** 双向遥控主要控制窝爱听的音源比例、投送总音量、分房间音量及播放器。电脑投送时，Windows 主音量与音箱总控联动。仅手机投送时，电脑系统音量独立。切歌、暂停等命令需要播放器支持。
 
 **只有一路或某个 App 没声音？** 先分别播放，检查混音比例、暂停传输、采集范围，以及播放器是否拿走了音频焦点。受保护内容或主动禁止共享的应用可能无法捕获。只有设备已连接且持续播放的音轨才能被混合。
 

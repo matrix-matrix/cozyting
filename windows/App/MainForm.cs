@@ -185,6 +185,8 @@ internal sealed partial class MainForm : Form
             started=true;
         };
         pulse.Tick+=(_,_)=>Tick();
+        volumeTick.Tick+=(_,_)=>PollSystemVolume();
+        FormClosed+=(_,_)=>{StopSystemVolume();volumeTick.Dispose();};
         FormClosing+=ClosingApp;
         FormClosed+=(_,_)=>{pulse.Stop();CloseLink();tray.Visible=false;tray.Dispose();tips.Dispose();menu.Dispose();pulse.Dispose();};
         ResumeLayout(true);
@@ -229,6 +231,7 @@ internal sealed partial class MainForm : Form
     {
         if(finishing) return;
         if(e.CloseReason==CloseReason.WindowsShutDown){
+            StopSystemVolume();
             try {config.Restore();} catch {}
             return;
         }
@@ -342,7 +345,8 @@ internal sealed partial class MainForm : Form
         try {dialog.ShowDialog(this);}
         finally {timing=null;}
     }
-    void ChangeVolume(string? ip,int target)
+    void ChangeVolume(string? ip,int target) => ApplyVolume(ip,target,fromSystem:false);
+    void ApplyVolume(string? ip,int target,bool fromSystem)
     {
         if(busy || testing || closing || volumeDialog) return;
         var currentSession=session;
@@ -356,6 +360,10 @@ internal sealed partial class MainForm : Form
             } finally {volumeDialog=false;}
         }
         try {
+            if(fromSystem && SystemVolume.SafeTarget(target,mix,config.Protect,config.Threshold)!=target){
+                target=config.Threshold;
+                tray.ShowBalloonTip(2200,"高音量保护","请在窝爱听中确认更高音量。",ToolTipIcon.Info);
+            }
             bool sent=mix.Apply(ip,target,config.Protect,config.Threshold,Confirm,(device,value,confirmed)=>{
                 if(currentSession!=session || closing) throw new InvalidOperationException("投送已结束。");
                 if(session==null || (device!="" && !joined.Contains(device))) return value;
@@ -365,6 +373,10 @@ internal sealed partial class MainForm : Form
             if(ip==null) {
                 config.Master=mix.Master;
                 masterAuthorized=config.Protect && mix.Master>config.Threshold;
+                if(!fromSystem && systemVolume!=null && mix.Master is int value){
+                    try {systemVolume.Mirror(value);UpdateVolumeLabel();}
+                    catch {VolumeLinkFailed();}
+                }
             }
             foreach(var d in Selected.Where(s=>ip==null || s.Id==ip)) {
                 if(!mix.Levels.TryGetValue(d.Id,out var v)) continue;
@@ -443,6 +455,7 @@ internal sealed partial class MainForm : Form
         deviceText.Text=scanning?"正在搜索局域网设备…":lines.Count==0?"未找到可用的妙播设备":
             live?$"正在播放 {playing} / {joined.Count} 台   ·   可随时勾选或移除":$"已选 {Selected.Count} 台   ·   在线 {destinations.Count} 台   ·   可多选";
         route.Text=config.Virtual?cableDevice==null?"未检测到 VB-CABLE，可从设置中查看安装方法。":$"仅音箱出声   ·   {cableDevice.Name.Replace(" (VB-Audio Virtual Cable)","")}":$"当前输出   ·   {current?.Name??"未连接"}";
+        if(live)UpdateVolumeLabel();
         follow.Visible=config.Virtual;
         follow.Enabled=cableDevice!=null && !busy;
         hint.Visible=!config.Virtual;
@@ -529,7 +542,9 @@ internal sealed partial class MainForm : Form
             delayTicks=0;emptyTicks=0;
             lastDevice=dest?.Id;
             ShowStats(report);
+            if(!tone && dest!=null)StartSystemVolume(dest.Id,session);
         } catch(Exception ex) {
+            StopSystemVolume();
             failed=Nice(ex);
             pending??=session;
             session=null;joined.Clear();applied.Clear();reports.Clear();
@@ -557,6 +572,7 @@ internal sealed partial class MainForm : Form
         try { await Task.Run(old.Dispose); }
         catch(Exception ex) {failed=Nice(ex);}
         finally {
+            StopSystemVolume();
             RestoreOutput();busy=false;UpdateUi();
             if(giveBack && link.Online) {
                 link.Send(new{op="handback"});
