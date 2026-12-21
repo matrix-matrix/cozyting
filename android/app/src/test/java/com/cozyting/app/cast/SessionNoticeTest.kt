@@ -187,6 +187,22 @@ class SessionNoticeTest {
         hub.finish(phone)
     }
 
+    @Test fun staleComputerSwitchKeepsLivePhoneLocalAndNeverRetriesThePhoneSwitch() {
+        val previous = RouteControls(true, OutputChoice.PHONE, false, true, true, false, false)
+        val current = previous.copy(selected = OutputChoice.LOCAL)
+        fun action(source: RouteControls, target: OutputChoice) =
+            shadowOf(NoticeRoutes.shortcut(phone, source, target)).savedIntent
+        val pc = action(previous, OutputChoice.BOTH)
+        assertFalse(current.acceptsButton(pc, OutputChoice.BOTH))
+        assertEquals(OutputChoice.PC, current.resolveButton(pc))
+        assertNull(current.copy(selected = OutputChoice.PC).resolveButton(pc))
+        assertNull(current.copy(linked = false).resolveButton(pc))
+        assertNull(current.resolveButton(action(previous, OutputChoice.LOCAL)))
+        assertNull(previous.resolveButton(action(current, OutputChoice.PC)))
+        assertEquals(OutputChoice.LOCAL, current.copy(selected = OutputChoice.PC)
+            .resolveButton(action(previous.copy(selected = OutputChoice.BOTH), OutputChoice.PHONE)))
+    }
+
     @Test fun selectedOfflineButtonAndUnreadyActionsNeverLaunchActivities() {
         val idle = RouteControls(false, OutputChoice.LOCAL, false, false, false, false, false)
         val pending = NoticeRoutes.shortcut(phone, idle, OutputChoice.LOCAL)

@@ -79,6 +79,7 @@ class CastService : Service() {
         const val ACTION_START = "com.cozyting.app.START"
         internal const val EXTRA_DESKTOP_MIX = "user_selected_desktop_mix"
         internal const val EXTRA_REQUEST_WIRELESS_DEBUG = "request_wireless_debug_for_cast"
+        internal const val EXTRA_LINK_REQUEST = "paired_link_request"
         internal const val EXTRA_REQUEST_VOLUME_KEYS = "request_volume_keys_for_cast"
         const val ACTION_STOP = "com.cozyting.app.STOP"
         const val ACTION_VOLUME = "com.cozyting.app.VOLUME"
@@ -395,6 +396,12 @@ class CastService : Service() {
     private fun bg(name: String, f: () -> Unit) = Thread(f, name).start()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val linkRequest = intent?.getIntExtra(EXTRA_LINK_REQUEST, 0) ?: 0
+        if (linkRequest != 0 && (running.get() || DeskLink.service?.routes?.accepts(
+                linkRequest, intent?.getBooleanExtra(EXTRA_DESKTOP_MIX, false) == true) != true)) {
+            if (!running.get()) stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val h = handle
         if(DeskLink.relay && running.get() && intent!=null && relayCommand(intent))return START_NOT_STICKY
         when (intent?.action) {
@@ -703,6 +710,16 @@ class CastService : Service() {
                         stopCast(CastStopDiagnostics.TRIGGER_CAPTURE_START_FAILED)
                         stopSelf()
                     }
+                    return@bg
+                }
+            }
+            if (linkRequest != 0) {
+                if (!running.get() || handle != sessionHandle) return@bg
+                val ready = runCatching { DeskLink.service?.routes?.beforeConnect(linkRequest, mixRequested) }.getOrNull()
+                if (!running.get() || handle != sessionHandle) return@bg
+                if (ready != true) {
+                    stopCast(CastStopDiagnostics.TRIGGER_CONNECT_FAILED)
+                    stopSelf()
                     return@bg
                 }
             }

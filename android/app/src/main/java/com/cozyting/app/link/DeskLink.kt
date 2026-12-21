@@ -57,6 +57,10 @@ internal object DeskLink {
         runCatching{c.startForegroundService(Intent(c,DeskService::class.java))}.onFailure{status="请在前台重新连接"}
     }
     fun send(msg:JSONObject)=service?.send(msg)==true
+    fun setComputer(on: Boolean): Boolean {
+        if (state.optBoolean("directRoutes")) return service?.routes?.setComputer(on) == true
+        return if (on) send(packet("start")) else send(packet("output", "virtual" to false))
+    }
     fun audio(buf:ByteArray,n:Int){
         if(online && relay && !suspended && state.optBoolean("receiving"))service?.audio(buf,n)
     }
@@ -111,6 +115,7 @@ internal object DeskLink {
 }
 
 internal class DeskService:Service(){
+    val routes = LinkedRoutes(this)
     private val main=Handler(Looper.getMainLooper())
     private val prefs by lazy{linkPrefs()}
     private val store by lazy {PrefsCastSettingsStore(this)}
@@ -180,20 +185,21 @@ internal class DeskService:Service(){
         receiving = DeskLink.state.optBoolean("receiving"),
         mixAllowed = DeskLink.canMix && DeskLink.mode != 2,
         busy = DeskLink.state.optBoolean("busy"),
-        pcReady = DeskLink.state.optBoolean("ready", true),
+        pcReady = DeskLink.state.optBoolean("ready", true) || DeskLink.state.optBoolean("canRediscover"),
+        routeStatus = routes.status(),
         roomNames = if (DeskLink.pcLive && DeskLink.canControl) DeskLink.state.rooms()
             .filter { it.optBoolean("on") && it.optString("phase") != "idle" }
             .sortedBy { it.optString("phase") != "streaming" }
             .map { it.optString("name").takeUnless { name -> name == it.optString("id") }.orEmpty() }
         else emptyList(),
     )
-    fun refreshNotice(){
+    fun refreshNotice(force: Boolean = false){
         if (!live) return
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            main.post { refreshNotice() }
+            main.post { refreshNotice(force) }
             return
         }
-        SessionNotice.shared.updateDesktop(this, desktopNotice())
+        SessionNotice.shared.updateDesktop(this, desktopNotice(), force, CastService.running.get())
     }
     fun pair(host:LinkWire.Host,code:String){
         if(DeskLink.paired(this)||!code.matches(Regex("[0-9]{6}")))return
@@ -291,6 +297,7 @@ internal class DeskService:Service(){
         }
     }
     private fun lost(){
+        routes.clear()
         DeskLink.afterRelease=null;DeskLink.invitation=""
         if(DeskLink.relay)DeskLink.castAction?.invoke("lost")
         refreshNotice()
@@ -317,7 +324,7 @@ internal class DeskService:Service(){
                 sources.put(JSONObject().put("id",it.packageName).put("name",label.take(50)))
             }
         }
-        return packet("state","routes" to true,"direct" to direct,"relay" to DeskLink.relay,"suspended" to DeskLink.suspended,
+        return packet("state","routes" to true,"directRoutes" to true,"direct" to direct,"relay" to DeskLink.relay,"suspended" to DeskLink.suspended,
             "paused" to CastService.paused,"control" to control,"rooms" to rooms,"sources" to sources,
             "source" to if(!control || !CastService.running.get())"" else if(CastService.activeScopeMode==CaptureScopeMode.SINGLE_APP)CastService.targetLabel.take(64) else "全局媒体",
             "master" to master,"delay" to (stats?.optJSONObject("latency")?.optInt("playback_delay_ms",store.delayMs)?:store.delayMs))
@@ -326,6 +333,7 @@ internal class DeskService:Service(){
         override fun run(){
             if(!live)return
             if(DeskLink.online){
+                routes.tick()
                 send(localState())
                 if(SystemClock.elapsedRealtime()-maxOf(DeskLink.receivedAt,peerSince)>7000)runCatching{socket?.close()}
             }
@@ -343,7 +351,12 @@ internal class DeskService:Service(){
                 refreshNotice()
                 return
             }
-            "releaseOK"->{val go=DeskLink.afterRelease;DeskLink.afterRelease=null;go?.invoke();return}
+            "choosePhone"->{routes.request(msg);return}
+            "computerResult"->{routes.computerResult(msg);return}
+            "releaseOK"->{
+                if (msg.has("request")) { routes.released(msg.optInt("request")); return }
+                val go=DeskLink.afterRelease;DeskLink.afterRelease=null;go?.invoke();return
+            }
             "idle"->{
                 if(DeskLink.relay)startService(Intent(this,CastService::class.java).setAction(CastService.ACTION_STOP))
                 return

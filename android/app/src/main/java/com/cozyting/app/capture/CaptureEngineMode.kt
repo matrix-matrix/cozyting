@@ -20,18 +20,9 @@ enum class CaptureEngineMode(val id: String, val labelZh: String, val labelRes: 
         fun fromId(raw: String?): CaptureEngineMode =
             entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) } ?: STANDARD
 
-        /**
-         * 按 Android 系统版本自动决定默认采集引擎：
-         * - Android 13+ (API 33+)：原生支持单 App 隔离无感采集与真单 App 本机静音 → 默认 [WIRELESS_DEBUG]；
-         * - Android 10–12 (API 29–32)：API 29 不支持 shell 抓音，API 30–32 仅支持全局 REMOTE_SUBMIX
-         *   （为守住 Fail-Closed 单 App 默认红线，不自动默认全局捕获）→ 默认 [STANDARD]，用户可在设置中显式切换。
-         */
+        /** Wireless debugging is available starting with Android 11. */
         fun defaultForSdkInt(sdkInt: Int): CaptureEngineMode =
-            if (CaptureEngineCapabilities.forSdkInt(sdkInt).supportsShellSingleAppPolicy) {
-                WIRELESS_DEBUG
-            } else {
-                STANDARD
-            }
+            if (CaptureEngineCapabilities.forSdkInt(sdkInt).supportsWirelessDebugEngine) WIRELESS_DEBUG else STANDARD
     }
 }
 

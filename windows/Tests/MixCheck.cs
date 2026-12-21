@@ -10,6 +10,13 @@ internal static class MixCheck
         Console.WriteLine($"PASS {name}");
     }
     public static int Run(){
+        Check(LinkedRoutes.CanRelease(8,8,OutputChoice.Computer,OutputChoice.Phone,true,false),"matching phone release");
+        Check(!LinkedRoutes.CanRelease(8,7,OutputChoice.Computer,OutputChoice.Phone,true,false),"stale release");
+        Check(!LinkedRoutes.CanRelease(0,0,OutputChoice.Computer,OutputChoice.Phone,true,false),"no transaction");
+        Check(!LinkedRoutes.CanRelease(8,8,OutputChoice.Computer,OutputChoice.Both,true,false),"mix never releases PC");
+        Check(!LinkedRoutes.CanRelease(8,8,OutputChoice.Computer,OutputChoice.Phone,false,false),"revoked release");
+        Check(!LinkedRoutes.CanRelease(8,8,OutputChoice.Computer,OutputChoice.Phone,true,true),"busy release");
+        Check(LinkedRoutes.Failure("projection")!=null && LinkedRoutes.Failure("ok")==null,"projection consent feedback");
         Check(RoutePolicy.Current(false,false,false,false)==OutputChoice.Local,"local output");
         Check(RoutePolicy.Current(true,false,false,false)==OutputChoice.Phone,"phone output");
         Check(RoutePolicy.Current(false,false,true,false)==OutputChoice.Computer,"PC output");

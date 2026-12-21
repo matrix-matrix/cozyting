@@ -67,6 +67,19 @@ internal data class RouteControls(
     fun acceptsButton(intent: Intent, target: OutputChoice) =
         matches(intent) && read(intent) == target && keys.any { it.target == target }
 
+    // A delayed PC button must never start phone capture, stop phone audio,
+    // or change the PC a second time. Only rebase it if the phone stopped
+    // while the notification was still showing the previous phone session.
+    fun resolveButton(intent: Intent): OutputChoice? {
+        val desired = read(intent) ?: return null
+        if (acceptsButton(intent, desired)) return desired
+        if (!linked || !intent.getBooleanExtra(EXPECT_PC, false)) return null
+        val previous = OutputChoice.entries.firstOrNull { it.name == intent.getStringExtra(EXPECT_FROM) } ?: return null
+        val current = selected ?: return null
+        if (!previous.phone || current.phone || previous.togglePc() != desired || current.pc == desired.pc) return null
+        return current.togglePc()
+    }
+
     fun matches(intent: Intent) = intent.hasExtra(EXPECT_PC) && intent.getBooleanExtra(EXPECT_PC, false) == linked &&
         selected != null && intent.getStringExtra(EXPECT_FROM) == selected.name
 
@@ -101,7 +114,7 @@ internal data class RouteControls(
             return state(CastService.running.get(), CastService.paused, DeskLink.online, DeskLink.canControl,
                 DeskLink.pcLive, DeskLink.relay, s.optBoolean("receiving"),
                 DeskLink.recovering || (DeskLink.canControl && s.optBoolean("busy")),
-                DeskLink.canMix && DeskLink.mode != 2, s.optBoolean("ready", true))
+                DeskLink.canMix && DeskLink.mode != 2, s.optBoolean("ready", true) || s.optBoolean("canRediscover"))
         }
 
         /** Route changes must come from a live user gesture. A notification start
@@ -125,8 +138,8 @@ internal data class RouteControls(
             fun action(name: String) = DeskLink.castAction?.let { it(name); true } ?: false
             val result = when (from.transitionTo(target)) {
                 OutputChoice.Transition.KEEP -> false
-                OutputChoice.Transition.START_PC -> DeskLink.send(packet("start"))
-                OutputChoice.Transition.STOP_PC -> DeskLink.send(packet("output","virtual" to false))
+                OutputChoice.Transition.START_PC -> DeskLink.setComputer(true)
+                OutputChoice.Transition.STOP_PC -> DeskLink.setComputer(false)
                 OutputChoice.Transition.START_PHONE -> { beginPhone?.invoke(false); true }
                 OutputChoice.Transition.RELEASE_TO_PHONE -> {
                     DeskLink.requestRelease { if (DeskLink.canControl) beginPhone?.invoke(false) }

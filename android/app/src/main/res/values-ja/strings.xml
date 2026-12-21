@@ -763,4 +763,5 @@
     <string name="inline_cast_receiver">通知タイトルをタップしてスピーカーを選んでください。</string>
     <string name="inline_cast_rejected">配信を開始できません。通知タイトルをタップして再試行してください。</string>
     <string name="inline_cast_locked">スマホのロックを解除してから音声を配信してください。</string>
+    <string name="link_control_scope">ペアリング済みの PC から許可した音源やスピーカーを確認し、再生と音量を操作できます。ロック中もワイヤレス方式で配信を開始できます。両方を選ぶとスマホで選択した音声が PC に送られます。</string>
 </resources>

@@ -35,6 +35,8 @@ internal sealed partial class MainForm
         link.Connection+=connected=>OnUi(()=>{
             if(!connected){
                 Phone=null;awaitingYield=false;pendingJoin=false;requestedOutput=null;
+                ClearRemote();
+                routeMessage="";
                 // A phone leaving Wi-Fi must not stop ongoing PC playback.
                 if(feeding){feeding=false;phoneStartedHost=false;}
             }
@@ -94,6 +96,7 @@ internal sealed partial class MainForm
         Share();
     }
     void LinkTick(){
+        RouteTick();
         if(awaitingYield && inviteExpiry<Environment.TickCount64){
             awaitingYield=false;failed="手机未确认交接，已取消电脑接管。";UpdateUi();
         }
@@ -114,7 +117,7 @@ internal sealed partial class MainForm
             volume=reports.GetValueOrDefault(d.Id)?.Volume??config.SavedLevel(d)??config.Master??35,
             phase=reports.GetValueOrDefault(d.Id)?.Phase=="streaming"?"streaming":joined.Contains(d.Id)?"connecting":"idle"
         }).ToArray();
-        link.Send(new{op="state",routes=true,ready=Online,control=set.Control,accept=set.Accept,active=session!=null && !testing,virt=config.Virtual,
+        link.Send(new{op="state",routes=true,directRoutes=true,canRediscover=Selected.Count>0,ready=Online,control=set.Control,accept=set.Accept,active=session!=null && !testing,virt=config.Virtual,
             busy,receiving=feeding,pc=set.Pc,mobile=set.Phone,dpc=set.PcDelay,dmobile=set.PhoneDelay,idle=set.IdleMinutes,
             duck=set.Duck,limit=set.Limit,mode=set.Mode,master=mix.Master??config.Master??35,delay=config.Delay,
             hasPc=mixer.PcPeak>.0003f,hasPhone=mixer.PhonePeak>.0003f,rooms=set.Control?rooms:[]});
@@ -146,6 +149,8 @@ internal sealed partial class MainForm
         try{
             string op=msg.Text("op");
             if(op=="state"){Phone=msg;return;}
+            if(op=="routeResult"){await CompletePhoneRoute(msg.Number("request"),msg.Text("result"));return;}
+            if(op=="chooseComputer"){await SetComputerFromPhone(msg);return;}
             if(op=="forget"){await RevokePeer(false);return;}
             if(op=="leave"){
                 bool finish=RoutePolicy.StopOnLeave(msg.Text("next"),config.Link.Control,phoneStartedHost,feeding,mixer.PcPeak<.0004f);
@@ -155,6 +160,15 @@ internal sealed partial class MainForm
             }
             if(!config.Link.Control || testing){if(op=="join")link.Send(new{op="reject"});return;}
             if(op=="release"){
+                if(msg.ContainsKey("request")){
+                    var idToRelease=msg.Number("request");
+                    if(!LinkedRoutes.CanRelease(phoneRequest,idToRelease,phoneSource,phoneGoal,
+                        config.Link.Control && Phone.Yes("control"),OutputBusy) || session==null || releasedForPhone)return;
+                    releasedForPhone=true;
+                    await ReleaseHost(false);
+                    if(phoneRequest==idToRelease) link.Send(new{op="releaseOK",request=idToRelease});
+                    return;
+                }
                 if(busy)return;
                 requestedOutput=null;
                 await ReleaseHost(false);

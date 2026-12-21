@@ -7,10 +7,10 @@ import org.junit.Test
 
 class CaptureEngineModeTest {
     @Test
-    fun defaultEngineSelectsWirelessDebugOnApi33PlusAndStandardOnApi29To32() {
+    fun newInstallUsesWirelessFromAndroid11() {
         assertEquals(CaptureEngineMode.STANDARD, CaptureEngineMode.defaultForSdkInt(29))
-        assertEquals(CaptureEngineMode.STANDARD, CaptureEngineMode.defaultForSdkInt(30))
-        assertEquals(CaptureEngineMode.STANDARD, CaptureEngineMode.defaultForSdkInt(32))
+        assertEquals(CaptureEngineMode.WIRELESS_DEBUG, CaptureEngineMode.defaultForSdkInt(30))
+        assertEquals(CaptureEngineMode.WIRELESS_DEBUG, CaptureEngineMode.defaultForSdkInt(32))
         assertEquals(CaptureEngineMode.WIRELESS_DEBUG, CaptureEngineMode.defaultForSdkInt(33))
         assertEquals(CaptureEngineMode.WIRELESS_DEBUG, CaptureEngineMode.defaultForSdkInt(34))
         assertEquals(CaptureEngineMode.WIRELESS_DEBUG, CaptureEngineMode.defaultForSdkInt(36))

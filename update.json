@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T22:27:17Z",
+  "generated_at": "2026-12-21T03:21:45Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
-      "tag": "link-v0.7.3",
-      "version": "0.7.3",
+      "tag": "link-v0.7.4",
+      "version": "0.7.4",
       "prerelease": false,
-      "published_at": "2026-12-20T22:27:17Z",
-      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.3",
-      "notes": "首页新增双端投送、仅电脑投送、仅手机投送、各自本地四键。电脑已连接并允许遥控时，四键替代「本机播放」。点通知标题打开控制卡调音量。关于页与更新检测按本仓库的 Link 发布版本显示，移除赞赏入口。",
+      "published_at": "2026-12-21T03:21:45Z",
+      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4",
+      "notes": "已配对且允许双向遥控的电脑可在手机锁屏时直接启动无感投送。双端投送会把所选手机音频发送给电脑。修复通知栏电脑开关偶发无响应。Android 11 及以上默认无感模式与全局媒体，支持手动修改。",
       "android": {
         "min_sdk": 29,
         "assets": [
           {
             "abi": "arm64-v8a",
-            "name": "CozyTing-Link-Android-0.7.3-arm64-v8a.apk",
-            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Link-Android-0.7.3-arm64-v8a.apk",
+            "name": "CozyTing-Link-Android-0.7.4-arm64-v8a.apk",
+            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Link-Android-0.7.4-arm64-v8a.apk",
             "size_bytes": 2974864,
-            "sha256": "0ddb839c6402296c35e5325c03c13446030011546644a87ea1d8d874b2d18483",
+            "sha256": "3880fa20bbc4d6733082b73833cc4f52697bf94b143e2d5c0eb265e041ef8300",
             "signed": true
           }
         ]

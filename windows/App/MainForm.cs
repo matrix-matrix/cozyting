@@ -132,13 +132,13 @@ internal sealed partial class MainForm : Form
         menu.Items.Add("打开窝爱听",null,(_,_)=>ShowApp());
         menu.Items.Add(toggle);toggle.Click+=async(_,_)=>await Toggle();
         menu.Items.Add("手机协同与混音…",null,(_,_)=>OpenLink());
-        var quickMix=new ToolStripMenuItem("邀请手机混音",null,(_,_)=>InvitePhone());
-        var giveBack=new ToolStripMenuItem("交还手机直投",null,(_,_)=>Handback());
+        var quickMix=new ToolStripMenuItem("双端投送",null,async(_,_)=>await ChooseOutput(OutputChoice.Both));
+        var giveBack=new ToolStripMenuItem("仅手机投送",null,async(_,_)=>await ChooseOutput(OutputChoice.Phone));
         var hush=new ToolStripMenuItem("手机出声时压低电脑音量",null,(_,_)=>{config.Link.Duck=!config.Link.Duck;LinkChanged();});
         menu.Items.AddRange(new ToolStripItem[]{quickMix,giveBack,hush});
         menu.Opening+=(_,_)=>{
-            quickMix.Enabled=link.Online && config.Link.Control && config.Link.Accept && !feeding && config.Link.Mode!=2;
-            giveBack.Enabled=feeding && !busy;
+            quickMix.Enabled=AllowOutput(OutputChoice.Both) && OutputNow!=OutputChoice.Both;
+            giveBack.Enabled=AllowOutput(OutputChoice.Phone) && OutputNow!=OutputChoice.Phone;
             hush.Checked=config.Link.Duck;
         };
         menu.Items.Add(new ToolStripSeparator());

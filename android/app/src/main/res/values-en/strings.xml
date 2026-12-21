@@ -763,4 +763,5 @@
     <string name="inline_cast_receiver">Tap the title and select an available speaker.</string>
     <string name="inline_cast_rejected">Casting did not start. Tap the title and try again.</string>
     <string name="inline_cast_locked">Unlock your phone before sharing phone audio.</string>
+    <string name="link_control_scope">The paired PC can view permitted sources and speakers, control playback and volume, and start wireless capture even when locked. Casting both sources sends the selected phone audio to the PC.</string>
 </resources>

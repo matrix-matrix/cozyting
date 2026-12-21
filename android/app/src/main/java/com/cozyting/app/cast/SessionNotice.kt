@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import java.lang.ref.WeakReference
 import com.cozyting.app.CastService
 import com.cozyting.app.QuickCastPanelActivity
@@ -37,6 +38,7 @@ internal class SessionNotice {
         val receiving: Boolean = mixing, val mixAllowed: Boolean = canControl,
         val busy: Boolean = false, val pcReady: Boolean = true,
         val roomNames: List<String> = emptyList(),
+        val routeStatus: String = "",
     )
 
     private var castOwner: WeakReference<Service>? = null
@@ -44,6 +46,28 @@ internal class SessionNotice {
     private var cast: Cast? = null
     private var desk: Desktop? = null
     private var retainLocal = false
+    private var lastStamp = 0L
+    private var nextCheck = 0L
+    private val stampKey = "link.route.revision"
+
+    private fun stamped(notification: Notification): Notification {
+        lastStamp = maxOf(lastStamp + 1, SystemClock.elapsedRealtimeNanos())
+        notification.extras.putLong(stampKey, lastStamp)
+        return notification
+    }
+
+    // SystemUI may restore the old foreground-service card after its owner
+    // detaches. Check its revision, not the audio data, on the existing heartbeat.
+    private fun missingOrReplaced(owner: Service): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (now < nextCheck) return false
+        nextCheck = now + 6000
+        return runCatching {
+            owner.getSystemService(NotificationManager::class.java).activeNotifications
+                .firstOrNull { it.id == ID && it.tag == null }?.notification?.extras
+                ?.getLong(stampKey) != lastStamp
+        }.getOrDefault(false)
+    }
 
     fun keepPhoneShortcut() {
         onMain()
@@ -73,9 +97,15 @@ internal class SessionNotice {
         desk = value
     }
 
-    fun updateDesktop(owner: Service, value: Desktop) {
+    fun updateDesktop(owner: Service, value: Desktop, force: Boolean = false, casting: Boolean? = null) {
         onMain()
-        if (deskOwner?.get() !== owner || desk == value) return
+        if (deskOwner?.get() !== owner) return
+        val ghost = casting == false && cast != null
+        if (ghost) {
+            castOwner = null
+            cast = null
+        }
+        if (!force && !ghost && desk == value && !missingOrReplaced(owner)) return
         desk = value
         refresh(owner)
     }
@@ -98,7 +128,12 @@ internal class SessionNotice {
         val shortcut = retainLocal && survivor == null
         retainLocal = false
         owner.stopForeground(if (survivor == null && !shortcut) Service.STOP_FOREGROUND_REMOVE else Service.STOP_FOREGROUND_DETACH)
-        if (survivor != null) refresh(survivor) else if (shortcut) refresh(owner)
+        if (survivor != null) {
+            refresh(survivor)
+            android.os.Handler(Looper.getMainLooper()).postDelayed({
+                if (deskOwner?.get() === survivor || castOwner?.get() === survivor) refresh(survivor)
+            }, 650)
+        } else if (shortcut) refresh(owner)
     }
 
     private fun onMain() = check(Looper.myLooper() == Looper.getMainLooper())
@@ -108,11 +143,11 @@ internal class SessionNotice {
         owner.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, ctx.getString(R.string.cast_channel_name), NotificationManager.IMPORTANCE_LOW),
         )
-        owner.startForeground(ID, build(owner, cast, desk), type)
+        owner.startForeground(ID, stamped(build(owner, cast, desk)), type)
     }
 
     private fun refresh(owner: Service) {
-        owner.getSystemService(NotificationManager::class.java).notify(ID, build(owner, cast, desk))
+        owner.getSystemService(NotificationManager::class.java).notify(ID, stamped(build(owner, cast, desk)))
     }
 
     internal fun heading(ctx: Context, cast: Cast?, desk: Desktop?): String {
@@ -142,7 +177,7 @@ internal class SessionNotice {
             desk?.pcLive == true, desk?.mixing == true, desk?.receiving == true,
             desk?.busy == true || desk?.recovering == true, desk?.mixAllowed == true, desk?.pcReady != false,
         )
-        val title = heading(ctx, cast, desk)
+        val title = desk?.routeStatus?.takeIf { it.isNotBlank() } ?: heading(ctx, cast, desk)
         val status = when {
             desk?.recovering == true -> ctx.getString(R.string.link_notice_recovering)
             desk?.mixing == true && desk.suspended -> ctx.getString(R.string.link_notice_suspended)

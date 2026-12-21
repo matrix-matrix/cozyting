@@ -763,4 +763,5 @@
     <string name="inline_cast_receiver">请点通知标题，选择在线音箱。</string>
     <string name="inline_cast_rejected">系统未启动投送。请点通知标题后重试。</string>
     <string name="inline_cast_locked">请先解锁，再点通知开关投送手机声音。</string>
+    <string name="link_control_scope">已配对电脑可查看已授权的音源和音箱，控制播放器、音量及投送。电脑选择「仅手机投送」或「双端投送」可直接启动无感采集，锁屏时也生效。双端投送会把手机选定的音源发送给电脑。</string>
 </resources>

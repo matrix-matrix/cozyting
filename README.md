@@ -2,17 +2,28 @@
 
 **手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。
 
-[**下载安装包**](#下载) · [四种播放去向](#一起播放) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
+[**下载安装包**](#下载) · [手机首页](#android-手机首页) · [四种播放去向](#一起播放) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
 
 ## 下载
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.0 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Windows-0.7.0-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.3 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Link-Android-0.7.3-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Windows-0.7.0-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Android-0.7.3-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.3) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/SHA256SUMS.txt) |
+| Windows | [下载 0.7.4 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Windows-0.7.4-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.4 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Windows-0.7.4-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Android-0.7.4-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.4) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
+
+## Android 手机首页
+
+在「输出设备」下选择播放去向。蓝色对勾标出当前选择。上方的总音量控制所有房间，单个音箱卡片里的滑块只调这一台。
+
+<p align="center">
+  <a href="docs/link/home-day.png"><img src="docs/link/home-day.png" width="285" alt="窝爱听 Link 手机首页，浅色模式"></a>
+  <a href="docs/link/home-night.png"><img src="docs/link/home-night.png" width="285" alt="窝爱听 Link 手机首页，深色模式"></a>
+</p>
+
+*点击截图可查看大图。界面由 Android 客户端渲染，书名、房间、设备地址和音量均为示例。*
 
 ## Windows 双栏主界面
 
@@ -41,7 +52,7 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 1. 手机打开「电脑协同 · 遥控与混音」，留在这个页面。电脑在主窗口右侧找到「手机协同」，在下方选择手机。只有一台响应时会自动选中，找不到时可点「搜索手机」或手填手机的 Wi-Fi 地址。
 2. 电脑点「开始配对」。按提示允许指定手机在专用网络回连。核对两端指纹后，将电脑显示的 6 位临时码输入手机。如果手机地址变化，可在电脑上点「搜索手机 → 更新地址」。
 3. 电脑勾选「允许手机遥控电脑」和「允许接收手机声音」，手机按需开启「允许电脑控制手机播放」。在电脑左侧勾选在线音箱，手机也要能发现目标音箱。只用手机遥控电脑时无需采集手机声音。
-4. 在手机首页的「输出设备」下或 Windows 主窗口右栏，选择一种播放去向。电脑在线并允许遥控时，首页四键替换「本机播放」。断开后恢复「本机播放」。电脑发出需要新增手机采音或发送手机声音的邀请时，**在手机的「电脑协同」里点相同选项确认**。以两端实际显示的对勾为准。
+4. 在手机首页的「输出设备」下或 Windows 主窗口右栏，选择一种播放去向。电脑在线并允许遥控时，首页四键替换「本机播放」。断开后恢复「本机播放」。无感模式已配对时，可从电脑直接切换到「仅手机投送」或「双端投送」。锁屏也可以切换。蓝色对勾表示当前去向。
 
 | 播放去向 | 手机选定音源 | 电脑全局声音 | 适合的场景 |
 | --- | --- | --- | --- |
@@ -53,6 +64,14 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 「本地」沿用各端当前播放设备，可能是耳机。切换只改变声音去向，播放器仍需自行播放。Windows 用系统回环时，电脑可能同时出声。希望投送时电脑扬声器安静，可使用虚拟声卡。手机端是否同时出声也取决于本机播放和静音设置。
 
 「双端投送」选不了时，检查是否允许电脑接收手机声音，并退出「独占播放」。下拉菜单中的智能协商、混音优先、独占播放和每次询问用于处理投送冲突。手机失去电脑连接时会尝试恢复直投，前提是手机仍能采音并访问音箱。交接重连可能短暂停顿。
+
+### 从电脑直接切换手机投送
+
+1. 手机在「设置」完成无感模式配对，选好音源。首次安装默认使用**无感模式和全局媒体**。Android 10 使用兼容模式。
+2. 手机「电脑协同」打开「允许电脑控制手机播放」，电脑打开「允许手机遥控电脑」。需要混音时，在电脑勾选「允许接收手机声音」并退出独占播放。
+3. 在电脑主窗口或托盘选择「仅手机投送」或「双端投送」。手机已授权按需开启无线调试时，可以自动开启。兼容模式需要新建投屏会话时，请在手机上确认系统提示。
+
+**遥控范围**　仅在信任的电脑上开启。已配对电脑可在手机锁屏时启动当前音源的投送。选择「双端投送」会把选定的音频发送给电脑，全局媒体可能包含多个应用。切到「各自本地」可以停投并保留配对。要取消电脑的控制权，在手机关闭「允许电脑控制手机播放」。电脑重新连接本身不会发起采音。
 
 ### 怎么调声音
 
@@ -77,7 +96,7 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 ### 手机直接投送
 
 1. 手机与音箱接入同一局域网，确认音箱支持妙播。在「窝爱听 Link」里选择采集方式，再在「输出设备」勾选家庭屏或音箱。
-2. 想先试声音，可选「兼容模式 → 全局媒体」，按系统提示确认共享。需要跨应用时，若系统提供范围选择，选「整个屏幕」。此模式通过系统投屏授权采集播放音频，无需无线调试。
+2. Android 11 及以上首次安装默认使用「无感模式 → 全局媒体」。想先试声音，也可选「兼容模式 → 全局媒体」，按系统提示确认共享。需要跨应用时，若系统提供范围选择，选「整个屏幕」。此模式通过系统投屏授权采集播放音频，无需无线调试。
 3. 想投番茄同时在手机听其他声音，可在 Android 13 及以上选择「无感模式 → 单 App 隔离」。先按引导完成本机无线调试配对，再选「番茄免费小说」和「智能」静音策略。需要自动跟随正在播放的应用时，再开启通知使用权。
 4. 在桌面、锁屏或其他应用中按音量键，先试「后台音量键控制音箱」。部分系统优先调手机，可另开「投送音量键辅助」。**侧键调当前音箱组总音量，单个房间用分音量滑块。**
 

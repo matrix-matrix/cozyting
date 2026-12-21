@@ -121,10 +121,7 @@ class PrefsCastSettingsStore(context: Context) {
         get() = prefs.getInt(KEY_AUTH_MODE, 0).coerceIn(0, 2)
         set(value) = prefs.edit().putInt(KEY_AUTH_MODE, value.coerceIn(0, 2)).apply()
 
-    /**
-     * Android 采集引擎模式：未手动设置时按系统版本自动选择默认模式
-     * （Android 13+ 默认无感模式；Android 10–12 默认标准投屏模式）。
-     */
+    /** Explicit selections always take precedence over first-run defaults. */
     var captureEngineMode: CaptureEngineMode
         get() {
             val raw = prefs.getString(KEY_CAPTURE_ENGINE, null)
@@ -138,7 +135,9 @@ class PrefsCastSettingsStore(context: Context) {
 
     // Projection is a global-only engine. Keep the wireless preference independent.
     var captureScopeMode: CaptureScopeMode
-        get() = CaptureScopeMode.forEngine(captureEngineMode, prefs.getString(KEY_CAPTURE_SCOPE, null))
+        get() = CaptureScopeMode.forEngine(
+            captureEngineMode, prefs.getString(KEY_CAPTURE_SCOPE, CaptureScopeMode.GLOBAL_MEDIA.id),
+        )
         set(value) {
             if (captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG)
                 prefs.edit().putString(KEY_CAPTURE_SCOPE, value.id).apply()

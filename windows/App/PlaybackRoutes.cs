@@ -39,7 +39,7 @@ internal sealed partial class MainForm {
         RoutePolicy.Current(Phone.Yes("direct"),Phone.Yes("relay"),session!=null && !testing,feeding) : null;
     internal bool OutputBusy => busy || scanning || testing || closing || pendingJoin || awaitingYield || suspending;
     internal bool AllowOutput(OutputChoice value) {
-        if (!link.Online || Phone==null || OutputBusy || OutputNow==null) return false;
+        if (!link.Online || Phone==null || OutputBusy || OutputNow==null || phoneRequest!=0) return false;
         if (value==OutputNow) return true;
         var action=RoutePolicy.Next(OutputNow.Value,value);
         return action switch {
@@ -53,6 +53,8 @@ internal sealed partial class MainForm {
     internal string OutputHint {
         get {
             if(!link.Online || Phone==null) return "请先连接已配对的手机";
+            if(phoneRequest!=0) return phoneGoal==OutputChoice.Both?"正在连接手机混音…":"正在切换到手机投送…";
+            if(routeMessage!="" && Environment.TickCount64 < messageUntil) return routeMessage;
             if(OutputBusy || OutputNow==null) return "正在同步播放状态…";
             if(requestedOutput==OutputNow || Environment.TickCount64>outputDeadline) requestedOutput=null;
             if(requestedOutput!=null) return "请在手机「电脑协同」确认播放去向";
@@ -64,6 +66,7 @@ internal sealed partial class MainForm {
     internal async Task ChooseOutput(OutputChoice choice) {
         if(!AllowOutput(choice) || OutputNow is not OutputChoice current)return;
         var next=RoutePolicy.Next(current,choice);
+        routeMessage="";
         requestedOutput=null;
         if(next is RouteStep.StartComputer or RouteStep.YieldComputer && !Online) {
             MessageBox.Show(this,"请先在电脑主页勾选在线的音箱。","播放去向");return;
@@ -71,7 +74,11 @@ internal sealed partial class MainForm {
         switch(next) {
             case RouteStep.InviteMix:
             case RouteStep.InvitePhone:
-                // No remote start of Android capture. The user must choose it on the phone.
+                if (Phone.Yes("directRoutes")) {
+                    StartPhoneRoute(current, choice);
+                    break;
+                }
+                // Older peers only handle invitations.
                 if(link.Send(new{op=next==RouteStep.InviteMix?"invite":"askPhone"})){
                     requestedOutput=choice;outputDeadline=Environment.TickCount64+30000;
                     tray.ShowBalloonTip(3000,"播放去向","请在手机的「电脑协同」里确认投送。",ToolTipIcon.Info);

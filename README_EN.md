@@ -1,10 +1,10 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.3) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) · [Build instructions](docs/link/build.md)
 
 Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
-[Windows 0.7.0 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Windows-0.7.0-x64-Setup.exe) · [Android 0.7.3 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/CozyTing-Link-Android-0.7.3-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.3/SHA256SUMS.txt)
+[Windows 0.7.4 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Windows-0.7.4-x64-Setup.exe) · [Android 0.7.4 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.4/SHA256SUMS.txt)
 
 The Windows installer is unsigned. Verify the file against the published SHA-256 checksum before installing.
 
@@ -12,11 +12,18 @@ Once the PC is online and allows remote control, the phone's **Output devices** 
 
 With PC control connected, the Android notification has two switches. Tap **Phone** or **PC** to switch that source between casting and local playback. A blue check means casting. The first line shows playback status, source and receiver. Only the title opens the four-choice panel. The switches work directly in the shade with paired wireless capture. For a new screen-sharing session, tap the title to confirm system consent. Without PC control, the two options are **Cast phone** and **Play locally**. Tap the gear on the home screen or notification panel to open PC settings. [See the phone controls](docs/link/android.md#图标和电脑协同入口).
 
+<p align="center">
+  <a href="docs/link/home-day.png"><img src="docs/link/home-day.png" width="285" alt="Android · Light"></a>
+  <a href="docs/link/home-night.png"><img src="docs/link/home-night.png" width="285" alt="Android · Dark"></a>
+</p>
+
+*Light and dark Android home screens with sample speakers and playback information.*
+
 ## Getting started
 
 1. Connect your computer, phone and MiPlay receivers to the same trusted home network. Windows 10 version 2004 or later requires [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0). Choose system loopback, or install [VB-CABLE](https://vb-audio.com/Cable/) separately for the virtual output.
-2. On Android 10 or later, use global playback capture with system consent. Android 11 and later can use a paired wireless debugging helper. Single-app isolation requires Android 13 or later. This fork recognizes the Google Play edition of Fanqie Reader and can recover audio tracks that were already playing at switch time.
-3. Open 电脑协同 on your phone. In the Windows main window, find 手机协同 on the right, or scroll down on narrow displays. Check the certificate fingerprint on both devices before entering the temporary code on the phone. Remote control and audio reception have separate permissions. Select a receiver on the left. Choose **Mix both** on the phone to send its selected source to Windows. When Windows invites the phone to send audio, confirm on the phone.
+2. On Android 10 or later, use global playback capture with system consent. On Android 11 and later the defaults are wireless capture and global media. Complete wireless pairing before casting. Global media can include sounds from multiple apps. Single-app isolation requires Android 13 or later. This fork recognizes the Google Play edition of Fanqie Reader and can recover audio tracks that were already playing at switch time.
+3. Open 电脑协同 on your phone. In the Windows main window, find 手机协同 on the right, or scroll down on narrow displays. Check the certificate fingerprint on both devices before entering the temporary code on the phone. Remote control and audio reception have separate permissions. Select a receiver on the left. Enable control in both directions on trusted devices. The PC can then start **Phone only** or **Mix both**, even when the phone is locked. Mixing sends the selected phone audio to the PC and requires permission to receive it. Turn off computer control on the phone to prevent remote starts.
 4. Windows mixes both sources and sends one stereo program to the selected rooms. Adjust source levels independently. Setting the master volume overwrites the level in every selected room. Use per-room delay for speakers that play early. Use **PC only** to play the phone locally, **Phone only** to let the phone cast directly, or **Both local** to stop casting and keep the devices paired. System loopback may also play on the PC.
 
 [![Windows controls for rooms and volume on the left, phone and mix controls on the right](docs/link/windows-rooms.png)](docs/link/windows-rooms.png)

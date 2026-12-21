@@ -242,7 +242,7 @@ class DeskActivity:Activity() {
             toggle(privacy,"允许电脑控制手机播放",prefs.getBoolean("control",false)){
                 prefs.edit().putBoolean("control",it).apply()
             }
-            label(privacy,"允许电脑查看已授权音源与设备，控制播放器、音量及已有投送。手机声音仅在你选择混音后发送。",12f)
+            label(privacy,getString(R.string.link_control_scope),12f)
             if(DeskLink.online){
                 toggle(privacy,"遥控电脑时使用手机音量键",prefs.getBoolean("keys",false)){
                     prefs.edit().putBoolean("keys",it).apply()

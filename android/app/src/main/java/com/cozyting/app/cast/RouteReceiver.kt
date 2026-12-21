@@ -12,23 +12,30 @@ import com.cozyting.app.ui.AppLocaleManager
 import com.cozyting.app.R
 import com.cozyting.app.link.OutputChoice
 import com.cozyting.app.link.RouteControls
+import com.cozyting.app.link.DeskLink
 
 /** Only immutable, explicit notification PendingIntents enter here. No activity
  * is started: consent/setup, if required, remains an explicit tap on the title. */
 class RouteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val target = RouteControls.read(intent) ?: return
+        if (intent.action != RouteControls.ACTION) return
         val state = RouteControls.live()
-        if (!state.acceptsButton(intent, target) || target == state.selected) return
         fun message(id: Int) = Toast.makeText(context, AppLocaleManager.localizedContext(context).getString(id),
             Toast.LENGTH_SHORT).show()
+        val target = state.resolveButton(intent)
+        if (target == null || !state.matches(intent)) DeskLink.service?.refreshNotice(force = true)
+        if (target == null) {
+            message(if (state.busy) R.string.route_wait else R.string.notice_route_changed)
+            return
+        }
+        if (target == state.selected) return
         if ((state.startsPhone(target) || target == OutputChoice.BOTH) &&
             context.getSystemService(KeyguardManager::class.java).isDeviceLocked) {
             message(R.string.inline_cast_locked)
             return
         }
         try {
-            RouteControls.choose(context, target, expected = intent, keepShortcut = true) { mix ->
+            RouteControls.choose(context, target, keepShortcut = true) { mix ->
                 InlineCast.start(context.applicationContext, state, mix)?.let { message(it) }
             }
         } catch (_: IllegalStateException) {

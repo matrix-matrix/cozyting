@@ -61,12 +61,12 @@ internal object InlineCast {
         return destination(known, saved, pcRooms)
     }
 
-    fun start(ctx: Context, controls: RouteControls, mix: Boolean): Int? {
+    fun start(ctx: Context, controls: RouteControls, mix: Boolean, remoteRequest: Int = 0): Int? {
         if (CastService.running.get() || controls.linked != DeskLink.canControl ||
             (mix && (!DeskLink.canMix || DeskLink.mode == 2))) return R.string.notice_route_changed
         val settings = PrefsCastSettingsStore(ctx)
         val silent = settings.sourceMode == "silent"
-        if (silent && mix) return R.string.inline_cast_setup
+        if (silent && (mix || remoteRequest != 0)) return R.string.inline_cast_setup
         if (!silent && settings.captureEngineMode != CaptureEngineMode.WIRELESS_DEBUG)
             return R.string.inline_cast_permission
 
@@ -95,6 +95,7 @@ internal object InlineCast {
         val levels = settings.loadSpeakerVolumes().mapValues { safe(it.value) }
         val request = CastStartRequest.create(ctx, settings, ids, engine, scope, mix, master, levels, false)
             .putExtra(CastService.EXTRA_SOURCE, if (silent) "silent" else "app")
+        if (remoteRequest != 0) request.putExtra(CastService.EXTRA_LINK_REQUEST, remoteRequest)
         if (target != null) {
             request.putExtra(CastService.EXTRA_TARGET_PACKAGE, target.packageName)
                 .putExtra(CastService.EXTRA_TARGET_LABEL, target.label)
