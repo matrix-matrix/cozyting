@@ -1,4 +1,4 @@
-# CozyTing Windows 0.7.7
+# CozyTing Windows 0.7.9
 
 本地构建基于 JasirVoriya/cozyting 的 a0e3357。Windows 客户端和安装脚本位于 windows 目录。单台设备的延迟补偿需要本地配套的 Rust C ABI 扩展和对应的动态库。主程序图标由 docs/assets/logo.svg 转为多尺寸 ICO。上游代码和本地修改沿用 AGPL-3.0-only。NAudio 的许可见 NAudio-LICENSE.txt。
 
@@ -23,7 +23,7 @@
 
 --cable 用模拟播放端点验证原先已禁用、重复安装、恢复失败、设备标识变化及同名设备等情况，不修改系统音频配置。安装任务 hide16 默认勾选。安装程序使用 Windows 音频策略接口单独更改 CABLE In 16ch 的可见状态，并在修改前记录端点标识。恢复时要求设备标识、驱动、名称和播放方向都与目标匹配。
 
-双接收端测试通过模拟系统音量设备验证接管、系统静音、阈值保护、分房间独立调节及停投还原。模拟测试不会调整真实系统音量。协同测试使用独立的临时目录。--peer 覆盖配对码、连接校验、双向状态、立体声数据、重启重连和解除配对。--layout 检查在主窗口并排显示音箱与手机协同，以及窄屏换行和矮屏滚动。--mix 检查四种播放去向的切换、退出混音后的电脑投送、断线重入、接管提示、手机缓冲自适应、音源增益、限幅、自动压低、逐路延迟及手机发现回应。真机联调用 Android 0.7.7。先打开手机「电脑协同」页面，再从电脑搜索手机。实际配对需要用户核对指纹及防火墙授权。业务连接使用 TCP 49761，局域网搜索向 UDP 49762 发送请求。
+双接收端测试通过模拟系统音量设备验证接管、系统静音、阈值保护、分房间独立调节及停投还原。模拟测试不会调整真实系统音量。协同测试使用独立的临时目录。--peer 覆盖配对码、连接校验、双向状态、立体声数据、重启重连和解除配对。--layout 检查在主窗口并排显示音箱与手机协同，以及窄屏换行和矮屏滚动。--mix 检查四种播放去向的切换、退出混音后的电脑投送、断线重入、接管提示、手机缓冲自适应、音源增益、限幅、自动压低、逐路延迟及手机发现回应。配套 Android 0.7.8。先打开手机「电脑协同」页面，再从电脑搜索手机。实际配对需要用户核对指纹及防火墙授权。业务连接使用 TCP 49761，局域网搜索向 UDP 49762 发送请求。
 
 单台真实设备还可用 --check --silence --timing --to 加已发现的音箱地址，在静音会话内测试补偿 +60 毫秒和恢复 0 毫秒，核对两次 RTSP 应答。
 
@@ -34,3 +34,18 @@
     .\CozyTing.exe --check --route --cable --to <发现的家庭屏局域网IPv4地址>
 
 最后一条会真实切换默认媒体输出并通过局域网播放两组提示音。先停止其他投送。结束时核对音频帧数、计时请求、心跳与重连次数，并检查默认输出已恢复。独立复测时，由另一进程播放到系统默认设备，验证 Win + Ctrl + V 切换虚拟声卡后自动投送、切回后自动停止。通过已安装的应用卸载，确认应用文件、注册项、快捷方式与用户配置的清理。共享驱动需用户确认后在原厂维护工具中单独移除。
+
+## Windows 手动更新
+
+运行下列第一条命令执行本地测试。第二条读取正式版更新清单并从公开 GitHub 下载包进行校验，不会运行安装器。加上本地清单路径和安装包路径可改为离线验证。
+
+    dotnet run --project .\windows\Tests\GroupTests.csproj -c Release -- --update
+    dotnet run --project .\windows\Tests\GroupTests.csproj -c Release -- --verify-release
+
+稳定版清单的顶层 `windows` 对象独立于 Android 的 `channels.stable`。Windows 只在用户打开「检查更新」时请求 GitHub 最新发行版的 `update.json`，网络不可用或缺少 Windows 记录时尝试 `cozyting-link` 分支的清单。只发布 Android 时，原样保留上次的 Windows 记录及其下载链接。仅发布 Windows 时，同样保留 Android 原有标签、版本和下载链接。
+
+新 Windows 安装包编译完成后，先用 PowerShell 7.5 及以上执行签名脚本。发布专用的 P-256 密钥由签名用户在本机用 Windows DPAPI 保护。签名覆盖目标仓库、标签、平台、版本、文件名、下载地址、字节数、哈希和更新说明。客户端只内置公钥，校验采用 ECDSA/SHA-256。此签名用于应用内更新清单，安装包没有商业 Authenticode 证书。发布密钥不随源码分发。
+
+    .\windows\New-WindowsUpdate.ps1 -Installer .\.local\setup\CozyTing-Windows-0.7.9-x64-Setup.exe -Manifest .\update.json -SigningKey $keyPath -Notes 'Windows 手动检查更新'
+
+发布时将相同的清单放到仓库根目录和 Release 附件，重新生成 SHA256SUMS.txt。发布新 Windows 二进制时必须使用更高的三段版本号。其他 Fork 需改为自己的仓库标识、公钥和签名密钥。

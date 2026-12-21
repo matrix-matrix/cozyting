@@ -187,6 +187,7 @@ internal sealed partial class MainForm : Form
             } catch(Exception ex) { MessageBox.Show(this,ex.Message,"虚拟声卡"); }
         });
         menu.Items.Add("管理虚拟声卡…",null,(_,_)=>Maintenance.Driver(false));
+        menu.Items.Add("检查更新…",null,(_,_)=>CheckWindowsUpdate());
         menu.Items.Add("使用说明",null,(_,_)=>Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"使用说明.txt")) {UseShellExecute=true}));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出窝爱听",null,(_,_)=>ExitApp());
@@ -194,6 +195,7 @@ internal sealed partial class MainForm : Form
         DpiChanged+=(_,e)=>BeginInvoke((Action)(()=>FitWorkspace(Screen.FromRectangle(e.SuggestedRectangle).WorkingArea)));
         Shown+=async(_,_)=>{
             if(hidden) Hide();
+            WindowsUpdates.CleanDownloads();
             InitializeLink();
             linkView.Start();
             config.Restore();

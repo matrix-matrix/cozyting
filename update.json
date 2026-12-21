@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T09:49:57Z",
+  "generated_at": "2026-12-21T10:09:55Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
@@ -24,5 +24,16 @@
         ]
       }
     }
+  },
+  "windows": {
+    "version": "0.7.9",
+    "tag": "v0.7.9",
+    "arch": "x64",
+    "name": "CozyTing-Windows-0.7.9-x64-Setup.exe",
+    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Windows-0.7.9-x64-Setup.exe",
+    "size_bytes": 3128198,
+    "sha256": "17e6563bac7c5062f355fb64efc53f609fee9407779e15ebf3394d2c36071f16",
+    "notes": "在设置或托盘中手动检查更新。从 GitHub 下载、校验并覆盖安装。只更新 Android 时电脑不提示升级。",
+    "signature": "8+9M3dTcr4oo01HCjBAZaJPVsHrFoAkfRmIDbPUV1c4+8JkYF1wgfSNE+LaIEUokQ7h+5IUebGoO4SiszrWk5Q=="
   }
 }

@@ -1,5 +1,13 @@
 # 双端协同版变更记录
 
+## [v0.7.9](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.9) · 2026-12-21
+
+**Windows 0.7.9，配套 Android 0.7.8**
+
+- 主窗口「设置」及托盘新增「检查更新」。只在手动检查后显示 Windows 可用版本，点击「下载并安装」才下载文件。
+- Windows 和 Android 独立判断版本。仅更新一个平台时，另一个平台继续使用自己的发布记录。
+- Windows 验证清单签名、安装包哈希、大小和版本。应用内升级保留配对和虚拟声卡设置，重开客户端后可重新开始投送。[手动更新说明](../../README.md#windows-手动更新)
+
 ## [v0.7.8](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.8) · 2026-12-21
 
 **Android 0.7.8，配套 Windows 0.7.7**

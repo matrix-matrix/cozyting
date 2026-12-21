@@ -1,15 +1,15 @@
-# 构建与校验 · v0.7.8
+# 构建与校验 · v0.7.9
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.8) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.9) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.8`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.9`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.7-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.9-x64-Setup.exe
 Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.8-arm64-v8a.apk
 ```
 
@@ -61,13 +61,18 @@ java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapp
 
 APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名时输出未签名包。使用自有 keystore 和 Android SDK 的 `apksigner` 完成签名，不要把密钥、密码、配对资料、诊断日志和本地配置提交到 Git。
 
+## 分平台维护更新清单
+
+发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次两个平台的版本分别为 Windows 0.7.9、Android 0.7.8。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
+
 ## 版本核对
 
-本次构建 Android 0.7.8，沿用已验证的 Windows 0.7.7 安装包与源码。Windows 测试为该版本记录，界面预览使用两台模拟设备。Android 测试覆盖正式标签、历史清单、不同平台版本混用、下载地址和校验值。
+本次构建 Windows 0.7.9，沿用 Android 0.7.8 的安装包、源码和测试记录。界面预览使用两台模拟设备。Android 测试覆盖正式标签、历史清单、不同平台版本混用、下载地址和校验值。
 
 | 项目 | 结果 |
 | --- | --- |
 | Windows 核心 | 103 项通过 |
+| Windows 手动更新 | 27 项通过，覆盖平台版本、签名、下载、取消和校验失败 |
 | 安装器端点识别与恢复 | 11 项通过，覆盖预先禁用、重复安装、取消勾选和恢复失败重试 |
 | 混音、播放去向和发现 | 76 项通过，覆盖播放去向、接管判断、断线重入、缓冲变化与音源混合 |
 | 配对与传输 | 8 项通过 |

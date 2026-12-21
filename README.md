@@ -2,17 +2,25 @@
 
 **手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。
 
-[**下载安装包**](#下载) · [手机首页](#android-手机首页) · [四种播放去向](#一起播放) · [延迟怎么选](#延迟怎么选) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
+[**下载安装包**](#下载) · [Windows 更新](#windows-手动更新) · [手机首页](#android-手机首页) · [四种播放去向](#一起播放) · [延迟怎么选](#延迟怎么选) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
 
 ## 下载
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.7 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Windows-0.7.7-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.8 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Link-Android-0.7.8-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Windows-0.7.7-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Android-0.7.8-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.8) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/SHA256SUMS.txt) |
+| Windows | [下载 0.7.9 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Windows-0.7.9-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.8 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Link-Android-0.7.8-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Windows-0.7.9-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Android-0.7.8-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.9) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
+
+### Windows 手动更新
+
+1. 从主窗口打开 **设置 → 检查更新**，也可以右键托盘图标选择「检查更新」。Windows 启动时和后台运行时不会主动检查、下载或安装。
+2. 如果 Windows 有更高的正式版，核对版本与更新说明后，点 **下载并安装**。正在电脑投送或双端混音时会先提示，取消后继续播放。
+3. 客户端从本仓库下载 x64 安装程序，核对清单签名、大小、SHA-256 和文件版本。通过后覆盖安装并重新打开，保留设备选择、配对和虚拟声卡设置。投送会停止，需要时可重新开启。
+
+电脑与手机分别比较各自的版本。项目发布了手机更新，已装最新 Windows 版本的电脑不会提示升级。还没有「检查更新」入口的电脑，可从上表手动下载一次 Windows 安装程序。
 
 **安装时隐藏多余的 16 声道设备**　Windows 安装程序默认勾选「隐藏 CABLE In 16ch 播放设备」。它会禁用该播放端点，其他应用也无法使用它。日常投送仍选「小米妙播」，录音端 CABLE Output 保持可用。需要 16 声道时请取消勾选。重新运行安装程序取消勾选，或卸载窝爱听，都会恢复由安装程序隐藏的设备。原来就禁用的设备保持禁用。
 

@@ -1,12 +1,14 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.8) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.9) · [Build instructions](docs/link/build.md)
 
 Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
-[Windows 0.7.7 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Windows-0.7.7-x64-Setup.exe) · [Android 0.7.8 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Link-Android-0.7.8-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/SHA256SUMS.txt)
+[Windows 0.7.9 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Windows-0.7.9-x64-Setup.exe) · [Android 0.7.8 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Link-Android-0.7.8-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/SHA256SUMS.txt)
 
-**Updating Link on Android**　If you have 0.7.7 or earlier, install the signed APK once from the [latest release](https://github.com/matrix-matrix/cozyting/releases/latest). Version 0.7.8 recognizes the new version tags for in-app updates. Windows stays at 0.7.7.
+**Updating Link on Android**　If you have 0.7.7 or earlier, install the signed APK once from the [latest release](https://github.com/matrix-matrix/cozyting/releases/latest). Version 0.7.8 recognizes the new version tags for in-app updates.
+
+**Windows updates are manual.** Open 设置 → 检查更新 (Settings → Check for updates) or use the tray menu. Choose 下载并安装 (Download and install) to verify the signed manifest, download the installer from this fork and upgrade in place. Installation stops PC casting and reopens Link with your settings intact. Android-only releases do not trigger a Windows upgrade. If your client lacks the menu item, install the Windows package above once.
 
 The Windows installer is unsigned. Verify the file against the published SHA-256 checksum before installing.
 

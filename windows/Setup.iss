@@ -1,5 +1,5 @@
 #define MyApp "CozyTing"
-#define MyVersion "0.7.7"
+#define MyVersion "0.7.9"
 #define Build "..\.local\published"
 [Setup]
 AppId=CozyTing.Windows
@@ -24,6 +24,7 @@ Compression=lzma2
 SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
+UsePreviousTasks=yes
 ChangesEnvironment=no
 VersionInfoVersion={#MyVersion}.0
 [Languages]
@@ -41,9 +42,12 @@ Source: "使用说明.txt"; DestDir: "{app}"
 Name: "{userprograms}\窝爱听 CozyTing"; Filename: "{app}\CozyTing.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\窝爱听 CozyTing"; Filename: "{app}\CozyTing.exe"; WorkingDir: "{app}"; Tasks: desktop
 [Run]
-Filename: "{app}\CozyTing.exe"; Parameters: "--rename-cable"; Flags: runhidden waituntilterminated; Tasks: rename
+Filename: "{app}\CozyTing.exe"; Parameters: "--rename-cable"; Flags: runhidden waituntilterminated; Tasks: rename; Check: not IsLinkUpdate
 Filename: "{app}\CozyTing.exe"; Description: "打开窝爱听"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\CozyTing.exe"; Flags: nowait; Check: IsLinkUpdate
 [UninstallDelete]
+Type: files; Name: "{localappdata}\CozyTing.Windows\updates\Link-*.exe"
+Type: dirifempty; Name: "{localappdata}\CozyTing.Windows\updates"
 Type: files; Name: "{localappdata}\CozyTing.Windows\host.bin"
 Type: files; Name: "{localappdata}\CozyTing.Windows\host.bin.tmp"
 Type: files; Name: "{localappdata}\CozyTing.Windows\peer.bin"
@@ -61,6 +65,10 @@ Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "HiddenCable16Endpoi
 Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "DriverTool"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "CozyTing.Windows"; Flags: dontcreatekey uninsdeletevalue
 [Code]
+function IsLinkUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:LINKUPDATE|0}') = '1');
+end;
 function InitializeSetup: Boolean;
 var Root: String;
     Search: TFindRec;
@@ -104,7 +112,7 @@ begin
 end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then ConfigureCable16(WizardIsTaskSelected('hide16'));
+  if (CurStep = ssPostInstall) and (not IsLinkUpdate) then ConfigureCable16(WizardIsTaskSelected('hide16'));
 end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var Params, Exe: String;
