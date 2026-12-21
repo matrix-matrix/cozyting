@@ -93,7 +93,7 @@ internal sealed partial class MainForm {
                 await Connect();break;
             case RouteStep.DropPhone:
                 // Preserve the live PC session even if both sources are currently quiet.
-                if(link.Send(new{op="stopPhone"})) {phoneStartedHost=false;feeding=false;}
+                if(link.Send(new{op="stopPhone"})) {relayWindow.Clear();phoneStartedHost=false;feeding=false;}
                 break;
             case RouteStep.StopBoth:
                 if(link.Send(new{op="stopPhone"}))await ReleaseHost(false);

@@ -40,6 +40,7 @@ internal object DeskLink {
     @Volatile var relay=false
     @Volatile var suspended=false
     @Volatile var recovering=false
+    @Volatile var mixSession=""
     @Volatile var receivedAt=0L
     @Volatile var requestAt=0L
     var mixGestureUntil=0L
@@ -72,7 +73,7 @@ internal object DeskLink {
         Toast.makeText(c,text,Toast.LENGTH_LONG).show()
     }
     fun roomTrim(c:Context,id:String)=c.linkPrefs().getInt("trim_$id",0)
-    fun setTrim(c:Context,id:String,ms:Int){c.linkPrefs().edit().putInt("trim_$id",ms.coerceIn(-2800,4800)).apply()}
+    fun setTrim(c:Context,id:String,ms:Int){c.linkPrefs().edit().putInt("trim_$id",ms.coerceIn(-2950,4950)).apply()}
     fun sendJoin(){
         val c=service?:return
         val levels=PrefsCastSettingsStore(c)
@@ -80,7 +81,7 @@ internal object DeskLink {
         CastService.activeReceiverIps().forEach{entries.put(JSONObject().put("id",it).put("trim",roomTrim(c,it))
             .put("volume",levels.loadSpeakerVolumes()[it]?:levels.loadMasterVolume(35)))}
         requestAt=SystemClock.elapsedRealtime()
-        send(packet("join","rooms" to entries,"delay" to levels.delayMs,"master" to levels.loadMasterVolume(35)))
+        send(packet("join","rooms" to entries,"master" to levels.loadMasterVolume(35)))
     }
     fun desktopStats():String {
         val s=state
@@ -88,7 +89,7 @@ internal object DeskLink {
         if(online && s.optBoolean("active")) s.rooms().filter{it.optBoolean("on")}.forEach{
             a.put(JSONObject().put("ip",it.optString("id")).put("volume_now",it.optInt("volume"))
                 .put("phase",it.optString("phase")).put("ui_state",it.optString("phase"))
-                .put("display_latency_ms",s.optInt("delay")+it.optInt("trim")))
+                .put("display_latency_ms",it.optInt("estimate",s.optInt("delay")+it.optInt("trim"))))
         }
         return JSONObject().put("receivers",a).put("latency",JSONObject().put("playback_delay_ms",s.optInt("delay",400))).toString()
     }
@@ -209,7 +210,7 @@ internal class DeskService:Service(){
         if(forget)send(packet("forget"))
         if(forget){prefs.edit().clear().apply();LinkWire.erase()}else prefs.edit().putBoolean("enabled",false).apply()
         DeskLink.invitation=""
-        if(DeskLink.relay)DeskLink.castAction?.invoke("requestBack")
+        if(DeskLink.relay)DeskLink.castAction?.invoke("endRelay")
         main.postDelayed({stopSelf()},if(DeskLink.relay)2500 else 220)
     }
     fun send(msg:JSONObject):Boolean{
@@ -347,6 +348,9 @@ internal class DeskService:Service(){
         when(msg.optString("op")){
             "state"->{
                 DeskLink.state=msg
+                if (DeskLink.relay && msg.optBoolean("receiving")) {
+                    DeskLink.mixSession = msg.optString("mixSession").take(64)
+                }
                 if(DeskLink.relay)DeskLink.castAction?.invoke("sync")
                 refreshNotice()
                 return
@@ -362,14 +366,16 @@ internal class DeskService:Service(){
                 return
             }
             "suspending"->{if(DeskLink.relay)DeskLink.castAction?.invoke("lost");return}
-            "handback"->{if(DeskLink.relay)DeskLink.castAction?.invoke("direct");return}
+            "handback"->{
+                if(DeskLink.relay) DeskLink.castAction?.invoke(if (msg.optBoolean("explicit")) "direct" else "endRelay")
+                return
+            }
+            "endRelay"->{
+                if (DeskLink.relay) DeskLink.castAction?.invoke("endRelay")
+                return
+            }
             "reject"->{
-                if(DeskLink.relay) {
-                    if(DeskLink.pcLive) {
-                        DeskLink.invite(this,"电脑拒绝混音，已停止手机投送")
-                        startService(Intent(this,CastService::class.java).setAction(CastService.ACTION_STOP))
-                    }else DeskLink.castAction?.invoke("direct")
-                }
+                if(DeskLink.relay) DeskLink.castAction?.invoke("endRelay")
                 return
             }
             "forget"->{prefs.edit().clear().apply();LinkWire.erase();stopSelf();return}
@@ -405,8 +411,8 @@ internal class DeskService:Service(){
                 CastService.levelsChanged()
                 action(CastService.ACTION_VOLUME){putExtra(CastService.EXTRA_VOLUME,permitted);putExtra(CastService.EXTRA_IP,id)}
             }
-            "delay"->if(v in 200..3000){store.delayMs=v;action(CastService.ACTION_SET_DELAY){putExtra(CastService.EXTRA_DELAY,v)}}
-            "trim"->if(active.contains(id) && v in -2800..4800){
+            "delay"->if(v in 50..3000){store.delayMs=v;action(CastService.ACTION_SET_DELAY){putExtra(CastService.EXTRA_DELAY,v)}}
+            "trim"->if(active.contains(id) && v in -2950..4950){
                 DeskLink.setTrim(this,id,v);NativeBridge.adjustRoom(CastService.handle,id,v)
             }
             "room"->if(deviceStore.loadDevices().any{it.id==id && it.isCastSink}){

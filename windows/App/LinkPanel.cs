@@ -152,9 +152,9 @@ internal sealed class LinkPanel: Panel
         roomGain=Add(c,new Fader("手机直投单台音量",221),324,131,221,34);
         roomGain.Committed+=v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="volume",id=d.Id,v});};
         TextAt(c,"全组缓冲 (ms)",14,173,113,30);
-        groupDelay=Ms(c,137,176,90,200,3000,v=>link.Send(new{op="delay",v}));
+        groupDelay=Ms(c,137,176,90,50,3000,v=>link.Send(new{op="delay",v}));
         TextAt(c,"单台补偿 (ms)",269,173,127,30);
-        roomDelay=Ms(c,409,176,135,-2800,4800,v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="trim",id=d.Id,v});});
+        roomDelay=Ms(c,409,176,135,-2950,4950,v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="trim",id=d.Id,v});});
         routes.TabIndex=0;b.TabIndex=1;c.TabIndex=2;a.TabIndex=3;
         a.AccessibleName="手机连接与权限";
         routes.AccessibleName="播放去向";
@@ -250,8 +250,8 @@ internal sealed class LinkPanel: Panel
             roomOn.Enabled=direct && d!=null;roomOn.Checked=d.Yes("on");
             roomGain.Display(direct?d.Number("volume"):null,direct && d.Yes("on"),null);
             roomDelay.Enabled=direct && d.Yes("on");groupDelay.Enabled=direct;
-            if(!roomDelay.Focused)roomDelay.Value=Math.Clamp(d.Number("trim"),-2800,4800);
-            if(!groupDelay.Focused)groupDelay.Value=Math.Clamp(phone.Number("delay",400),200,3000);
+            if(!roomDelay.Focused)roomDelay.Value=Math.Clamp(d.Number("trim"),-2950,4950);
+            if(!groupDelay.Focused)groupDelay.Value=Math.Clamp(phone.Number("delay",400),50,3000);
         }finally{binding=false;}
     }
     async Task Search(){

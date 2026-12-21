@@ -38,7 +38,11 @@ internal sealed partial class MainForm
                 ClearRemote();
                 routeMessage="";
                 // A phone leaving Wi-Fi must not stop ongoing PC playback.
-                if(feeding){feeding=false;phoneStartedHost=false;}
+                if(feeding){
+                    relayWindow.Lost(Environment.TickCount64);
+                    TraceRoute("relay-link-lost");
+                    feeding=false;
+                }
             }
             linkView.RefreshState();
             Share();
@@ -92,7 +96,10 @@ internal sealed partial class MainForm
     }
     internal void LinkChanged(){
         config.Link.Normalize();config.Save();mixer.Set(config.Link);
-        if(feeding && (!config.Link.Control || !config.Link.Accept || config.Link.Mode==2))Handback();
+        if(!config.Link.Control || !config.Link.Accept || config.Link.Mode==2){
+            relayWindow.Clear();
+            if(feeding){link.Send(new{op="endRelay"});feeding=false;phoneStartedHost=false;}
+        }
         Share();
     }
     void LinkTick(){
@@ -115,15 +122,17 @@ internal sealed partial class MainForm
         var rooms=destinations.Concat(Selected).DistinctBy(d=>d.Id).Take(63).Select(d=>new{
             id=d.Id,name=d.ToString(),on=Chosen(d),trim=config.Trim(d),
             volume=reports.GetValueOrDefault(d.Id)?.Volume??config.SavedLevel(d)??config.Master??35,
+            estimate=reports.GetValueOrDefault(d.Id)?.Estimate,
             phase=reports.GetValueOrDefault(d.Id)?.Phase=="streaming"?"streaming":joined.Contains(d.Id)?"connecting":"idle"
         }).ToArray();
         link.Send(new{op="state",routes=true,directRoutes=true,canRediscover=Selected.Count>0,ready=Online,control=set.Control,accept=set.Accept,active=session!=null && !testing,virt=config.Virtual,
-            busy,receiving=feeding,pc=set.Pc,mobile=set.Phone,dpc=set.PcDelay,dmobile=set.PhoneDelay,idle=set.IdleMinutes,
+            busy,receiving=feeding,mixSession=relayWindow.Session,standard=config.Delay is 800 or 1000,pc=set.Pc,mobile=set.Phone,dpc=set.PcDelay,dmobile=set.PhoneDelay,idle=set.IdleMinutes,
             duck=set.Duck,limit=set.Limit,mode=set.Mode,master=mix.Master??config.Master??35,delay=config.Delay,
             hasPc=mixer.PcPeak>.0003f,hasPhone=mixer.PhonePeak>.0003f,rooms=set.Control?rooms:[]});
     }
     internal async Task RevokePeer(bool local){
-        if(feeding)await ReleaseHost(true);
+        if(feeding){link.Send(new{op="endRelay"});feeding=false;phoneStartedHost=false;}
+        relayWindow.Clear();
         link.Forget();
         config.Link.Control=config.Link.Accept=false;config.Save();
         if(!local && MessageBox.Show(this,"手机已解除配对。是否清理专用网络中的手机回连规则？","电脑协同",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
@@ -139,9 +148,10 @@ internal sealed partial class MainForm
     internal void Handback()=>_=ReleaseHost(true);
     async Task ReleaseHost(bool notify){
         if(busy){return;}
+        relayWindow.Clear();
         feeding=false;pendingJoin=false;
         if(session!=null)await Disconnect();
-        if(notify)link.Send(new{op="handback"});
+        if(notify)link.Send(new{op="handback",@explicit=true});
         Share();
     }
     async void Receive(JsonObject msg){
@@ -149,10 +159,12 @@ internal sealed partial class MainForm
         try{
             string op=msg.Text("op");
             if(op=="state"){Phone=msg;return;}
+            if(op=="resumeMix"){ResumeRelay(msg.Text("mixSession"));return;}
             if(op=="routeResult"){await CompletePhoneRoute(msg.Number("request"),msg.Text("result"));return;}
             if(op=="chooseComputer"){await SetComputerFromPhone(msg);return;}
             if(op=="forget"){await RevokePeer(false);return;}
             if(op=="leave"){
+                relayWindow.Clear();
                 bool finish=RoutePolicy.StopOnLeave(msg.Text("next"),config.Link.Control,phoneStartedHost,feeding,mixer.PcPeak<.0004f);
                 phoneStartedHost=false;feeding=false;pendingJoin=false;
                 if(finish && session!=null && !busy)await Disconnect();
@@ -201,13 +213,13 @@ internal sealed partial class MainForm
                 case "start": if(!Phone.Yes("direct") && session==null && Online)await Connect();break;
                 case "stop": if(session!=null)await Disconnect();break;
                 case "discover":await Discover(true);break;
-                case "delay" when v is >=200 and <=3000:delay.Value=v;break;
+                case "delay" when v is >=50 and <=3000:delay.Value=v;break;
                 case "room" when row!=null && row.Pick.Enabled:row.Pick.Checked=msg.Yes("on");break;
                 case "volume" when v is >=0 and <=100:
                     if(id=="" || (row!=null && Chosen(row.Device)))ChangeVolume(id==""?null:id,v);
                     break;
-                case "trim" when row!=null && v is >=-2800 and <=4800:
-                    int ms=Math.Clamp(v,200-config.Delay,5000-config.Delay);
+                case "trim" when row!=null && v is >=-2950 and <=4950:
+                    int ms=Math.Clamp(v,50-config.Delay,5000-config.Delay);
                     if(joined.Contains(id))session?.Adjust(id,ms);
                     config.SetTrim(row.Device,ms);config.Save();RenderLevels();break;
                 case "mix":
@@ -240,7 +252,6 @@ internal sealed partial class MainForm
                     var known=selection.OfType<JsonObject>().Select(j=>destinations.Find(d=>d.Id==j.Text("id"))).OfType<Speaker>().DistinctBy(d=>d.Id).ToList();
                     if(known.Count==0){link.Send(new{op="reject"});return;}
                     config.Select(known);
-                    if(msg.Number("delay") is >=200 and <=3000) delay.Value=msg.Number("delay");
                     foreach(var item in selection.OfType<JsonObject>()){
                         if(known.Find(d=>d.Id==item.Text("id")) is not Speaker d)continue;
                         config.SetTrim(d,item.Number("trim"));
@@ -254,7 +265,8 @@ internal sealed partial class MainForm
             if(session==null || !link.Online || !pendingJoin || !config.Link.Accept || !config.Link.Control){
                 link.Send(new{op="reject"});return;
             }
-            phoneStartedHost=startHere; requestedOutput=null; mixer.Incoming.Clear();feeding=true;Share();
+            phoneStartedHost=startHere; requestedOutput=null; mixer.Incoming.Clear();
+            relayWindow.Join();feeding=true;TraceRoute("mix-joined");Share();
         } finally{pendingJoin=false;}
     }
 }

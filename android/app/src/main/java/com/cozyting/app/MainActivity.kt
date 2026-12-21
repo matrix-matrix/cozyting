@@ -263,6 +263,7 @@ class MainActivity : Activity() {
             syncRemoteKeys()
             syncCastStateFromService(forceSyncRoute = false)
             refreshHomeRoutes()
+            syncLinkedDelay()
             val stats = runCatching { JSONObject(CastService.lastStats) }.getOrNull()
             updateLatencyAndSubtitleIndicators(stats)
             updateHeaderStatusPill()
@@ -1405,12 +1406,27 @@ class MainActivity : Activity() {
         Color.blue(palette.statusWarning),
     )
 
+    private fun activeLatencyMs(): Int {
+        if (!DeskLink.relay || !DeskLink.pcLive) return settingsStore.delayMs
+        val state = DeskLink.state
+        return if (state.optBoolean("standard")) 0 else state.optInt("delay", settingsStore.delayMs)
+    }
+
+    private var lastLinkedDelay = -1
+    private fun syncLinkedDelay() {
+        val delay = activeLatencyMs()
+        if (delay != lastLinkedDelay) {
+            lastLinkedDelay = delay
+            updateLatencyCapsuleUi()
+        }
+    }
+
     private fun latencyPopupSolidBg(): Int =
         if (palette.isDark) Color.parseColor("#181F2B") else Color.WHITE
 
     private fun updateLatencyCapsuleUi() {
         if (!::latencyPill.isInitialized) return
-        val sel = LatencyModePreset.resolve(settingsStore.delayMs)
+        val sel = LatencyModePreset.resolve(activeLatencyMs())
         val (fill, stroke, fg) = when (sel.tone) {
             LatencyModeTone.NEUTRAL -> Triple(palette.panelBg, palette.panelBorder, palette.textPrimary)
             LatencyModeTone.ACCENT -> Triple(palette.accentSoftBg, palette.accentBright, palette.accentBright)
@@ -1435,7 +1451,7 @@ class MainActivity : Activity() {
             latencyPopup?.dismiss()
             return
         }
-        val sel = LatencyModePreset.resolve(settingsStore.delayMs)
+        val sel = LatencyModePreset.resolve(activeLatencyMs())
         val popupWidth = dp(200)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1642,9 +1658,16 @@ class MainActivity : Activity() {
     }
 
     private fun applyLatencyPreset(preset: LatencyModePreset) {
-        settingsStore.delayMs = preset.delayMs
+        if (!DeskLink.relay) settingsStore.delayMs = preset.delayMs
         updateLatencyCapsuleUi()
         val effectiveMs = if (preset.delayMs > 0) preset.delayMs else CastService.autoDelayMs(this)
+        if (DeskLink.relay) {
+            if (DeskLink.canControl && DeskLink.send(com.cozyting.app.link.packet("delay", "v" to effectiveMs,
+                    "standard" to (preset == LatencyModePreset.STANDARD)))) {
+                showTransientStatus(getString(R.string.latency_switched_live, preset.name(this), preset.shortMs(this)))
+            } else showActionAlert(getString(R.string.route_failed))
+            return
+        }
         val pName = preset.name(this)
         val pShort = preset.shortMs(this)
         if (CastService.running.get()) {
@@ -1666,7 +1689,7 @@ class MainActivity : Activity() {
 
     private fun showLatencyDetailsDialog() {
         runCatching { latencyDetailsDialog?.dismiss() }
-        val sel = LatencyModePreset.resolve(settingsStore.delayMs)
+        val sel = LatencyModePreset.resolve(activeLatencyMs())
         val dialog = Dialog(this).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

@@ -19,10 +19,11 @@ internal record Remote(string Ip, string Phase, string? Error, string[]? Notifie
     [property: JsonPropertyName("timer_requests")] long Timers,
     [property: JsonPropertyName("time_offset_us")] long? Offset,
     [property: JsonPropertyName("runtime_time_offsets_acked")] int TimingAcks,
-    [property: JsonPropertyName("reconnects")] int Reconnects)
+    [property: JsonPropertyName("reconnects")] int Reconnects,
+    [property: JsonPropertyName("latency_e2e_est_ms")] int? Estimate=null,
+    [property: JsonPropertyName("latency_schedule_ahead_ms")] int? Ahead=null)
 {
-    public bool TakenOver => Notifies?.Any(n=>n.EndsWith(" seize=2",StringComparison.Ordinal))==true;
-    public bool Streaming => Phase=="streaming" && !TakenOver;
+    public bool Streaming => Phase=="streaming";
 }
 internal record Report(Remote[] Receivers, string? Error)
 {

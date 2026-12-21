@@ -33,6 +33,13 @@ internal sealed partial class MainForm : Form
     readonly Label status,route,hint,deviceText,levelText,info;
     readonly CheckBox follow;
     readonly NumericUpDown delay;
+    readonly ComboBox preset;
+    readonly Label latencyDetail;
+    void DisplayPreset() {
+        int index=PlaybackDelay.Preset(config.Delay);
+        if(preset.SelectedIndex!=index)preset.SelectedIndex=index;
+        if(session==null)latencyDetail.Text=PlaybackDelay.Hint(config.Delay);
+    }
     readonly LevelBar meter;
     Streamer? session;
     Endpoint? current,cableDevice;
@@ -112,12 +119,28 @@ internal sealed partial class MainForm : Form
         follow.CheckedChanged+=(_,_)=>{config.Follow=follow.Checked;config.Save();};
         hint=TextAt(b,"跟随当前默认输出，电脑也会出声。",16,111,552,27,9.2f,false,Muted);
         var c=At(desktop,new Card(),22,564,596,83);
-        TextAt(c,"全组缓冲",16,11,90,27,10,true,Primary);
-        delay=At(c,new NumericUpDown {Minimum=200,Maximum=3000,Increment=50,Value=config.Delay,
-            AccessibleName="全组缓冲毫秒数",Font=Face(10),TextAlign=HorizontalAlignment.Center},112,13,102,29);
-        TextAt(c,"毫秒",221,11,66,29);
-        TextAt(c,"各台实际缓冲 = 全组缓冲 + 单台补偿",16,42,300,28,9,false,Muted);
-        delay.ValueChanged+=(_,_)=>{config.Delay=(int)delay.Value;config.Save();delayTicks=3;RenderLevels();};
+        TextAt(c,"延迟",16,10,48,29,10,true,Primary);
+        preset=At(c,new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Font=Face(9.3f),
+            AccessibleName="全组延迟档位",IntegralHeight=true},65,12,109,30);
+        preset.Items.AddRange(["标准","均衡","低延迟","极速","自定义"]);
+        delay=At(c,new NumericUpDown {Minimum=PlaybackDelay.Minimum,Maximum=3000,Increment=10,Value=config.Delay,
+            AccessibleName="全组缓冲毫秒数",Font=Face(10),TextAlign=HorizontalAlignment.Center},183,12,84,30);
+        TextAt(c,"ms",273,11,42,28);
+        latencyDetail=TextAt(c,"",16,43,310,28,9,false,Muted);
+        tips.SetToolTip(preset,"标准 800 ms（较慢网络可填 1000） · 均衡 400 · 低延迟 250 · 极速 150。混音时只设置一次。");
+        tips.SetToolTip(delay,"50–3000 毫秒。低于 150 毫秒为实验设置。出现卡顿或断音时请调高。");
+        tips.SetToolTip(latencyDetail,"发送端估算从 AAC 入队到计划播放时刻。另计手机传输和混音等待，不含音箱内部缓冲。");
+        DisplayPreset();
+        preset.SelectionChangeCommitted+=(_,_)=>{
+            int chosen=PlaybackDelay.Value(preset.SelectedIndex);
+            if(chosen>0)delay.Value=chosen;
+            else { delay.Focus();delay.Select(0,delay.Text.Length); }
+            DisplayPreset();
+        };
+        delay.ValueChanged+=(_,_)=>{
+            config.Delay=(int)delay.Value;config.Save();delayTicks=3;DisplayPreset();RenderLevels();
+            latencyDetail.Text=PlaybackDelay.Hint(config.Delay);
+        };
         meter=At(c,new LevelBar(),337,50,238,10);
         levelText=TextAt(c,"等待投送",333,10,246,29,9.3f,false,Muted);
         test=Btn(desktop,"测试音",22,661,152,45,11);
@@ -318,7 +341,7 @@ internal sealed partial class MainForm : Form
                     joined.Add(d.Id);
                 } else {
                     if(joined.Count>1 && joined.Contains(d.Id)) session.Leave(d.Id);
-                    joined.Remove(d.Id);
+                    joined.Remove(d.Id);health.Remove(d.Id);
                     reports.Remove(d.Id);
                     applied.Remove(d.Id);
                 }
@@ -468,7 +491,8 @@ internal sealed partial class MainForm : Form
         cast.Enabled=toggle.Enabled=available && (live || (ready && (config.Virtual?cableDevice!=null:current!=null)));
         test.Text=testing?"播放中…":"测试音";
         test.Enabled=ready;
-        delay.Enabled=!busy && !testing;
+        delay.Enabled=preset.Enabled=!busy && !testing;
+        if(!live)DisplayPreset();
         if(!live){levelText.Text="等待投送";meter.Signal=0;meter.Invalidate();}
         tray.Text=live?$"窝爱听 · {playing} 台播放中":"窝爱听 · 未连接";
         info.ForeColor=failed==null?Secondary:Danger;
@@ -525,6 +549,7 @@ internal sealed partial class MainForm : Form
             if(!tone && dest==null) throw new InvalidOperationException("所选输出不可用，请重新选择。");
             // Do not forward any unrelated audio during an isolated test.
             mixer.Clear();
+            mixer.Incoming.Tune(config.Delay);
             pending=new Streamer(tone?null:dest?.Id,config.Delay,mixer:tone?null:mixer);
             foreach(var d in chosen) pending.Adjust(d.Id,config.Trim(d));
             var report=await pending.Connect(chosen.Select(s=>s.Id).ToArray(),config.Delay);
@@ -536,7 +561,7 @@ internal sealed partial class MainForm : Form
             if(!tone && !config.Virtual && Devices.Default()?.Id!=dest?.Id)
                 throw new InvalidOperationException("连接时默认输出已更改，请重新开始投送。");
             session=pending;pending=null;
-            joined.Clear();applied.Clear();reports.Clear();
+            joined.Clear();applied.Clear();reports.Clear();health.Clear();
             foreach(var d in chosen) joined.Add(d.Id);
             mix=new(config.Master is int m?SafeRestore(null,m):null);
             delayTicks=0;emptyTicks=0;
@@ -566,7 +591,10 @@ internal sealed partial class MainForm : Form
         if(session==null || busy) return;
         busy=true;failed=error;UpdateUi();
         var old=session;
-        bool giveBack=feeding;
+        bool endRelay=feeding || relayWindow.Session!="";
+        TraceRoute($"stop relay={feeding} error={error!=null} closing={closing}");
+        relayWindow.Clear();
+        health.Clear();
         feeding=false;phoneStartedHost=false;
         session=null;joined.Clear();applied.Clear();reports.Clear();
         try { await Task.Run(old.Dispose); }
@@ -574,8 +602,8 @@ internal sealed partial class MainForm : Form
         finally {
             StopSystemVolume();
             RestoreOutput();busy=false;UpdateUi();
-            if(giveBack && link.Online) {
-                link.Send(new{op="handback"});
+            if(endRelay && link.Online) {
+                link.Send(new{op="endRelay"});
                 if(closing)await Task.Delay(200);
             }
             if(!Visible && failed!=null) tray.ShowBalloonTip(4500,"已停止投送",failed,ToolTipIcon.Info);
@@ -611,8 +639,13 @@ internal sealed partial class MainForm : Form
         var before=reports.Values.Count(x=>x.Streaming);
         reports.Clear();
         foreach(var r in report.Receivers.Where(x=>joined.Contains(x.Ip))) {
-            if(r.TakenOver) {
-                if(joined.Count<=1) throw new InvalidOperationException("音箱已被其他播放接管，电脑已停止投送。");
+            if(!health.TryGetValue(r.Ip,out var monitor))health[r.Ip]=monitor=new();
+            var status=monitor.Observe(r,Environment.TickCount64);
+            if(status!=Ownership.Normal)
+                TraceRoute($"seize status={status} pcFrames={r.Written} timers={r.Timers} acks={r.Acks} relay={feeding} phoneDirect={Phone.Yes("direct")} peer={link.Online}");
+            if(status==Ownership.Released) {
+                health.Remove(r.Ip);
+                if(joined.Count<=1) throw new InvalidOperationException("音箱通知接管且传输中断，已停投。请确认音箱空闲后重新选择。");
                 session.Leave(r.Ip);
                 joined.Remove(r.Ip);
                 applied.Remove(r.Ip);
@@ -635,6 +668,7 @@ internal sealed partial class MainForm : Form
         if(playing.Length==0 && reports.Count>0 && reports.Values.All(r=>r.Phase=="failed"))
             throw new InvalidOperationException("所有音箱均已断开，请检查音箱回连设置。");
         if(before!=playing.Length) UpdateUi();else RenderLevels();
+        ObservePlayback(playing);
         levelText.Text=$"48 kHz   ·   AAC   ·   {(session.Level>.0003?"有声音":"静音")}";
         if(!testing && failed==null) {
             info.Text=playing.Length<joined.Count
@@ -655,7 +689,11 @@ internal sealed partial class MainForm : Form
             if(session!=null) {
                 meter.Signal=session.Level;
                 meter.Invalidate();
-                if(delayTicks>0 && --delayTicks==0) session.Delay(config.Delay);
+                if(delayTicks>0 && --delayTicks==0) {
+                    mixer.Incoming.Tune(config.Delay);
+                    session.Delay(config.Delay);
+                    Share();
+                }
                 if(tick%5==0 && !readingStats) _=RefreshStats(session);
             }
             if(testing || scanning || tick%5!=0) return;

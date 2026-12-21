@@ -124,11 +124,11 @@ internal sealed class Settings
     }
     public List<RoomDelay> Corrections {get;set;}=new();
     public int Trim(Speaker s) => Math.Clamp(Corrections.FirstOrDefault(c=>c.Device.Id==s.Id &&
-        c.Device.Name==s.Name)?.Ms??0,200-Delay,5000-Delay);
+        c.Device.Name==s.Name)?.Ms??0,50-Delay,5000-Delay);
     public void SetTrim(Speaker s,int value)
     {
         Corrections.RemoveAll(c=>c.Device.Id==s.Id);
-        if(value!=0) Corrections.Add(new(s,Math.Clamp(value,200-Delay,5000-Delay)));
+        if(value!=0) Corrections.Add(new(s,Math.Clamp(value,50-Delay,5000-Delay)));
     }
     public void Select(IEnumerable<Speaker> speakers)
     {
@@ -147,7 +147,7 @@ internal sealed class Settings
         try {
             var o=JsonSerializer.Deserialize<Settings>(File.ReadAllText(FileName))!;
             o.Link??=new(); o.Link.Normalize();
-            o.Delay=Math.Clamp(o.Delay,200,3000);
+            o.Delay=Math.Clamp(o.Delay,50,3000);
             o.Threshold=Math.Clamp(o.Threshold,30,90);
             if(o.Master is int m) o.Master=Math.Clamp(m,0,100);
             o.Volumes=(o.Volumes??new()).Where(v=>v?.Device!=null && MiPlay.Local(v.Device.Id)).ToList();

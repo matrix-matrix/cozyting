@@ -1,10 +1,10 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.6) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.7) · [Build instructions](docs/link/build.md)
 
 Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
-[Windows 0.7.6 x64](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Windows-0.7.6-x64-Setup.exe) · [Android 0.7.4 arm64](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/SHA256SUMS.txt)
+[Windows 0.7.7 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Windows-0.7.7-x64-Setup.exe) · [Android 0.7.7 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Link-Android-0.7.7-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/SHA256SUMS.txt)
 
 The Windows installer is unsigned. Verify the file against the published SHA-256 checksum before installing.
 
@@ -13,6 +13,10 @@ Once the PC is online and allows remote control, the phone's **Output devices** 
 With PC control connected, the Android notification has two switches. Tap **Phone** or **PC** to switch that source between casting and local playback. A blue check means casting. The first line shows playback status, source and receiver. Only the title opens the four-choice panel. The switches work directly in the shade with paired wireless capture. For a new screen-sharing session, tap the title to confirm system consent. Without PC control, the two options are **Cast phone** and **Play locally**. Tap the gear on the home screen or notification panel to open PC settings. [See the phone controls](docs/link/android.md#图标和电脑协同入口).
 
 **VB-CABLE device list.** The Windows installer hides the CABLE In 16ch playback endpoint by default. This disables that endpoint for other apps too. Clear the option if you use it. The regular cable input and CABLE Output stay available. Rerun setup with the option cleared or uninstall to restore a port hidden by CozyTing. A previously disabled port stays disabled.
+
+**Shared delay.** For audiobooks, start with 低延迟 (250 ms). If audio cuts out, try 均衡 (400 ms, default) or 标准 (800 ms). 极速 (150 ms) works best with one receiver on a stable network. Custom settings below 150 ms are experimental. During a mix, either device changes the same PC buffer. The phone keeps a separate setting for direct casting. The sender estimate excludes phone transport, mixing wait time and speaker processing.
+
+**If the link drops.** The PC keeps its speaker session while the phone tries to rejoin the same mix for about 15 seconds. The phone will not start a competing cast on its own. Choose Phone only before leaving the PC. A takeover notice is checked against audio transmission and receiver feedback.
 
 **Windows volume keys and mute.** While the PC casts alone or mixes both sources, Windows follows the group master without changing existing room levels. Adjusting the Windows master sets all selected speakers to that value. Changing a single room leaves the master alone. Windows mute silences the whole mix and preserves the levels. With protection enabled, use CozyTing to confirm increases above the limit. Switching to phone-only or local playback restores the PC output, volume and mute state.
 

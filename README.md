@@ -2,15 +2,15 @@
 
 **手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。
 
-[**下载安装包**](#下载) · [手机首页](#android-手机首页) · [四种播放去向](#一起播放) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
+[**下载安装包**](#下载) · [手机首页](#android-手机首页) · [四种播放去向](#一起播放) · [延迟怎么选](#延迟怎么选) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
 
 ## 下载
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.6 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Windows-0.7.6-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.4 APK](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Windows-0.7.6-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Android-0.7.4-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/windows-v0.7.6) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/SHA256SUMS.txt) |
+| Windows | [下载 0.7.7 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Windows-0.7.7-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.7 APK](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Link-Android-0.7.7-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Windows-0.7.7-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Android-0.7.7-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/link-v0.7.7) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
 
@@ -65,7 +65,7 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 
 「本地」沿用各端当前播放设备，可能是耳机。切换只改变声音去向，播放器仍需自行播放。Windows 用系统回环时，电脑可能同时出声。希望投送时电脑扬声器安静，可使用虚拟声卡。手机端是否同时出声也取决于本机播放和静音设置。
 
-「双端投送」选不了时，检查是否允许电脑接收手机声音，并退出「独占播放」。下拉菜单中的智能协商、混音优先、独占播放和每次询问用于处理投送冲突。手机失去电脑连接时会尝试恢复直投，前提是手机仍能采音并访问音箱。交接重连可能短暂停顿。
+「双端投送」选不了时，检查是否允许电脑接收手机声音，并退出「独占播放」。下拉菜单中的智能协商、混音优先、独占播放和每次询问用于处理投送冲突。要离开电脑继续听书，先选「仅手机投送」，待手机接通后再退出 Windows 客户端。交接时声音可能短暂停顿。
 
 ### 从电脑直接切换手机投送
 
@@ -74,6 +74,22 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 3. 在电脑主窗口或托盘选择「仅手机投送」或「双端投送」。手机已授权按需开启无线调试时，可以自动开启。兼容模式需要新建投屏会话时，请在手机上确认系统提示。
 
 **遥控范围**　仅在信任的电脑上开启。已配对电脑可在手机锁屏时启动当前音源的投送。选择「双端投送」会把选定的音频发送给电脑，全局媒体可能包含多个应用。切到「各自本地」可以停投并保留配对。要取消电脑的控制权，在手机关闭「允许电脑控制手机播放」。电脑重新连接本身不会发起采音。
+
+### 延迟怎么选
+
+**听书建议从「低延迟」250 毫秒开始。** 如果出现卡顿或无声，先切到「均衡」400 毫秒。Windows 主窗口左侧「电脑声音」下方可选档位，也能输入毫秒数后按回车。
+
+| 档位 | Windows 全组缓冲 | 适用场景 |
+| --- | ---: | --- |
+| 标准 | 800 毫秒 | 网络波动较大。也可手动设为 1000 毫秒 |
+| 均衡 | 400 毫秒 | 默认设置，多房间播放可先用这档 |
+| 低延迟 | 250 毫秒 | 在稳定的家庭网络中听书或听音乐 |
+| 极速 | 150 毫秒 | 单台音箱、网络稳定时试用 |
+| 自定义 | 50–3000 毫秒 | 低于 150 毫秒为实验设置，部分音箱会断音或无声 |
+
+**双端投送只设置一次。** 手机把音频发往电脑，电脑混合两路声音，统一编码后投到音箱。手机在混音中调整档位，改的也是电脑的全组缓冲。切回「仅手机投送」后，手机使用自己保存的直投设置。
+
+Windows 显示的发送端估算是从编码后的音频入队到计划播放的时间。首次连接需要预读，数值可能高于设置值。手机采集、无线传输、混音排队和音箱内部处理还会增加等待时间。遇到网络抖动，电脑会按需调整手机音频的队列长度。只想消除房间之间的回声时，给先响的房间增加单台补偿。[查看实测和估算范围](docs/link/build.md#版本核对)
 
 ### 用 Windows 音量控制音箱
 
@@ -163,9 +179,13 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 
 **两端能控制对方的系统音量吗？** 双向遥控主要控制窝爱听的音源比例、投送总音量、分房间音量及播放器。电脑投送时，Windows 主音量与音箱总控联动。仅手机投送时，电脑系统音量独立。切歌、暂停等命令需要播放器支持。
 
+**协同掉线会自动切到手机直投吗？** 双端投送时只有电脑连接音箱。手机与电脑短暂断线后，手机会在约 15 秒内尝试重新加入原来的混音，期间手机音频可能短暂停顿。超时或原会话已结束，手机停止发送。想继续用手机听，选「仅手机投送」。电脑已离线时从手机直接投送。
+
+**为什么会提示其他播放接管？** 音箱会在播放来源变化时发出通知。电脑会同时检查音频发送和音箱回应。传输仍在继续时保持连接，确认中断后让出受影响的音箱。若其他设备已经接管，请先停止那边的投送，再选一次播放去向。
+
 **只有一路或某个 App 没声音？** 先分别播放，检查混音比例、暂停传输、采集范围，以及播放器是否拿走了音频焦点。受保护内容或主动禁止共享的应用可能无法捕获。只有设备已连接且持续播放的音轨才能被混合。
 
-**会把声音上传到云端吗？** 协同音频经局域网传输，双端链路使用 TLS 和配对证书指纹。混音无需小米账号或麦克风，不保存朗读或音乐。自动检查更新可能访问本 Fork 的 GitHub 发布服务。全局投送可能包含其他应用和提示音，请在可信网络里使用。
+**会把声音上传到云端吗？** 协同音频经局域网传输，双端链路使用 TLS 和配对证书指纹。混音无需小米账号或麦克风，不保存朗读或音乐。Windows 在 `%LOCALAPPDATA%\CozyTing.Windows\playback.log` 记录切换事件、时间和传输统计，约 128 KB 时覆盖，不含音频、设备地址或配对资料。自动检查更新可能访问本 Fork 的 GitHub 发布服务。全局投送可能包含其他应用和提示音，请在可信网络里使用。
 
 **多房间同步经过哪些验证？** 一台智能家庭屏 10 已完成双端混音和遥控实测，两个模拟接收端验证了统一时间轴、分音量、独立延迟与重连。多台实体设备之间的听感仍需现场确认。[查看测试范围](docs/link/build.md#版本核对)
 

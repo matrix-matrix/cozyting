@@ -1,19 +1,19 @@
-# 构建与校验 · windows-v0.7.6
+# 构建与校验 · link-v0.7.7
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.6) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.7) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `windows-v0.7.6`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `link-v0.7.7`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.6-x64-Setup.exe
-Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.4-arm64-v8a.apk
+Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.7-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.7-arm64-v8a.apk
 ```
 
-Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 63，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
+Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 64，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
 
 ```text
 6E:CA:AA:90:5E:CD:B7:26:12:AC:C8:35:04:70:A7:D0:10:43:79:D8:7B:A4:BF:95:1F:41:0D:9F:CC:27:08:4A
@@ -63,18 +63,26 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 
 ## 版本核对
 
-本次构建 Windows 0.7.6。配套的 Android 0.7.4 APK、Android 源码包和更新清单与 [Link 0.7.4](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) 一致。下表中 Android 部分为该版原有记录。
+本次同时构建 Windows 和 Android 0.7.7。测试结果来自发行源码，Windows 界面预览使用两台模拟设备。
 
 | 项目 | 结果 |
 | --- | --- |
 | Windows 核心 | 103 项通过 |
 | 安装器端点识别与恢复 | 11 项通过，覆盖预先禁用、重复安装、取消勾选和恢复失败重试 |
-| 混音、播放去向和发现 | 44 项通过，覆盖四种去向之间的转换 |
+| 混音、播放去向和发现 | 76 项通过，覆盖播放去向、接管判断、断线重入、缓冲变化与音源混合 |
 | 配对与传输 | 8 项通过 |
-| 界面 | 5 项通过，包括双栏、矮屏滚动和窄屏换行 |
-| 两个模拟接收端与系统音量 | 41 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
-| Android 标准调试版单元测试 | 333 项通过，无失败或跳过 |
+| 界面 | 6 项通过，包括延迟档位、双栏、矮屏滚动和窄屏换行 |
+| 两个模拟接收端与系统音量 | 44 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
+| Android 标准调试版单元测试 | 335 项通过，无失败或跳过 |
 | Android Lint | 0 个错误，84 条警告，包含本地化和证书校验等提示 |
+
+**0.7.7 双端实测**　使用 Android 16 手机、Windows 虚拟声卡、一台智能家庭屏 10 和 Google Play 版番茄小说。在手机直投与双端投送之间切换，核对原发送方先释放连接。协同一度断开约 2.1 秒，随后恢复同一次混音。电脑到家庭屏没有重连，用户确认恢复后可以听到朗读。协同中断时，手机音频仍可能暂停。
+
+**延迟怎么读**　测试中把缓冲设为 250 毫秒。播放中从其他档位切换过来时，发送端估算约 260 毫秒。重新连接后，因启动预读，发送端估算约 335 毫秒。手机还需经过采集、网络和电脑混音队列。部分测试出现了手机音频缓冲不足，低于 150 毫秒也曾遇到卡顿和无声。因此 250 毫秒只是本次听书建议的起点，不能据此推算所有音箱的最低出声延迟。
+
+Windows 本地日志中的 `estimate` 从编码后入队算到计划播放时刻，`phoneWait` 是手机音频到达电脑后进入混音前的等待时间，`under` 记录手机输入缓冲不足，`reconnect` 表示电脑到音箱的重连次数。以上数据均不包含扬声器的实际出声时间。本次未使用麦克风。
+
+### 其他功能的既有验证
 
 **Windows 0.7.6 实测**　用单独安装目录和应用标识复用发布版的程序文件及端点处理脚本，验证默认隐藏、重复覆盖安装、取消勾选恢复、重新勾选和卸载还原。测试实例不包含正式版的配对与设置清理步骤。随后在实际 Windows 环境覆盖安装，检查 16ch 已禁用、主播放设备和录音端保持启用。通过「小米妙播」向一台家庭屏 10 投送，检查音频帧、设备计时响应及重连情况。
 

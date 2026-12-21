@@ -51,8 +51,9 @@ internal sealed class Receiver : IDisposable
         BinaryPrimitives.WriteUInt16BigEndian(buffer.AsSpan(3),(ushort)seq);
         BinaryPrimitives.WriteInt32BigEndian(buffer.AsSpan(5),body.Length);
         body.CopyTo(buffer,9);
-        s.Write(buffer);
+        lock(s) s.Write(buffer);
     }
+    public void SignalSeize() => Reply(control!.GetStream(),0x22,19,[5,115,101,105,122,101,3,2]);
     async Task Run(TcpClient c)
     {
         var handles=new List<TcpClient>{c};

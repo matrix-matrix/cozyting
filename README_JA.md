@@ -1,10 +1,10 @@
 # CozyTing Link · Windows と Android の連携版
 
-[简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.6) · [ビルド手順](docs/link/build.md)
+[简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.7) · [ビルド手順](docs/link/build.md)
 
 スマートフォンで朗読を、PC で音楽を再生。CozyTing Link は二つの音声を Windows でミックスし、家庭内 LAN を通じて各部屋の MiPlay 対応スピーカーやスマートディスプレイに配信できます。
 
-[Windows 0.7.6 x64](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Windows-0.7.6-x64-Setup.exe) · [Android 0.7.4 arm64](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/SHA256SUMS.txt)
+[Windows 0.7.7 x64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Windows-0.7.7-x64-Setup.exe) · [Android 0.7.7 arm64](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/CozyTing-Link-Android-0.7.7-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/link-v0.7.7/SHA256SUMS.txt)
 
 Windows インストーラーは未署名です。インストールする前に SHA-256 の値を照合してください。
 
@@ -13,6 +13,10 @@ PC がオンラインでスマホからのリモート操作を許可してい�
 Android の通知では、PC との連携時に「スマホ」と「PC」の配信先を個別に切り替えられます。青いチェックは配信中を示します。ペア設定済みのワイヤレス デバッグで配信する場合は、通知を開いたまま切り替えられます。新たに画面共有の許可が必要な場合は通知タイトルから操作します。再生状態、音源、接続先を示す通知タイトルをタップすると、四つの配信先と説明が表示されます。PC と連携していないときは「スマホ配信」「端末で再生」の二択です。ホーム画面や通知から開く操作パネルで、歯車をタップすると PC 連携の設定を開けます。[画面例](docs/link/android.md#图标和电脑协同入口)
 
 **VB-CABLE の再生デバイス**　Windows のインストーラーでは CABLE In 16ch を非表示にする設定が初めから選択されています。この端子は他のアプリでも使用できなくなるため、必要な場合はチェックを外してください。通常の入力と CABLE Output は引き続き使えます。再インストール時にチェックを外すか、アンインストールすると、アプリが無効にした端子が復元されます。元から無効だった場合は変更しません。
+
+**遅延の設定**　朗読には「低延迟」（250 ミリ秒）がおすすめです。音が途切れたら「均衡」（既定の 400 ミリ秒）または「标准」（800 ミリ秒）をお試しください。「极速」（150 ミリ秒）は安定した回線で 1 台のスピーカーを使う場合に適しています。150 ミリ秒未満は実験用です。両端末から配信するときは、どちらで操作しても PC 側の共通バッファが変わります。スマホ単独の設定は別に保存されます。表示される推定値にはスマホからの転送、ミックス待ち、スピーカー内部の処理時間は含まれません。
+
+**接続が切れたとき**　スマホは約 15 秒間、元のミックスへの復帰を試みます。自動でスマホの直接配信に切り替わることはありません。PC を終了する前に「スマホのみ配信」を選ぶと、スマホで再生を続けられます。スピーカーから切り替え通知が届いた場合、PC は送信状況と機器の応答を確認します。
 
 **Windows の音量とミュート**　PC のみ、または両方の配信を開始すると、部屋ごとの音量を保ったまま Windows の音量がグループの主音量に合います。Windows の主音量を変えると全スピーカーが同じ音量になります。個別調整では主音量は変わりません。ミュートはスマホ音声を含む配信全体に適用されます。保護上限を超えるときはアプリ内で確認してください。スマホのみの配信やローカル再生に戻すと、PC の出力先、音量、ミュート状態が元に戻ります。
 

@@ -52,7 +52,7 @@ pub fn clamp_playback_delay_us(delay_us: i64) -> i64 {
 /// All members share the media PTS clock. Only their RTSP presentation anchors differ.
 fn receiver_offset(base: i64, delay: i64, adjustment: i64) -> i64 {
     if adjustment == 0 { return base; }
-    let effective = (delay + adjustment).clamp(200_000, MAX_PLAYBACK_DELAY_US);
+    let effective = delay.saturating_add(adjustment).clamp(MIN_PLAYBACK_DELAY_US, MAX_PLAYBACK_DELAY_US);
     base + (effective - delay)
 }
 
@@ -1816,7 +1816,10 @@ mod tests {
         assert_eq!(super::receiver_offset(base, 400_000, 0), base);
         assert_eq!(super::receiver_offset(base, 400_000, 120_000), base + 120_000);
         assert_eq!(super::receiver_offset(base, 400_000, -40_000), base - 40_000);
-        assert_eq!(super::receiver_offset(base, 400_000, -700_000), base - 200_000);
+        assert_eq!(super::receiver_offset(base, 400_000, -700_000), base - 350_000);
+        assert_eq!(super::receiver_offset(base, 150_000, 10_000), base + 10_000);
+        assert_eq!(super::receiver_offset(base, 150_000, -100_000), base - 100_000);
+        assert_eq!(super::receiver_offset(base, 50_000, -10_000), base);
         assert_eq!(super::receiver_offset(base, 3_000_000, 4_000_000), base + 2_000_000);
     }
 

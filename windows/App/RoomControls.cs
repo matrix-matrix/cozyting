@@ -105,13 +105,13 @@ internal sealed class TimingDialog:Form
         LabelAt(speaker.ToString(),14,12,true);
         LabelAt("这台先响就增加补偿，后响就减少。",49,10);
         var minus=ButtonAt("− 10",23,91,75);
-        var input=new NumericUpDown{Minimum=200-group,Maximum=5000-group,Value=initial,Increment=10,
+        var input=new NumericUpDown{Minimum=50-group,Maximum=5000-group,Value=initial,Increment=10,
             Font=Face(12,true),TextAlign=HorizontalAlignment.Center,AccessibleName="延迟补偿毫秒"};
         input.SetBounds(107,94,116,33);Controls.Add(input);
         var plus=ButtonAt("＋ 10",232,91,75);
         var clear=ButtonAt("归零",316,91,82);
         var total=LabelAt("",137,10,true);
-        var bounds=LabelAt($"可输入 {200-group} 到 {5000-group} 毫秒，修改后自动保存。",171,9.1f);
+        var bounds=LabelAt($"可输入 {50-group} 到 {5000-group} 毫秒，修改后自动保存。",171,9.1f);
         var tone=ButtonAt("播放测试音",23,222,150);
         var close=ButtonAt("完成",242,222,156);
         close.Style(Blue,White,Blue);

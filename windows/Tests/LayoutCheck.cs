@@ -39,7 +39,24 @@ internal static class LayoutCheck
             foreach(Control c in parent.Controls) Realize(c);
         }
         Realize(form);
+        var preset=Field<ComboBox>("preset");
+        var delay=Field<NumericUpDown>("delay");
+        foreach(var ms in new[]{800,250,150,50,400}){
+            delay.Value=ms;
+            if(preset.SelectedIndex!=PlaybackDelay.Preset(ms) || string.IsNullOrWhiteSpace(preset.Text) ||
+               preset.Bounds.IntersectsWith(delay.Bounds)) throw new InvalidOperationException("Delay controls");
+        }
+        Console.WriteLine("PASS delay presets follow custom input and fit in the desktop panel");
         form.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
+        // DrawToBitmap skips the selected text for native drop-downs on a hidden form.
+        // Use the control's real value and metrics in the off-screen test preview.
+        using(var g=Graphics.FromImage(image)){
+            var origin=preset.PointToScreen(Point.Empty);
+            var area=new Rectangle(origin.X-form.Left+Dip(4),origin.Y-form.Top+2,
+                preset.Width-SystemInformation.VerticalScrollBarWidth-Dip(9),preset.Height-4);
+            TextRenderer.DrawText(g,preset.Text,preset.Font,area,preset.ForeColor,preset.BackColor,
+                TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.Left);
+        }
         image.Save(Path.Combine(Settings.Folder,"layout.png"));
         var collaboration=Field<LinkPanel>("linkView");
         var desktop=Field<Panel>("desktop");

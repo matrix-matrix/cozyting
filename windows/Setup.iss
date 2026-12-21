@@ -1,5 +1,5 @@
 #define MyApp "CozyTing"
-#define MyVersion "0.7.6"
+#define MyVersion "0.7.7"
 #define Build "..\.local\published"
 [Setup]
 AppId=CozyTing.Windows
@@ -52,6 +52,7 @@ Type: files; Name: "{localappdata}\CozyTing.Windows\options.json"
 Type: files; Name: "{localappdata}\CozyTing.Windows\options.json.tmp"
 Type: files; Name: "{localappdata}\CozyTing.Windows\check.log"
 Type: files; Name: "{localappdata}\CozyTing.Windows\core.log"
+Type: files; Name: "{localappdata}\CozyTing.Windows\playback.log"
 Type: dirifempty; Name: "{localappdata}\CozyTing.Windows"
 Type: dirifempty; Name: "{app}"
 [Registry]

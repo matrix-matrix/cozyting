@@ -146,7 +146,7 @@ class DeskActivity:Activity() {
         AlertDialog.Builder(this).setTitle("单台延迟补偿 · 毫秒").setMessage("先响就增加，后响就减少。输入 0 可归零。")
             .setView(v).setNegativeButton("取消",null).setPositiveButton("应用"){_,_->
                 v.text.toString().toIntOrNull()?.let{
-                    command("trim","id" to room.optString("id"),"v" to it.coerceIn(200-delay,5000-delay))
+                    command("trim","id" to room.optString("id"),"v" to it.coerceIn(50-delay,5000-delay))
                 }
             }.show()
     }
@@ -223,7 +223,7 @@ class DeskActivity:Activity() {
                 val rooms=card("电脑输出设备")
                 val delay=s.optInt("delay",400)
                 slider(rooms,"总音量",s.optInt("master")){command("volume","id" to "","v" to it)}
-                slider(rooms,"全组缓冲",delay,200,3000," ms"){command("delay","v" to it)}
+                slider(rooms,"全组缓冲",delay,50,3000," ms"){command("delay","v" to it)}
                 for(d in s.rooms()){
                     val id=d.optString("id")
                     toggle(rooms,d.optString("name")+" · "+(if(d.optString("phase")=="streaming")"播放中" else id),d.optBoolean("on")){

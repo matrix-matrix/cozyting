@@ -2,11 +2,40 @@ using System.Runtime.InteropServices;
 
 namespace CozyTing;
 
+internal static class PlaybackDelay
+{
+    public const int Minimum=50;
+    public static int Value(int preset) => preset switch { 0=>800,1=>400,2=>250,3=>150,_=>0 };
+    public static int Preset(int ms) => ms switch { 800 or 1000=>0,400=>1,250=>2,150=>3,_=>4 };
+    public static int Blocks(int ms) => ms switch { <200=>2,<350=>3,_=>4 };
+    public static string Hint(int ms) => ms switch {
+        <150=>"实验值 · 断音请调高，建议单台使用",
+        150=>"极速 · 建议单台音箱和稳定网络",
+        _=>"各台缓冲 = 全组缓冲 + 单台补偿"
+    };
+}
+
 // All buffers hold interleaved stereo at 48 kHz. The Windows encoder owns the clock.
 internal sealed class NetworkAudio
 {
     const int Slots=Aac.Frames*16;
     readonly short[] ring=new short[Slots*2];
+    readonly long[] arrival=new long[Slots];
+    const int MaxPrime=6*Aac.Frames;
+    const int StableBlocks=45*Aac.Rate/Aac.Frames;
+    int baseline=4*Aac.Frames,prime=4*Aac.Frames,stable;
+    internal int TargetMs { get { lock(gate)return prime/48; } }
+    public int WaitMs {get; private set;}=-1;
+    public void Tune(int ms) {
+        lock(gate) {
+            int target=PlaybackDelay.Blocks(ms)*Aac.Frames;
+            if(target==baseline)return;
+            baseline=prime=target;
+            stable=0;
+            // Live retuning should not discard speech already in the ring.
+            // Read's small clock correction moves the queue toward the new target.
+        }
+    }
     readonly object gate=new();
     int head,count;
     bool primed;
@@ -17,22 +46,26 @@ internal sealed class NetworkAudio
     public long Underruns {get;private set;}
     public int Buffered {get{lock(gate)return count/48;}}
     public void Clear(){
-        lock(gate){primed=false;head=count=0;Array.Clear(ring);last=0;}
+        lock(gate){primed=false;head=count=stable=0;prime=baseline;Array.Clear(ring);last=0;WaitMs=-1;}
     }
     public void Push(ReadOnlySpan<byte> bytes)
     {
         if(bytes.Length is <4 or >16384 || bytes.Length%4!=0)return;
         var values=MemoryMarshal.Cast<byte,short>(bytes);
         lock(gate){
-            var now=Environment.TickCount64;
-            if(last!=0 && now-last>450){primed=false;count=head=0;}
+            var now=System.Diagnostics.Stopwatch.GetTimestamp();
+            if(last!=0 && System.Diagnostics.Stopwatch.GetElapsedTime(last,now).TotalMilliseconds>450){
+                primed=false;count=head=stable=0;WaitMs=-1;
+            }
             last=now;
             int frames=values.Length/2;
             if(count+frames>Slots){
-                int skip=count-4*Aac.Frames;
+                int skip=count-prime;
                 head=(head+skip)%Slots;count-=skip;Trims++;
             }
             int at=(head+count)%Slots,first=Math.Min(Slots-at,frames);
+            Array.Fill(arrival,now,at,first);
+            Array.Fill(arrival,now,0,frames-first);
             values[..(2*first)].CopyTo(ring.AsSpan(at*2));
             values[(2*first)..].CopyTo(ring);
             count+=frames;Packets++;
@@ -44,12 +77,24 @@ internal sealed class NetworkAudio
         lock(gate){
             dest.Clear();
             if(!primed){
-                if(count<4*Aac.Frames)return;
+                if(count<prime)return;
                 primed=true;
             }
-            if(count<Aac.Frames){primed=false;Underruns++;return;}
+            // A fractional clock correction can leave the next packet just a
+            // few samples short. Stretch that block instead of inserting silence.
+            if(count<Aac.Frames-12){
+                primed=false;Underruns++;WaitMs=-1;
+                prime=Math.Min(prime+Aac.Frames,MaxPrime);
+                stable=0;
+                return;
+            }
+            if(prime>baseline && ++stable>=StableBlocks){
+                prime-=Aac.Frames;
+                stable=0;
+            }
+            WaitMs=(int)Math.Clamp(System.Diagnostics.Stopwatch.GetElapsedTime(arrival[head]).TotalMilliseconds,0,10000);
             // Smooth small clock differences without inserting/dropping whole packets.
-            int take=Aac.Frames+Math.Clamp((count-4608)/420,-6,6);
+            int take=Aac.Frames+Math.Clamp((count-prime-Aac.Frames/2)/420,-6,6);
             take=Math.Min(count,take);
             for(int i=0;i<Aac.Frames;i++){
                 float point=(float)i*take/Aac.Frames;
@@ -60,7 +105,7 @@ internal sealed class NetworkAudio
                 dest[2*i+1]=(ring[a+1]*(1-f)+ring[b+1]*f)/32768f;
             }
             count-=take;head=(head+take)%Slots;
-            if(count>10*Aac.Frames){head=(head+count-4*Aac.Frames)%Slots;count=4*Aac.Frames;Trims++;}
+            if(count>prime+6*Aac.Frames){head=(head+count-prime)%Slots;count=prime;Trims++;}
         }
     }
 }

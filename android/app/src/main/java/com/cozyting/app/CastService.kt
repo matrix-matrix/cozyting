@@ -881,19 +881,54 @@ class CastService : Service() {
                 QuickSettingsTileCompat.requestListeningState(this)
             }
             ACTION_ADD, ACTION_REMOVE -> DeskLink.send(packet("room","id" to ip,"on" to (intent.action==ACTION_ADD)))
-            ACTION_SET_DELAY -> DeskLink.send(packet("delay","v" to intent.getIntExtra(EXTRA_DELAY,400).coerceIn(200,3000)))
+            ACTION_SET_DELAY -> DeskLink.send(packet("delay","v" to intent.getIntExtra(EXTRA_DELAY,400).coerceIn(50,3000)))
             else -> return false
         }
         return true
     }
 
+    private var retryRelayGeneration = 0
+
+    private fun endRelay() {
+        if (!DeskLink.relay) return
+        DeskLink.invite(this, getString(R.string.link_relay_ended))
+        stopCast(nextOutput = "pc")
+        stopSelf()
+    }
+
+    // Losing the PC control connection says nothing about ownership of
+    // the speaker. Resume only the same mix, never start a second sender.
+    private fun recoverRelay() {
+        DeskLink.clearAudio()
+        val generation = ++retryRelayGeneration
+        val expected = handle
+        val session = DeskLink.mixSession
+        val start = android.os.SystemClock.elapsedRealtime()
+        var sent = false
+        val retry = object : Runnable {
+            override fun run() {
+                if (generation != retryRelayGeneration || handle != expected || !running.get() || !DeskLink.relay) return
+                val state = DeskLink.state
+                val next = RelayRecovery.next(
+                    android.os.SystemClock.elapsedRealtime() - start, session,
+                    DeskLink.pcLive && DeskLink.canMix && DeskLink.mode != 2,
+                    state.optBoolean("receiving"), state.optString("mixSession"), sent)
+                when (next) {
+                    RelayRecovery.DONE -> { AppLog.i(TAG,"RELAY restored"); return }
+                    RelayRecovery.END -> { endRelay(); return }
+                    RelayRecovery.REJOIN -> sent = DeskLink.send(packet("resumeMix", "mixSession" to session))
+                    RelayRecovery.WAIT -> Unit
+                }
+                main.postDelayed(this, 500)
+            }
+        }
+        main.postDelayed(retry, 600)
+    }
+
     private fun scheduleJoinTimeout(expected:Long){
         main.postDelayed({
             if(running.get() && handle==expected && DeskLink.relay && !DeskLink.state.optBoolean("receiving")){
-                if(DeskLink.pcLive) {
-                    DeskLink.invite(this,"电脑未接受混音，手机已停止发送")
-                    stopCast();stopSelf()
-                }else resumeDirect()
+                endRelay()
             }
         },16500)
     }
@@ -947,7 +982,7 @@ class CastService : Service() {
                         if(DeskLink.canMix) {
                             DeskLink.sendJoin()
                             scheduleJoinTimeout(fresh)
-                        }else main.post{if(handle==fresh)resumeDirect()}
+                        }else main.post{if(handle==fresh)endRelay()}
                     }
                 }
             }
@@ -968,23 +1003,8 @@ class CastService : Service() {
             "direct"->{
                 if(DeskLink.relay)resumeDirect()
             }
-            "lost"->{
-                if(!DeskLink.relay)return
-                DeskLink.clearAudio()
-                val expected=handle
-                main.postDelayed({
-                    if(!running.get() || !DeskLink.relay || handle!=expected)return@postDelayed
-                    if(com.cozyting.app.link.LinkWire.wifiIp(this).isBlank()){
-                        DeskLink.invite(this,"已离开家庭 Wi-Fi，手机停止发送声音")
-                        stopCast();stopSelf()
-                        return@postDelayed
-                    }
-                    if(DeskLink.online && DeskLink.canMix && DeskLink.pcLive) {
-                        DeskLink.sendJoin()
-                        scheduleJoinTimeout(expected)
-                    }else resumeDirect()
-                },4000)
-            }
+            "endRelay"->endRelay()
+            "lost"->if(DeskLink.relay)recoverRelay()
         }
     }
 
@@ -995,8 +1015,9 @@ class CastService : Service() {
         val h=handle
         val ids=activeInitialIps
         if(ids.isEmpty()){stopCast();stopSelf();return}
-        val delay=DeskLink.state.optInt("delay",settingsStore.delayMs).let{if(it>0)it else autoDelayMs(this)}
+        val delay=settingsStore.delayMs.let { if (it > 0) it else autoDelayMs(this) }
         DeskLink.recovering=true
+        DeskLink.mixSession=""
         DeskLink.relay=false
         DeskLink.suspended=false
         DeskLink.clearAudio()
@@ -1658,6 +1679,7 @@ class CastService : Service() {
     internal fun stopCast(trigger: String = CastStopDiagnostics.SOURCE_UNSPECIFIED, nextOutput: String = "") {
         if (!running.getAndSet(false)) return
         if(DeskLink.relay)DeskLink.send(packet("leave","next" to nextOutput))
+        DeskLink.mixSession=""
         DeskLink.relay=false
         DeskLink.suspended=false
         DeskLink.recovering=false

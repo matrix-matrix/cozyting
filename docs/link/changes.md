@@ -1,5 +1,14 @@
 # 双端协同版变更记录
 
+## [link-v0.7.7](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.7) · 2026-12-21
+
+**Windows 与 Android 0.7.7**
+
+- 双端混音短暂断线后，手机尝试恢复同一会话。电脑退出或原会话结束时，手机不会自动直投抢占音箱。要主动交接，选择「仅手机投送」。
+- 电脑结合音频发送和设备回应判断接管，过滤重复通知。多房间中只释放确认中断的房间。
+- Windows 增加标准、均衡、低延迟、极速及自定义档位。双端投送共用电脑的全组缓冲，保留手机直投设置。修正低缓冲下单台延迟补偿的下限。
+- 手机音频抵达时间不稳定时，Windows 会调整混音前的等待时间。切换档位保留排队的语音，新增本地播放统计。[延迟使用说明](../../README.md#延迟怎么选)
+
 ## [windows-v0.7.6](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.6) · 2026-12-21
 
 **Windows 0.7.6，配套 Android 0.7.4**

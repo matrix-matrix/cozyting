@@ -71,6 +71,17 @@ internal static class GroupTests
             var mixer=new RoomMix();
             mixer.Update(stream.Stats().Receivers);
             Ensure(mixer.Levels[a.Ip]==40 && mixer.Levels[b.Ip]==60,"read current volumes 40/60");
+            var health=new StreamHealth();
+            a.SignalSeize();
+            await Until(()=>stream.Stats().Receivers.Any(r=>r.Notifies?.Any(n=>n.EndsWith(" seize=2"))==true));
+            Remote FirstRoom()=>stream.Stats().Receivers.Single(r=>r.Ip==a.Ip);
+            var snapshot=FirstRoom();
+            var verifying=Stopwatch.StartNew();
+            Ensure(health.Observe(snapshot,0)==Ownership.Checking,"wire seize indication starts verification");
+            await Task.Delay(1650);
+            await Until(()=>FirstRoom().Acks>snapshot.Acks,6000);
+            Ensure(health.Observe(FirstRoom(),verifying.ElapsedMilliseconds)==Ownership.Continuing && a.Sessions==1,"healthy real transport survives one seize notification");
+            Ensure(health.Observe(FirstRoom(),verifying.ElapsedMilliseconds+4000)==Ownership.Normal,"persisting history is consumed once");
             int asks=0;
             bool Apply(string? ip,int value,bool confirm,bool protection=true) => mixer.Apply(ip,value,protection,60,
                 elevated=>{asks++;return confirm;},stream.Volume);
