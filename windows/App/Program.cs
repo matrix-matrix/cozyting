@@ -26,6 +26,12 @@ internal static class Program
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        // Installer maintenance must not trigger the single-instance UI or
+        // change the user's playback route, pairing or volume preferences.
+        if (args is ["--hide-cable16"] or ["--restore-cable16"]) {
+            try { return Devices.ConfigureCable16(args[0] == "--hide-cable16") ? 0 : 2; }
+            catch { return 1; }
+        }
         using var stop=new EventWaitHandle(false,EventResetMode.AutoReset,StopKey);
         using var open=new EventWaitHandle(false,EventResetMode.AutoReset,OpenKey);
         using var single=new Mutex(true,SessionKey,out bool created);

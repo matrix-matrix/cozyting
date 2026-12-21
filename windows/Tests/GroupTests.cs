@@ -24,6 +24,7 @@ internal static class GroupTests
         if(args.Contains("--layout")) return LayoutCheck.Run();
         if(args.Contains("--peer")) return PeerCheck.Run().GetAwaiter().GetResult();
         if(args.Contains("--mix")) return MixCheck.Run();
+        if(args.Contains("--cable")) return CableVisibilityCheck.Run();
         MediaFoundationApi.Startup();
         try {return Run().GetAwaiter().GetResult();}
         finally {MediaFoundationApi.Shutdown();}

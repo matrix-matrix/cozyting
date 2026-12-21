@@ -8,11 +8,13 @@
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.5 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Windows-0.7.5-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.4 APK](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Windows-0.7.5-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/CozyTing-Android-0.7.4-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/windows-v0.7.5) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/SHA256SUMS.txt) |
+| Windows | [下载 0.7.6 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Windows-0.7.6-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.4 APK](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Link-Android-0.7.4-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Windows-0.7.6-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/CozyTing-Android-0.7.4-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/windows-v0.7.6) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
+
+**安装时隐藏多余的 16 声道设备**　Windows 安装程序默认勾选「隐藏 CABLE In 16ch 播放设备」。它会禁用该播放端点，其他应用也无法使用它。日常投送仍选「小米妙播」，录音端 CABLE Output 保持可用。需要 16 声道时请取消勾选。重新运行安装程序取消勾选，或卸载窝爱听，都会恢复由安装程序隐藏的设备。原来就禁用的设备保持禁用。
 
 ## Android 手机首页
 
@@ -156,6 +158,8 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 ## 常见问题
 
 **能用哪些设备？** 接收端需要支持 MiPlay 并允许局域网连接。能连蓝牙或能在米家里看到设备，并不能保证支持妙播。小爱音箱 Play 增强版目前不支持。多房间同步指各房间播同一份节目，不提供左右声道拆分或 5.1 环绕声。
+
+**如何恢复 CABLE In 16ch？** 再次运行安装程序，取消勾选「隐藏 CABLE In 16ch 播放设备」后完成安装。手动恢复时，按 Win + R 输入 `mmsys.cpl`，在「播放」页空白处右键选「显示禁用的设备」，再右键该设备选择「启用」。如果先装应用、后装 VB-CABLE，可重新运行安装程序来隐藏它。
 
 **两端能控制对方的系统音量吗？** 双向遥控主要控制窝爱听的音源比例、投送总音量、分房间音量及播放器。电脑投送时，Windows 主音量与音箱总控联动。仅手机投送时，电脑系统音量独立。切歌、暂停等命令需要播放器支持。
 

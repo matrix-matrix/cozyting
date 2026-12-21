@@ -1,15 +1,15 @@
-# 构建与校验 · windows-v0.7.5
+# 构建与校验 · windows-v0.7.6
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.5) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.6) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `windows-v0.7.5`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `windows-v0.7.6`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.5/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/windows-v0.7.6/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.5-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.6-x64-Setup.exe
 Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.4-arm64-v8a.apk
 ```
 
@@ -63,17 +63,20 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 
 ## 版本核对
 
-本次构建 Windows 0.7.5。配套的 Android 0.7.4 APK、Android 源码包和更新清单与 [Link 0.7.4](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) 一致。下表中 Android 部分为该版原有记录。
+本次构建 Windows 0.7.6。配套的 Android 0.7.4 APK、Android 源码包和更新清单与 [Link 0.7.4](https://github.com/matrix-matrix/cozyting/releases/tag/link-v0.7.4) 一致。下表中 Android 部分为该版原有记录。
 
 | 项目 | 结果 |
 | --- | --- |
 | Windows 核心 | 103 项通过 |
+| 安装器端点识别与恢复 | 11 项通过，覆盖预先禁用、重复安装、取消勾选和恢复失败重试 |
 | 混音、播放去向和发现 | 44 项通过，覆盖四种去向之间的转换 |
 | 配对与传输 | 8 项通过 |
 | 界面 | 5 项通过，包括双栏、矮屏滚动和窄屏换行 |
 | 两个模拟接收端与系统音量 | 41 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
 | Android 标准调试版单元测试 | 333 项通过，无失败或跳过 |
 | Android Lint | 0 个错误，84 条警告，包含本地化和证书校验等提示 |
+
+**Windows 0.7.6 实测**　用单独安装目录和应用标识复用发布版的程序文件及端点处理脚本，验证默认隐藏、重复覆盖安装、取消勾选恢复、重新勾选和卸载还原。测试实例不包含正式版的配对与设置清理步骤。随后在实际 Windows 环境覆盖安装，检查 16ch 已禁用、主播放设备和录音端保持启用。通过「小米妙播」向一台家庭屏 10 投送，检查音频帧、设备计时响应及重连情况。
 
 **Windows 0.7.5 实测**　使用 Windows、虚拟声卡、一台家庭屏 10 和已配对手机。电脑投送时，分别修改系统主音量与应用总控，核对两者双向联动。单独调整房间音量后验证混音静音和取消静音。切到手机直投后，确认电脑本地音量恢复且独立可调。最后恢复双端投送。边界音量和多房间使用模拟接收端验证。
 

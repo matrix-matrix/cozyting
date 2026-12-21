@@ -7,7 +7,7 @@ using Microsoft.Win32;
 namespace CozyTing;
 
 internal record Endpoint(string Id, string Name, bool IsCable);
-internal static class Devices
+internal static partial class Devices
 {
     public static Endpoint Describe(MMDevice d) => new(d.ID, d.FriendlyName,
         d.DeviceFriendlyName.Contains("VB-Audio Virtual Cable",StringComparison.OrdinalIgnoreCase)
@@ -81,12 +81,16 @@ internal static class Devices
         void GetProcessingPeriod(); void SetProcessingPeriod(); void GetShareMode(); void SetShareMode();
         void GetPropertyValue(); void SetPropertyValue();
         void SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id,Role role);
+        void SetEndpointVisibility([MarshalAs(UnmanagedType.LPWStr)] string id,
+            [MarshalAs(UnmanagedType.Bool)] bool visible);
     }
     public static void SetDefault(string id,Role role)
+        => WithPolicy(cfg => cfg.SetDefaultEndpoint(id,role));
+    static void WithPolicy(Action<IPolicyConfig> change)
     {
         var cls=Type.GetTypeFromCLSID(new Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9"),true)!;
         var cfg=(IPolicyConfig)Activator.CreateInstance(cls)!;
-        try { cfg.SetDefaultEndpoint(id,role); }
+        try { change(cfg); }
         finally { Marshal.ReleaseComObject(cfg); }
     }
     public static readonly Role[] MediaRoles=[Role.Console,Role.Multimedia];

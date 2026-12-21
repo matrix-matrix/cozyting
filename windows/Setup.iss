@@ -1,5 +1,5 @@
 #define MyApp "CozyTing"
-#define MyVersion "0.7.5"
+#define MyVersion "0.7.6"
 #define Build "..\.local\published"
 [Setup]
 AppId=CozyTing.Windows
@@ -31,6 +31,7 @@ Name: "zhcn"; MessagesFile: "..\.local\zh.isl"
 [Tasks]
 Name: "desktop"; Description: "在桌面创建快捷方式"
 Name: "rename"; Description: "将已安装的 VB-CABLE 播放设备 CABLE Input 命名为“小米妙播”"
+Name: "hide16"; Description: "隐藏 CABLE In 16ch 播放设备（卸载时恢复原状态）"
 [Files]
 Source: "{#Build}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "NAudio-LICENSE.txt"; DestDir: "{app}"
@@ -55,6 +56,7 @@ Type: dirifempty; Name: "{localappdata}\CozyTing.Windows"
 Type: dirifempty; Name: "{app}"
 [Registry]
 Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "RenamedEndpoint"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "HiddenCable16Endpoint"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
 Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "DriverTool"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "CozyTing.Windows"; Flags: dontcreatekey uninsdeletevalue
 [Code]
@@ -77,11 +79,38 @@ begin
   end;
   if not Result then SuppressibleMsgBox('请先安装微软 .NET 8 桌面运行时 x64，再重新运行安装程序。', mbError, MB_OK, IDOK);
 end;
+procedure ConfigureCable16(Hide: Boolean);
+var Exe, Params, Failure: String;
+    Code: Integer;
+begin
+  if (not Hide) and (not RegValueExists(HKCU, 'Software\CozyTing.Windows', 'HiddenCable16Endpoint')) then exit;
+  Exe := ExpandConstant('{app}\CozyTing.exe');
+  if Hide then begin
+    Params := '--hide-cable16';
+    Failure := '未能隐藏 CABLE In 16ch。请检查 VB-CABLE 设备后重试。';
+  end else begin
+    Params := '--restore-cable16';
+    Failure := '未能自动恢复 CABLE In 16ch。可在 Windows 声音设置中重新启用该播放设备。';
+  end;
+  repeat
+    Code := -1;
+    if Exec(Exe, Params, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then begin
+      Log('CozyTing endpoint task completed: ' + Params);
+      exit;
+    end;
+    Log('CozyTing endpoint task failed: ' + Params + ' (' + IntToStr(Code) + ')');
+  until SuppressibleMsgBox(Failure, mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY;
+end;
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then ConfigureCable16(WizardIsTaskSelected('hide16'));
+end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var Params, Exe: String;
     Code: Integer;
 begin
   if CurUninstallStep <> usUninstall then exit;
+  ConfigureCable16(False);
   Exe := ExpandConstant('{app}\CozyTing.exe');
   Params := '--uninstall';
   if UninstallSilent then Params := Params + ' --quiet';

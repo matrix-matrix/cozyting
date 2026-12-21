@@ -1,5 +1,13 @@
 # 双端协同版变更记录
 
+## [windows-v0.7.6](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.6) · 2026-12-21
+
+**Windows 0.7.6，配套 Android 0.7.4**
+
+- 安装时默认勾选「隐藏 CABLE In 16ch 播放设备」，可独立取消选择。保留「小米妙播」及 CABLE Output。
+- 只记录安装程序主动禁用的端点。重复升级保留原始记录。取消勾选重新安装，或卸载后恢复。原本已禁用的端点保持禁用。
+- 增加设备识别、重复安装和卸载恢复测试。[安装与卸载说明](../../windows/使用说明.txt)
+
 ## [windows-v0.7.5](https://github.com/matrix-matrix/cozyting/releases/tag/windows-v0.7.5) · 2026-12-21
 
 **Windows 0.7.5，配套 Android 0.7.4**
