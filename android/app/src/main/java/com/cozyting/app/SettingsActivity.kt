@@ -69,6 +69,7 @@ import java.util.UUID
 class SettingsActivity : Activity() {
     companion object {
         const val EXTRA_TRIGGER_DISCOVER = "trigger_discover"
+        internal const val EXTRA_SHOW_CAPTURE_ENGINE = "show_capture_engine"
         const val EXTRA_DEVICES_CHANGED = "devices_changed"
         private const val REQ_LOCAL_PROBE = 44
         private const val REQ_FEEDBACK_IMAGES = 45
@@ -594,6 +595,16 @@ class SettingsActivity : Activity() {
         root.addView(debugCard)
 
         scrollHost.setContent(root, palette.bgCanvas)
+        if (intent.getBooleanExtra(EXTRA_SHOW_CAPTURE_ENGINE, false)) {
+            // The initial render can be replaced by onResume before layout.
+            // Consume the request only on the attached page, once.
+            root.post {
+                if (root.isAttachedToWindow && intent.getBooleanExtra(EXTRA_SHOW_CAPTURE_ENGINE, false)) {
+                    intent.removeExtra(EXTRA_SHOW_CAPTURE_ENGINE)
+                    scrollHost.scrollView?.scrollTo(0, (castCard.top - dp(40)).coerceAtLeast(0))
+                }
+            }
+        }
     }
 
     private fun buildDebugBody(body: LinearLayout) {

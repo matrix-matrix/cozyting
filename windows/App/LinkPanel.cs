@@ -34,7 +34,7 @@ internal sealed class LinkPanel: Panel
     string discoveryHint="";
     bool scanning,found;
     long nextScan;
-    readonly ActionButton pair,drop,pause,stop;
+    readonly ActionButton pair,drop;
     readonly ActionButton[] choices=new ActionButton[4];
     readonly Label routeHint;
     static readonly string[] routeNames=["双端投送","仅电脑投送","仅手机投送","各自本地"];
@@ -136,11 +136,9 @@ internal sealed class LinkPanel: Panel
         var c=Add(this,new Card(),22,375,564,212);
         TextAt(c,"遥控手机",14,7,115,36,true,11);
         remoteState=TextAt(c,"",134,7,411,36);
-        ButtonAt(c,"上一曲",15,47,84,()=>SendMedia("prev"));
-        ButtonAt(c,"播放 / 暂停",107,47,110,()=>SendMedia("toggle"));
-        ButtonAt(c,"下一曲",225,47,84,()=>SendMedia("next"));
-        pause=ButtonAt(c,"暂停传输",317,47,110,()=>link.Send(new{op=phone.Yes("relay")?"suspend":"pause"}));
-        stop=ButtonAt(c,"停止投送",435,47,110,()=>link.Send(new{op="stopPhone"}));
+        ButtonAt(c,"上一曲",15,47,170,()=>SendMedia("prev"));
+        ButtonAt(c,"播放 / 暂停",195,47,170,()=>SendMedia("toggle"));
+        ButtonAt(c,"下一曲",375,47,170,()=>SendMedia("next"));
         sources=Choice(c,17,94,215);
         sources.SelectionChangeCommitted+=(_,_)=>{if(sources.SelectedItem is DeviceOption d)link.Send(new{op="source",id=d.Id});};
         master=Add(c,new Fader("手机直投总音量",221),324,91,221,34);
@@ -239,8 +237,8 @@ internal sealed class LinkPanel: Panel
             bool granted=link.Online && phone.Yes("control"),direct=granted && phone.Yes("direct");
             bool cast=direct || (granted && phone.Yes("relay"));
             remoteState.Text=!link.Online?"请先连接手机":!granted?"请在手机上授权电脑控制":(cast?phone.Text("source")+"  ·  "+(direct?"手机直投":"混音中"):"已连接，可控制手机播放器");
-            stop.Enabled=pause.Enabled=cast;
-            pause.Text=phone.Yes("paused")||phone.Yes("suspended")?"恢复传输":"暂停传输";
+            if(cast && (phone.Yes("paused") || phone.Yes("suspended")))
+                remoteState.Text="传输已暂停，可在手机通知控制卡恢复";
             var list=Items(phone,"rooms");var apps=Items(phone,"sources");
             UpdateList(rooms,list,ref lastIds,"手机直投设备");
             UpdateList(sources,apps,ref lastSources,"手机常用音源");

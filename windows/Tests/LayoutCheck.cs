@@ -68,6 +68,13 @@ internal static class LayoutCheck
         if(tiles.Length!=4 || tiles.Any(t=>t.Left<0 || t.Right>t.Parent!.ClientSize.Width ||
             t.Bottom>t.Parent.ClientSize.Height || tiles.Any(k=>k!=t && k.Bounds.IntersectsWith(t.Bounds))))
             throw new InvalidOperationException("Route buttons");
+        var phone=collaboration.Controls.OfType<Card>().Single(c=>c.AccessibleName=="遥控手机");
+        var playback=phone.Controls.OfType<ActionButton>().OrderBy(b=>b.Left).ToArray();
+        if(!playback.Select(b=>b.Text).SequenceEqual(["上一曲","播放 / 暂停","下一曲"]) ||
+            playback.Max(b=>b.Width)-playback.Min(b=>b.Width)>1 || playback.Last().Right>phone.ClientSize.Width ||
+            playback.Any(b=>playback.Any(other=>other!=b && other.Bounds.IntersectsWith(b.Bounds))))
+            throw new InvalidOperationException("Phone player actions");
+        Console.WriteLine("PASS remote phone has three equal media keys and no duplicate cast actions");
         using var snapshot=new Bitmap(collaboration.Width,collaboration.Height);
         collaboration.DrawToBitmap(snapshot,new Rectangle(Point.Empty,snapshot.Size));
         snapshot.Save(Path.Combine(Settings.Folder,"link-panel.png"));

@@ -113,6 +113,73 @@ class CaptureScopeUiTest {
         }
     }
 
+    @Test fun projectionHelpCancelPreservesMode() = checkProjectionHelp(false)
+    @Test fun projectionHelpOpensEngineSettingsOnRequest() = checkProjectionHelp(true)
+
+    private fun checkProjectionHelp(open:Boolean) {
+        val ctl=Robolectric.buildActivity(MainActivity::class.java,Intent().putExtra("ui_preview",true)).setup()
+        val a=ctl.get()
+        try {
+            val prefs=PrefsCastSettingsStore(a)
+            prefs.captureScopeMode=SINGLE_APP
+            prefs.captureEngineMode=CaptureEngineMode.STANDARD
+            ctl.pause().resume()
+            // Starting MainActivity may enqueue the Android permission sheet.
+            val launches = shadowOf(a)
+            while (launches.nextStartedActivity != null) { /* drain startup requests */ }
+            val root=a.findViewById<View>(android.R.id.content)
+            assertTrue(visible(root,a.getString(R.string.main_source_global_title)).single().performClick())
+            val dialog=org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            assertTrue(dialog.isShowing)
+            val contents=dialog.window!!.decorView
+            fun find(id:Int)=visible(contents,a.getString(id)).single()
+            find(R.string.home_scope_projection_title)
+            find(R.string.home_scope_requires_wireless)
+            assertTrue(find(if(open) R.string.home_scope_open_settings else R.string.common_cancel).performClick())
+            assertFalse(dialog.isShowing)
+            assertEquals(CaptureEngineMode.STANDARD,prefs.captureEngineMode)
+            assertEquals(GLOBAL_MEDIA,prefs.captureScopeMode)
+            val started=shadowOf(a).nextStartedActivity
+            if(open) {
+                assertEquals(SettingsActivity::class.java.name,started.component?.className)
+                assertTrue(started.getBooleanExtra(SettingsActivity.EXTRA_SHOW_CAPTURE_ENGINE,false))
+            } else assertNull(started)
+            prefs.captureEngineMode=CaptureEngineMode.WIRELESS_DEBUG
+            assertEquals(SINGLE_APP,prefs.captureScopeMode)
+        } finally { ctl.pause().stop().destroy() }
+    }
+
+    @Test fun liveProjectionWithWirelessPendingExplainsRestartWithoutTouchingCast() {
+        val ctl=Robolectric.buildActivity(MainActivity::class.java,Intent().putExtra("ui_preview",true)).setup()
+        val a=ctl.get()
+        val prevSource=CastService.source
+        val prevEngine=CastService.activeEngineMode
+        val prevScope=CastService.activeScopeMode
+        val prevLive=CastService.running.get()
+        try {
+            PrefsCastSettingsStore(a).captureEngineMode=CaptureEngineMode.WIRELESS_DEBUG
+            CastService.source="app"
+            CastService.activeEngineMode=CaptureEngineMode.STANDARD
+            CastService.activeScopeMode=GLOBAL_MEDIA
+            CastService.running.set(true)
+            val root=a.findViewById<View>(android.R.id.content)
+            visible(root,a.getString(R.string.main_source_global_title)).single().performClick()
+            val dlg=org.robolectric.shadows.ShadowDialog.getLatestDialog()
+            val view=dlg.window!!.decorView
+            assertTrue(visible(view,a.getString(R.string.home_scope_wireless_pending)).isNotEmpty())
+            assertTrue(visible(view,a.getString(R.string.home_scope_open_settings)).isEmpty())
+            visible(view,a.getString(R.string.common_got_it)).single().performClick()
+            assertTrue(CastService.running.get())
+            assertEquals(CaptureEngineMode.STANDARD,CastService.activeEngineMode)
+        } finally {
+            CastService.running.set(prevLive)
+            CastService.activeEngineMode=prevEngine
+            CastService.activeScopeMode=prevScope
+            CastService.source=prevSource
+            ctl.pause().stop().destroy()
+        }
+    }
+
     @Test fun projectionKeepsWirelessPreference() {
         val ctl=Robolectric.buildActivity(MainActivity::class.java,Intent().putExtra("ui_preview",true)).setup()
         try {

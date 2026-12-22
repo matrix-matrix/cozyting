@@ -20,8 +20,6 @@ class DeskActivity:Activity() {
     private val prefs by lazy{linkPrefs()}
     private val discovery by lazy{PhoneDiscovery(this)}
     private var signature=""
-    private var requested: OutputChoice? = null
-    private var waitUntil = 0L
     private var editing=false
     private var lastEdit=0L
     private val code by lazy { EditText(this).apply {
@@ -34,13 +32,6 @@ class DeskActivity:Activity() {
     private val update=object:Runnable{
         override fun run(){
             val state=DeskLink.state
-            if (requested != null && (!DeskLink.online || selectedOutput() == requested ||
-                        SystemClock.elapsedRealtime() > waitUntil)) {
-                if (requested != selectedOutput() && DeskLink.online)
-                    Toast.makeText(this@DeskActivity, R.string.route_failed, Toast.LENGTH_LONG).show()
-                requested = null
-                signature = ""
-            }
             val sig=listOf(DeskLink.online,DeskLink.host,DeskLink.status,DeskLink.invitation,DeskLink.relay,
                 DeskLink.suspended,DeskLink.recovering,CastService.running.get(),DeskLink.paired(this@DeskActivity),
                 state.optString("rooms"),state.optInt("master"),state.optInt("delay"),state.optBoolean("accept"),
@@ -120,24 +111,6 @@ class DeskActivity:Activity() {
         DeskLink.state.optBoolean("receiving")
     )
 
-    private fun beginPhone(mix: Boolean) {
-        if (isFinishing || isDestroyed || !hasWindowFocus() || !DeskLink.canControl) return
-        val expiry = SystemClock.elapsedRealtime() + 8000
-        DeskLink.mixGestureUntil = if (mix) expiry else -expiry
-        startActivity(Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
-        finish()
-    }
-
-    private fun chooseOutput(choice: OutputChoice) {
-        if (isFinishing || !hasWindowFocus() || !DeskLink.canControl || requested != null) return
-        if (RouteControls.choose(this, choice, beginPhone = ::beginPhone)) {
-            requested = choice
-            waitUntil = SystemClock.elapsedRealtime() + 18000
-            signature = ""
-        }
-    }
-
     private fun trimDialog(room:JSONObject,delay:Int){
         val v=EditText(this).apply{
             inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
@@ -156,12 +129,29 @@ class DeskActivity:Activity() {
         val top=row(root)
         top.gravity=Gravity.CENTER_VERTICAL
         top.addView(UiComponents.iconCircleButton(this,palette,R.drawable.ic_ui_back,getString(R.string.common_back)){finish()})
-        label(top,"  电脑协同",21f,true)
+        label(top,"  "+getString(R.string.home_desktop_short),21f,true)
         val host=DeskLink.host
         val paired=DeskLink.paired(this)
         val s=DeskLink.state
-        val current=card(if (paired) getString(R.string.route_heading) else "局域网连接")
-        label(current, DeskLink.status + (if (paired) "" else host?.let{"  ·  "+it.address}.orEmpty()),13f)
+        // Routing belongs to the home screen and quick panel. Only show
+        // the confirmed state here so the mixer stays within reach.
+        val current = if (paired && DeskLink.online) {
+            val selected = selectedOutput()
+            val status = when {
+                !DeskLink.canControl -> DeskLink.status
+                DeskLink.recovering || s.optBoolean("busy") || selected == null -> getString(R.string.route_wait)
+                else -> DeskLink.status + "  ·  " + getString(selected.title)
+            }
+            label(top, status, 13f).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) }
+            }
+            root
+        } else {
+            card(getString(R.string.desk_connection)).also { panel ->
+                label(panel, DeskLink.status + (if (paired) "" else host?.let{"  ·  "+it.address}.orEmpty()),13f)
+            }
+        }
         if(!paired) {
             val ip=LinkWire.wifiIp(this)
             label(current,"本机 Wi-Fi 地址    "+ip.ifBlank{"请接入家庭 Wi-Fi"},13f)
@@ -185,22 +175,8 @@ class DeskActivity:Activity() {
                 }
             if(DeskLink.invitation.isNotEmpty())label(current,DeskLink.invitation,15f,true)
             if(DeskLink.online && DeskLink.canControl){
-                val selected = selectedOutput()
-                val waiting = requested != null || DeskLink.recovering || s.optBoolean("busy") || selected == null
-                val allowMix = DeskLink.canMix && DeskLink.mode != 2
-                current.addOutputChoices(palette, RouteControls.live(), waiting, choose = ::chooseOutput)
-                val hint = when {
-                    requested != null -> R.string.route_busy
-                    waiting -> R.string.route_wait
-                    !allowMix -> R.string.route_block
-                    selected == OutputChoice.BOTH -> R.string.route_both_hint
-                    else -> R.string.route_local_tip
-                }
-                label(current,getString(hint),12f)
-                if (DeskLink.relay) {
-                    button(current, if(DeskLink.suspended) "恢复传输" else "暂停传输") {
-                        DeskLink.castAction?.invoke("suspend")
-                    }
+                if (DeskLink.relay && DeskLink.suspended) {
+                    label(current, getString(R.string.desk_transfer_suspended), 13f)
                 }
                 val play=row(card(getString(R.string.route_win_controls)))
                 button(play,"上一曲"){command("media","key" to "prev")}

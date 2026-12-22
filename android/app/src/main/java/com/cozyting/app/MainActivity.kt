@@ -131,6 +131,7 @@ class MainActivity : Activity() {
     private var latencyDetailsDialog: Dialog? = null
     private var updateDialog: Dialog? = null
     private var wirelessPromptDialog: Dialog? = null
+    private var scopeHelpDialog: Dialog? = null
     private var volumeConfirmDialog: Dialog? = null
     private var sharedUidConsentDialog: Dialog? = null
     private var settingsUpdateBadge: View? = null
@@ -368,6 +369,8 @@ class MainActivity : Activity() {
         updateDialog = null
         runCatching { wirelessPromptDialog?.dismiss() }
         wirelessPromptDialog = null
+        scopeHelpDialog?.dismiss()
+        scopeHelpDialog = null
         runCatching { volumeConfirmDialog?.dismiss() }
         volumeConfirmDialog = null
         runCatching { sharedUidConsentDialog?.dismiss() }
@@ -385,12 +388,7 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    // A local choice may require the main screen to start capture. Return to the
-    // controls once the service actually starts, unless the user moved on.
-    private var returnToDeskUntil = 0L
-
     override fun onPause() {
-        returnToDeskUntil = 0L
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(false)
         volumeKeyController.cancel()
         super.onPause()
@@ -402,7 +400,6 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) returnToDeskUntil = 0L
         if (quickChipDragController?.onDispatchTouchEvent(ev) == true) return true
         return super.dispatchTouchEvent(ev)
     }
@@ -427,32 +424,6 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         DeskLink.start(this)
-        val linkRequest = DeskLink.mixGestureUntil
-        if (linkRequest != 0L) {
-            DeskLink.mixGestureUntil = 0
-            window.decorView.postDelayed({
-                val link = DeskLink
-                if (!isFinishing && !isDestroyed && hasWindowFocus() && !CastService.running.get() &&
-                    kotlin.math.abs(linkRequest) > android.os.SystemClock.elapsedRealtime() && link.online) {
-                    val known=routeState.devices.filter { it.isCastSink }.map { it.id }.toSet()
-                    val remote=link.state.optJSONArray("rooms")
-                    val ids=(0 until (remote?.length()?:0)).mapNotNull { n ->
-                        remote?.optJSONObject(n)?.takeIf { it.optBoolean("on") }?.optString("id")?.takeIf {it in known}
-                    }.toSet().ifEmpty { lastSelectedSpeakerIds.filter {it in known}.toSet() }
-                    if (ids.isEmpty()) {
-                        android.widget.Toast.makeText(this,"请先在手机和电脑上选择同一台音箱",android.widget.Toast.LENGTH_LONG).show()
-                    } else {
-                        var state=CastRouteSelection.selectThisDevice(routeState).state
-                        ids.forEach{state=CastRouteSelection.setSpeakerChecked(state,it,true).state}
-                        routeState=state
-                        rememberSelectedSpeakers(ids)
-                        renderDevices()
-                        returnToDeskUntil = kotlin.math.abs(linkRequest)
-                        startCastTo(ids,true,linkRequest>0)
-                    }
-                }
-            },450)
-        }
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(true)
         if (!::settingsStore.isInitialized) return
         syncRemoteKeys()
@@ -796,6 +767,8 @@ class MainActivity : Activity() {
         updateDialog = null
         runCatching { wirelessPromptDialog?.dismiss() }
         wirelessPromptDialog = null
+        scopeHelpDialog?.dismiss()
+        scopeHelpDialog = null
         runCatching { volumeConfirmDialog?.dismiss() }
         volumeConfirmDialog = null
         runCatching { sharedUidConsentDialog?.dismiss() }
@@ -2660,21 +2633,45 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showScopeHelp(projection: Boolean) {
+        if (scopeHelpDialog?.isShowing == true || isFinishing || isDestroyed) return
+        val supported = CaptureScopeUi.canIsolate()
+        val pending = CaptureScopeUi.live && CastService.activeEngineMode != settingsStore.captureEngineMode
+        val selectedWireless = settingsStore.captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG
+        val openSettings = projection && supported && !selectedWireless
+        scopeHelpDialog = UiComponents.showStyleBDialog(
+            activity = this,
+            palette = palette,
+            title = getString(if (projection) R.string.home_scope_projection_title else R.string.settings_capture_scope_title),
+            message = getString(when {
+                !projection -> R.string.home_scope_requires_android13
+                pending && selectedWireless && supported -> R.string.home_scope_wireless_pending
+                else -> R.string.home_scope_requires_wireless
+            }),
+            footnote = when {
+                projection && !supported -> getString(R.string.home_scope_requires_android13)
+                projection && pending && !selectedWireless -> getString(R.string.scope_engine_restart)
+                else -> null
+            },
+            primaryLabel = getString(if (openSettings) R.string.home_scope_open_settings else R.string.common_got_it),
+            onPrimary = {
+                if (openSettings) startActivityForResult(
+                    Intent(this, SettingsActivity::class.java)
+                        .putExtra(SettingsActivity.EXTRA_SHOW_CAPTURE_ENGINE, true),
+                    REQ_SETTINGS,
+                )
+            },
+            secondaryLabel = if (openSettings) getString(R.string.common_cancel) else null,
+            onDismissed = { scopeHelpDialog = null },
+        )
+    }
+
     private fun toggleScope() {
-        if (CaptureScopeUi.live && CastService.activeEngineMode != settingsStore.captureEngineMode) {
-            showTransientStatus(getString(R.string.scope_engine_restart))
-            return
-        }
-        if (isProjectionEngine() || !CaptureScopeUi.canIsolate()) {
-            val reason = if (!CaptureScopeUi.canIsolate()) R.string.home_scope_requires_android13
-                else R.string.home_scope_requires_wireless
-            val dialog = android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.settings_capture_scope_title).setMessage(reason)
-                .setNegativeButton(R.string.common_cancel, null)
-            if (CaptureScopeUi.canIsolate()) dialog.setPositiveButton(R.string.title_settings) { _, _ ->
-                startActivityForResult(Intent(this, SettingsActivity::class.java), REQ_SETTINGS)
-            }
-            dialog.show()
+        // A change of engine takes effect on the next cast. Explain both
+        // the live projection session and a pending compatibility selection.
+        val projection = isProjectionEngine() || settingsStore.captureEngineMode == CaptureEngineMode.STANDARD
+        if (projection || !CaptureScopeUi.canIsolate()) {
+            showScopeHelp(projection)
             return
         }
         if (CaptureScopeUi.live && CastService.activeScopeMode != settingsStore.captureScopeMode) {
@@ -2769,14 +2766,6 @@ class MainActivity : Activity() {
             return
         }
         if (serviceRunning) {
-            if (returnToDeskUntil != 0L) {
-                val deadline = returnToDeskUntil
-                returnToDeskUntil = 0L
-                if (android.os.SystemClock.elapsedRealtime() < deadline && hasWindowFocus() &&
-                    !isFinishing && !isDestroyed && DeskLink.online) {
-                    DeskLink.open(this)
-                }
-            }
             wasServiceRunning = true
             castRequested = false
             val activeIps = CastService.activeReceiverIps()

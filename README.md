@@ -8,9 +8,9 @@
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.9 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Windows-0.7.9-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.10 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Link-Android-0.7.10-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Windows-0.7.9-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Android-0.7.10-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.10) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/SHA256SUMS.txt) |
+| Windows | [下载 0.7.11 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Windows-0.7.11-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.11 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Link-Android-0.7.11-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Windows-0.7.11-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Android-0.7.11-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.11) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
 
@@ -26,14 +26,14 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 
 ## Android 手机首页
 
-首页上方并排显示两个等宽按钮。左边的 **电脑协同** 打开遥控与混音，右边显示当前采集范围。在支持单 App 隔离的无感模式下，点击右侧标签即可切换。
+首页上方并排显示两个等宽按钮。左边的 **电脑协同** 显示连接状态和播放去向，可以遥控电脑播放器或调节混音。切换播放去向请用首页「输出设备」下方的四个按钮。右边显示当前采集范围。在支持单 App 隔离的无感模式下，点击右侧标签即可切换。
 
 | 采集范围 | 手机首页与设置 |
 | --- | --- |
 | 全局媒体 | 投送所有允许共享的媒体声音。隐藏音源选择卡、快捷栏和自动识别开关，保留当前曲目与播控。 |
 | 单 App 隔离 | 仅投送所选应用。显示常用音源、快捷切换和自动识别，保留上次的选择与开关偏好。 |
 
-设置里的「捕获范围」同样是左边全局、右边单 App。兼容模式只支持全局媒体。[切换时的行为和系统要求](docs/link/android.md#采集范围)
+设置里的「捕获范围」同样是左边全局、右边单 App。兼容模式下点「全局媒体」会说明限制。要投送单个 App，点「去设置」定位到「采集引擎」，切到「无感模式」后选「单 App 隔离」。[切换时的行为和系统要求](docs/link/android.md#采集范围)
 
 在「输出设备」下选择播放去向。蓝色对勾标出当前选择。上方的总音量控制所有房间，单个音箱卡片里的滑块只调这一台。
 
@@ -46,7 +46,7 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 
 ## Windows 双栏主界面
 
-左侧「输出设备」选房间、调音箱总音量和单台延迟。右侧「手机协同」直接切换播放去向、调节两路音量，或遥控手机播放器。窗口较窄时，协同区会排到下面。在托盘选择「手机协同与混音」也能定位到该区域。
+左侧「输出设备」选房间、调音箱总音量和单台延迟。右侧「手机协同」直接切换播放去向、调节两路音量，或遥控手机播放器。「遥控手机」的上一曲、播放 / 暂停、下一曲只操作手机播放器。要停投并保持连接，选上方「各自本地」。窗口较窄时，协同区会排到下面。在托盘选择「手机协同与混音」也能定位到该区域。
 
 [![Windows 主窗口左侧是两间房的音箱，右侧是四种播放去向、混音、遥控和配对](docs/link/windows-rooms.png)](docs/link/windows-rooms.png)
 
@@ -127,7 +127,7 @@ Windows 显示的发送端估算是从编码后的音频入队到计划播放的
 | --- | --- |
 | 从哪里调音量 | 双端或仅电脑投送时用左侧「输出设备」，仅手机投送时用右侧「遥控手机」。混音比例只影响相应音源，右键电脑音源滑块可静音或恢复。 |
 | 小说被音乐盖住 | 先降低电脑音源比例，或打开「手机出声时自动压低电脑音量」。手机安静后电脑音量逐渐恢复。该选项对手机发送的所有声音生效。 |
-| 暂时只听电脑 | 想让手机改回本地播放时选「仅电脑投送」。想保持混音连接时，将手机比例调到 0 或选「暂停传输」。 |
+| 暂时只听电脑 | 想让手机改回本地播放时选「仅电脑投送」。想保持混音连接时，将手机比例调到 0，或点手机通知标题，在快捷面板暂停传输。 |
 | 客厅与卧室音量不同 | 先设总音量，再分别微调。再次调整总音量会把已选音箱设为同一数值。Windows 范围 0–100%，默认跨过 60% 前确认，可在设置调整保护阈值或关闭保护。 |
 | 两个房间有回声 | 给先响的房间增加单台补偿，建议从 10 毫秒开始。全组缓冲影响所有房间。电脑和手机的音源延迟只改变两路混合前的相对时间。 |
 | 暂停很久也想保持连接 | 「空闲停投」设 0 表示保持。设为 1–60 分钟时，两路均持续安静达到设定时长后释放音箱。 |

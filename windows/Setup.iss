@@ -1,5 +1,5 @@
 #define MyApp "CozyTing"
-#define MyVersion "0.7.9"
+#define MyVersion "0.7.11"
 #define Build "..\.local\published"
 [Setup]
 AppId=CozyTing.Windows
@@ -26,6 +26,7 @@ CloseApplications=no
 RestartApplications=no
 UsePreviousTasks=yes
 ChangesEnvironment=no
+ChangesAssociations=yes
 VersionInfoVersion={#MyVersion}.0
 [Languages]
 Name: "zhcn"; MessagesFile: "..\.local\zh.isl"

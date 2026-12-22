@@ -91,6 +91,20 @@ class DesktopLinkAppearanceTest {
             background.draw(Canvas(tile))
             assertEquals(expected, tile.getPixel(32, 32))
             val icon = requireNotNull(ctx.getDrawable(R.mipmap.ic_launcher))
+            if (idx == 0) {
+                // Render the actual Link asset for each Windows shell size,
+                // without a launcher mask from another device or a screenshot.
+                val out = File("build/ui-previews/windows-icon").apply { mkdirs() }
+                for (size in listOf(16, 20, 24, 32, 40, 48, 64, 96, 128, 256)) {
+                    val image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                    icon.setBounds(0, 0, size, size)
+                    icon.draw(Canvas(image))
+                    File(out, "$size.png").outputStream().use {
+                        assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                    image.recycle()
+                }
+            }
             icon.setBounds(idx * 272, 0, idx * 272 + 256, 256)
             icon.draw(canvas)
             assertEquals(expected, sheet.getPixel(idx * 272 + 128, 14))

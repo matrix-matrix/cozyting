@@ -43,7 +43,6 @@ internal object DeskLink {
     @Volatile var mixSession=""
     @Volatile var receivedAt=0L
     @Volatile var requestAt=0L
-    var mixGestureUntil=0L
     val pcLive get()=online && state.optBoolean("active")
     val canControl get()=online && state.optBoolean("control")
     val canMix get()=canControl && state.optBoolean("accept")

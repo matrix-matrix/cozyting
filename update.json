@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T02:14:26Z",
+  "generated_at": "2026-12-22T02:39:43Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
-      "tag": "v0.7.10",
-      "version": "0.7.10",
+      "tag": "v0.7.11",
+      "version": "0.7.11",
       "prerelease": false,
-      "published_at": "2026-12-22T02:14:26Z",
-      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.10",
-      "notes": "手机首页的电脑协同和采集范围各占半行，高度与延迟按钮一致。点击右侧切换全局媒体和单 App。全局模式隐藏音源卡与自动识别开关，单 App 保留原设置。",
+      "published_at": "2026-12-22T02:38:51Z",
+      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.11",
+      "notes": "兼容模式下点首页采集范围标签，会说明只支持全局投送。想单独投送某个 App，可点「去设置」直接找到无感模式。取消后保持当前投送。电脑协同页精简了重复的投送按钮，保留播放去向和连接状态。",
       "android": {
         "min_sdk": 29,
         "assets": [
           {
             "abi": "arm64-v8a",
-            "name": "CozyTing-Link-Android-0.7.10-arm64-v8a.apk",
-            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Link-Android-0.7.10-arm64-v8a.apk",
+            "name": "CozyTing-Link-Android-0.7.11-arm64-v8a.apk",
+            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Link-Android-0.7.11-arm64-v8a.apk",
             "size_bytes": 2974920,
-            "sha256": "f8e9f760e6437972a4210919fb1f9b3f117c5293f800db87477d13c693c2b18c",
+            "sha256": "12510a78c1eb84297eaf2d5c5ada1577180d872fd0379582989617240a2980fc",
             "signed": true
           }
         ]
@@ -26,14 +26,14 @@
     }
   },
   "windows": {
-    "version": "0.7.9",
-    "tag": "v0.7.9",
+    "version": "0.7.11",
+    "tag": "v0.7.11",
     "arch": "x64",
-    "name": "CozyTing-Windows-0.7.9-x64-Setup.exe",
-    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Windows-0.7.9-x64-Setup.exe",
-    "size_bytes": 3128198,
-    "sha256": "17e6563bac7c5062f355fb64efc53f609fee9407779e15ebf3394d2c36071f16",
-    "notes": "在设置或托盘中手动检查更新。从 GitHub 下载、校验并覆盖安装。只更新 Android 时电脑不提示升级。",
-    "signature": "8+9M3dTcr4oo01HCjBAZaJPVsHrFoAkfRmIDbPUV1c4+8JkYF1wgfSNE+LaIEUokQ7h+5IUebGoO4SiszrWk5Q=="
+    "name": "CozyTing-Windows-0.7.11-x64-Setup.exe",
+    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Windows-0.7.11-x64-Setup.exe",
+    "size_bytes": 3136825,
+    "sha256": "9dbfa8a7e137c2187109ab1c13f58e9a923839e3ec3e253cc4d30e73670ae728",
+    "notes": "「遥控手机」保留上一曲、播放与暂停、下一曲。投送去向由上方四键控制。Windows 使用与手机 Link 一致的浅蓝小屋图标。",
+    "signature": "btQcbVdL6G82Gm9RLhm0YXoNM20zlgpJTrwqeNN6v2RkcmzUoSbR+yfGd1x8GliBoSW/UdUjYQT4vyBnU/4hng=="
   }
 }

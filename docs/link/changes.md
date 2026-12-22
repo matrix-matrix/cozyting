@@ -1,5 +1,14 @@
 # 双端协同版变更记录
 
+## [v0.7.11](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.11) · 2026-12-22
+
+**Android 与 Windows 0.7.11**
+
+- 兼容模式点首页「全局媒体」会说明范围限制。「去设置」直达采集引擎，「取消」保留当前选择。单 App 隔离需在 Android 13 及以上开启无感模式。
+- 手机「电脑协同」在顶部显示连接状态与当前去向，移除重复的投送四键和暂停传输键。可从首页或通知快捷面板切换播放去向。
+- Windows「遥控手机」保留三个播放键，移除暂停传输和停止投送。要停投并保持连接，请选上方「各自本地」。
+- Windows 主程序和安装包使用与手机 Link 一致的蓝底小屋图标。[双端使用说明](../../README.md#一起播放)
+
 ## [v0.7.10](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.10) · 2026-12-22
 
 **Android 0.7.10，配套 Windows 0.7.9**
