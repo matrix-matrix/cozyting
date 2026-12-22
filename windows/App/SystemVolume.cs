@@ -186,10 +186,10 @@ internal sealed partial class MainForm
         if (session == null || testing) return;
         if (volumeUnavailable) route.Text = "系统音量联动不可用，请用窝爱听总音量。";
         else if (systemVolume != null) {
-            var output = config.Virtual ? "虚拟声卡" : "系统回环 · 电脑也会出声";
+            var output = config.Virtual ? CableName : "系统回环 · 电脑也会出声";
             route.Text = systemVolume.Muted
-                ? $"{output}   ·   Windows 已静音，取消静音后恢复各房间音量"
-                : $"{output}   ·   Windows 音量控制音箱总音量";
+                ? $"{output}   ·   Windows 已静音"
+                : $"{output}   ·   Windows 控制音箱总音量";
         }
     }
 

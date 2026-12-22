@@ -1,11 +1,11 @@
 #define MyApp "CozyTing"
-#define MyVersion "0.7.11"
+#define MyVersion "0.7.12"
 #define Build "..\.local\published"
 [Setup]
 AppId=CozyTing.Windows
-AppName=窝爱听 CozyTing
+AppName=窝爱听
 AppVersion={#MyVersion}
-AppVerName=窝爱听 CozyTing {#MyVersion}
+AppVerName=窝爱听 Link {#MyVersion}
 AppPublisher=CozyTing 本地构建
 AppCopyright=CozyTing contributors, AGPL-3.0
 DefaultDirName={localappdata}\Programs\CozyTing
@@ -32,8 +32,9 @@ VersionInfoVersion={#MyVersion}.0
 Name: "zhcn"; MessagesFile: "..\.local\zh.isl"
 [Tasks]
 Name: "desktop"; Description: "在桌面创建快捷方式"
-Name: "rename"; Description: "将已安装的 VB-CABLE 播放设备 CABLE Input 命名为“小米妙播”"
-Name: "hide16"; Description: "隐藏 CABLE In 16ch 播放设备（卸载时恢复原状态）"
+Name: "vbcable"; Description: "一并安装 VB-CABLE（从原厂下载并确认安装，可能需要重启）"; GroupDescription: "未检测到虚拟声卡，跳过时可使用系统回环"; Flags: unchecked; Check: OfferDriver
+Name: "rename"; Description: "将原名 CABLE Input 改为“小米妙播”，保留自定义名称"; GroupDescription: "虚拟声卡配置（已有或本次安装的设备）"
+Name: "hide16"; Description: "隐藏 CABLE In 16ch，卸载时恢复原状态"; GroupDescription: "虚拟声卡配置（已有或本次安装的设备）"
 [Files]
 Source: "{#Build}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "NAudio-LICENSE.txt"; DestDir: "{app}"
@@ -43,7 +44,6 @@ Source: "使用说明.txt"; DestDir: "{app}"
 Name: "{userprograms}\窝爱听 CozyTing"; Filename: "{app}\CozyTing.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\窝爱听 CozyTing"; Filename: "{app}\CozyTing.exe"; WorkingDir: "{app}"; Tasks: desktop
 [Run]
-Filename: "{app}\CozyTing.exe"; Parameters: "--rename-cable"; Flags: runhidden waituntilterminated; Tasks: rename; Check: not IsLinkUpdate
 Filename: "{app}\CozyTing.exe"; Description: "打开窝爱听"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\CozyTing.exe"; Flags: nowait; Check: IsLinkUpdate
 [UninstallDelete]
@@ -64,12 +64,47 @@ Type: dirifempty; Name: "{app}"
 Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "RenamedEndpoint"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
 Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "HiddenCable16Endpoint"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
 Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "DriverTool"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "InstalledCableEndpoint"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "CableSetupPending"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
+Root: HKCU; Subkey: "Software\CozyTing.Windows"; ValueName: "CableSetupTime"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "CozyTing.Windows"; Flags: dontcreatekey uninsdeletevalue
 [Code]
 function IsLinkUpdate: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:LINKUPDATE|0}') = '1');
 end;
+function RegisteredCable(Root: Integer): Boolean;
+var Names: TArrayOfString;
+    I: Integer;
+begin
+  Result := False;
+  if RegGetSubkeyNames(Root, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', Names) then
+    for I := 0 to GetArrayLength(Names)-1 do
+      if Pos('VB:VBCABLE {', Uppercase(Names[I])) = 1 then begin
+        Result := True;
+        exit;
+      end;
+end;
+
+function OfferDriver: Boolean;
+var Root, Key, Driver: String;
+    Names: TArrayOfString;
+    I: Integer;
+    State: Cardinal;
+begin
+  Result := False;
+  if WizardSilent or RegisteredCable(HKLM64) or RegisteredCable(HKLM32) then exit;
+  Root := 'SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render';
+  if RegGetSubkeyNames(HKLM64, Root, Names) then
+    for I := 0 to GetArrayLength(Names)-1 do begin
+      Key := Root + '\' + Names[I];
+      if RegQueryDWordValue(HKLM64, Key, 'DeviceState', State) and ((State and 3) <> 0) and
+        RegQueryStringValue(HKLM64, Key + '\Properties', '{b3f8fa53-0004-438e-9003-51a46e139bfc},6', Driver) and
+        (CompareText(Driver, 'VB-Audio Virtual Cable') = 0) then exit;
+    end;
+  Result := True;
+end;
+
 function InitializeSetup: Boolean;
 var Root: String;
     Search: TFindRec;
@@ -89,38 +124,26 @@ begin
   end;
   if not Result then SuppressibleMsgBox('请先安装微软 .NET 8 桌面运行时 x64，再重新运行安装程序。', mbError, MB_OK, IDOK);
 end;
-procedure ConfigureCable16(Hide: Boolean);
-var Exe, Params, Failure: String;
+procedure CurStepChanged(CurStep: TSetupStep);
+var Params: String;
     Code: Integer;
 begin
-  if (not Hide) and (not RegValueExists(HKCU, 'Software\CozyTing.Windows', 'HiddenCable16Endpoint')) then exit;
-  Exe := ExpandConstant('{app}\CozyTing.exe');
-  if Hide then begin
-    Params := '--hide-cable16';
-    Failure := '未能隐藏 CABLE In 16ch。请检查 VB-CABLE 设备后重试。';
-  end else begin
-    Params := '--restore-cable16';
-    Failure := '未能自动恢复 CABLE In 16ch。可在 Windows 声音设置中重新启用该播放设备。';
-  end;
-  repeat
-    Code := -1;
-    if Exec(Exe, Params, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then begin
-      Log('CozyTing endpoint task completed: ' + Params);
-      exit;
-    end;
-    Log('CozyTing endpoint task failed: ' + Params + ' (' + IntToStr(Code) + ')');
-  until SuppressibleMsgBox(Failure, mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY;
-end;
-procedure CurStepChanged(CurStep: TSetupStep);
-begin
-  if (CurStep = ssPostInstall) and (not IsLinkUpdate) then ConfigureCable16(WizardIsTaskSelected('hide16'));
+  if (CurStep <> ssPostInstall) or IsLinkUpdate then exit;
+  Params := '--cable-setup';
+  if (not WizardSilent) and WizardIsTaskSelected('vbcable') then
+    Params := Params + ' --install-driver';
+  if WizardIsTaskSelected('rename') then Params := Params + ' --rename';
+  if WizardIsTaskSelected('hide16') then Params := Params + ' --hide16';
+  Log('VB-CABLE options ' + Params);
+  if not Exec(ExpandConstant('{app}\CozyTing.exe'), Params, '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code)
+      or (Code <> 0) then
+    SuppressibleMsgBox('虚拟声卡安装或配置尚未完成。可使用系统回环，或重启后在「设置 → 高级设置」中检查。', mbInformation, MB_OK, IDOK);
 end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var Params, Exe: String;
     Code: Integer;
 begin
   if CurUninstallStep <> usUninstall then exit;
-  ConfigureCable16(False);
   Exe := ExpandConstant('{app}\CozyTing.exe');
   Params := '--uninstall';
   if UninstallSilent then Params := Params + ' --quiet';

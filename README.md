@@ -2,21 +2,21 @@
 
 **手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。
 
-[**下载安装包**](#下载) · [Windows 更新](#windows-手动更新) · [手机首页](#android-手机首页) · [四种播放去向](#一起播放) · [延迟怎么选](#延迟怎么选) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
+[**下载安装包**](#下载) · [Windows 设置](#windows-设置) · [Windows 更新](#windows-手动更新) · [手机首页](#android-手机首页) · [四种播放去向](#一起播放) · [延迟怎么选](#延迟怎么选) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
 
 ## 下载
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.11 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Windows-0.7.11-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.11 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Link-Android-0.7.11-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Windows-0.7.11-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Android-0.7.11-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.11) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/SHA256SUMS.txt) |
+| Windows | [下载 0.7.12 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Windows-0.7.12-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.11 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Link-Android-0.7.11-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Windows-0.7.12-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Android-0.7.11-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.12) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
 
 ### Windows 手动更新
 
-1. 从主窗口打开 **设置 → 检查更新**，也可以右键托盘图标选择「检查更新」。Windows 启动时和后台运行时不会主动检查、下载或安装。
+1. 从主窗口打开 **设置 → 关于 → 检查更新**，也可以右键托盘图标选择「检查更新」。Windows 启动时和后台运行时不会主动检查、下载或安装。
 2. 如果 Windows 有更高的正式版，核对版本与更新说明后，点 **下载并安装**。正在电脑投送或双端混音时会先提示，取消后继续播放。
 3. 客户端从本仓库下载 x64 安装程序，核对清单签名、大小、SHA-256 和文件版本。通过后覆盖安装并重新打开，保留设备选择、配对和虚拟声卡设置。投送会停止，需要时可重新开启。
 
@@ -46,11 +46,35 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 
 ## Windows 双栏主界面
 
-左侧「输出设备」选房间、调音箱总音量和单台延迟。右侧「手机协同」直接切换播放去向、调节两路音量，或遥控手机播放器。「遥控手机」的上一曲、播放 / 暂停、下一曲只操作手机播放器。要停投并保持连接，选上方「各自本地」。窗口较窄时，协同区会排到下面。在托盘选择「手机协同与混音」也能定位到该区域。
+左侧「输出设备」选房间、调音箱总音量和单台延迟。右侧「手机协同」直接切换播放去向、调节两路音量，或遥控手机播放器。「遥控手机」的上一曲、播放 / 暂停、下一曲只操作手机播放器。要停投并保持连接，选上方「各自本地」。窗口较窄时，协同区会排到下面。右键任务栏中的「窝爱听」可直接切换去向。手机在线时显示四项，离线时只显示「电脑投送」和「电脑本地」。
 
 [![Windows 主窗口左侧是两间房的音箱，右侧是四种播放去向、混音、遥控和配对](docs/link/windows-rooms.png)](docs/link/windows-rooms.png)
 
 *图为布局测试生成的配对前界面。示例使用两个模拟接收端和回环地址。配对并允许遥控后，当前去向会出现蓝色对勾。*
+
+## Windows 设置
+
+点主窗口的 **设置** 打开独立窗口，修改后自动保存。左下方的 **电脑输出 → 更改** 直达音频页。主界面的四个按钮控制哪一端投送，音频页控制电脑用哪种方式取声音。
+
+| 页面 | 可以调整的内容 |
+| --- | --- |
+| 常规 | 登录时启动、关闭主窗口后留在托盘、选中小米妙播时自动投送 |
+| 音频 | 默认优先使用小米妙播。没有可用虚拟声卡时，自动使用系统回环。也可手选，切换前请先停止电脑投送 |
+| 音量与保护 | 设置保护阈值，或关闭高音量确认。点主界面「总音量」旁的保护按钮也能直达 |
+| 高级设置 | 修复音箱连接、查看声卡来源和 16 声道状态、安装或维护驱动 |
+| 关于 | 查看当前 Windows 版本，手动检查更新，打开使用说明和开源许可 |
+
+<p align="center">
+  <a href="docs/link/windows-audio.png"><img src="docs/link/windows-audio.png" width="48%" alt="Windows 音频设置，默认自动选择小米妙播"></a>
+  <a href="docs/link/windows-advanced.png"><img src="docs/link/windows-advanced.png" width="48%" alt="高级设置，确认连接规则与虚拟声卡状态"></a>
+</p>
+
+### 安装和卸载虚拟声卡
+
+- **首次安装**　向导先检查电脑。已有 VB-CABLE 会沿用。没有时可以勾选「一并安装 VB-CABLE」，从 [VB-Audio 官网](https://vb-audio.com/Cable/) 下载并校验压缩包与 x64 安装工具。确认管理员提示，在原厂窗口点 **Install Driver**，按提示重启。跳过或取消下载也能用系统回环。
+- **默认配置**　安装向导默认勾选两项。原名为 CABLE Input 的播放设备会改名为「小米妙播」，CABLE In 16ch 会隐藏。自定义名称和原先禁用的设备会保留。隐藏会影响其他软件，需使用 16 声道时请取消勾选。通过应用内更新升级会沿用原配置。
+- **后续安装或修复**　停止电脑投送，进入「设置 → 高级设置」。未安装时选「安装虚拟声卡」，已有驱动时可用「修复声卡配置」重新检查名称和隐藏状态。
+- **卸载**　从 Windows「已安装的应用」卸载窝爱听。卸载程序尝试恢复由 Link 更改的名称和可见状态。VB-CABLE 是共享驱动，默认保留。确认其他软件不再使用后，可选择同时打开原厂卸载工具，点击 **Remove Driver**。静默卸载保留驱动。
 
 ## 功能一览
 
@@ -136,9 +160,9 @@ Windows 显示的发送端估算是从编码后的音频入队到计划播放的
 
 ### Windows 单独投送
 
-1. 安装 .NET 8 桌面运行时和窝爱听。先用「系统回环」与「测试音」核对设备。回环模式下电脑也可能出声。
-2. 勾选所有要听的房间。若发现设备却连接超时，在受信任的家庭专用网络中点「设置 → 允许所选音箱回连」，核对管理员提示。地址改变后可重选并更新规则。
-3. 希望电脑扬声器安静时，安装官方 VB-CABLE，按安装器提示完成设置。把 **CABLE Input** 的播放设备别名改成「小米妙播」。在窝爱听选择「虚拟声卡」，勾选自动投送，让程序在托盘运行。
+1. 安装 .NET 8 桌面运行时和窝爱听。选好房间后用「测试音」核对设备。主界面「电脑输出」会显示实际采集方式。
+2. 若发现设备却连接超时，停止电脑投送，重新勾选所有要用的在线音箱，打开「设置 → 高级设置 → 修复连接（防火墙）」。核对设备地址后再确认管理员请求。专用网络放行列表将替换为本次选中的音箱。设备地址变化时可以再次修复。
+3. 点「开始投送」。如需通过系统输出设备启动投送，在「设置 → 常规」勾选「选中『小米妙播』时自动投送」，保持程序在托盘运行。
 4. Windows 11 按 `Win + Ctrl + V`，选「小米妙播」。切回耳机或原扬声器可停止自动投送。独占输出或固定到其他声卡的程序可能不进入这一路。
 
 ### 手机直接投送

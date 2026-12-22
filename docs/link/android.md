@@ -1,6 +1,6 @@
 # Android 采集、音量键与首次授权
 
-[返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.11)
+[返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.12)
 
 **快捷导航**　[手动路径](#手动路径) · [免电脑授权](#在手机上授权) · [USB 备用方法](#通过电脑授权) · [权限范围](#授权前要知道什么) · [撤销权限](#撤销权限) · [常见报错](#常见报错)
 

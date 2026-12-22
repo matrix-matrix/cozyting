@@ -12,14 +12,12 @@ internal sealed partial class MainForm : Form
     readonly EventWaitHandle stop,open;
     readonly NotifyIcon tray;
     readonly ContextMenuStrip menu=new();
-    readonly ToolStripMenuItem launch=new("登录 Windows 时启动"),toggle=new("开始投送");
     readonly Panel list;
     readonly FlowLayoutPanel columns;
     readonly Panel desktop;
     readonly LinkPanel linkView;
     readonly Fader master;
     readonly ActionButton guardButton;
-    readonly ToolStripMenuItem guard=new("高音量保护"),thresholdMenu=new("保护阈值");
     readonly List<SpeakerLine> lines=new();
     readonly HashSet<string> authorizedHigh=new();
     readonly Dictionary<string,int> applied=new();
@@ -29,9 +27,8 @@ internal sealed partial class MainForm : Form
     bool volumeDialog,readingStats,masterAuthorized;
     TimingDialog? timing;
     readonly HashSet<string> joined=new();
-    readonly ActionButton refresh,cable,mirror,cast,test,more,details;
-    readonly Label status,route,hint,deviceText,levelText,info;
-    readonly CheckBox follow;
+    readonly ActionButton refresh,cast,test,more;
+    readonly Label status,route,deviceText,levelText,info;
     readonly NumericUpDown delay;
     readonly ComboBox preset;
     readonly Label latencyDetail;
@@ -65,7 +62,7 @@ internal sealed partial class MainForm : Form
     {
         this.stop=stop;this.open=open;this.hidden=hidden;
         SuspendLayout();
-        Text="窝爱听  ·  CozyTing";
+        Text="窝爱听";
         Font=Face();
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition=FormStartPosition.CenterScreen;
@@ -86,38 +83,30 @@ internal sealed partial class MainForm : Form
         columns.Controls.Add(linkView);
         DoubleBuffered=true;
         At(desktop,new PictureBox {Image=new Icon(Icon!,64,64).ToBitmap(),SizeMode=PictureBoxSizeMode.Zoom},22,16,44,44);
-        TextAt(desktop,"窝爱听",76,10,94,35,16,true,Primary);
+        TextAt(desktop,"窝爱听 Link",76,10,203,35,16,true,Primary);
         TextAt(desktop,"Windows 全局投音",78,39,206,22,9,false,Muted);
         status=TextAt(desktop,"未连接",290,19,230,34,10,true,Secondary);
         status.TextAlign=ContentAlignment.MiddleRight;
         more=Btn(desktop,"设置",540,19,78,34);
-        more.Click+=(_,_)=>menu.Show(more,new Point(more.Width-menu.PreferredSize.Width,more.Height));
+        more.Click+=(_,_)=>OpenPreferences();
 
-        var a=At(desktop,new Card(),22,74,596,318);
+        var a=At(desktop,new Card(),22,74,596,410);
         TextAt(a,"输出设备",16,9,99,32,11,true,Primary);
         deviceText=TextAt(a,"正在搜索…",119,10,345,30,9.2f,false,Muted);
         refresh=Btn(a,"重新搜索",485,10,92,31,9);
         refresh.Click+=async(_,_)=>await Discover(true);
-        list=At(a,new Panel {BackColor=White,AutoScroll=true,AccessibleName="音箱列表"},17,49,563,199);
-        At(a,new Panel {BackColor=Edge},18,249,558,1);
-        TextAt(a,"总音量",16,261,80,41,10.5f,true,Primary);
-        master=At(a,new Fader("总音量",338),93,266,338,34);
+        list=At(a,new Panel {BackColor=White,AutoScroll=true,AccessibleName="音箱列表"},17,49,563,291);
+        At(a,new Panel {BackColor=Edge},18,341,558,1);
+        TextAt(a,"总音量",16,353,80,41,10.5f,true,Primary);
+        master=At(a,new Fader("总音量",338),93,358,338,34);
         master.Committed+=v=>ChangeVolume(null,v);
-        guardButton=Btn(a,"保护 60%",448,264,128,34,9.3f);
-        guardButton.Click+=(_,_)=>menu.Show(guardButton,new Point(0,guardButton.Height));
+        guardButton=Btn(a,"保护 60%",448,356,128,34,9.3f);
+        guardButton.Click+=(_,_)=>OpenPreferences(2);
         tips.SetToolTip(guardButton,"打开设置，调整高音量保护阈值或关闭保护。");
-        var b=At(desktop,new Card(),22,404,596,148);
-        TextAt(b,"电脑声音",16,9,145,28,11,true,Primary);
-        details=Btn(b,"声音设置",485,9,92,30,9);
-        details.Click+=(_,_)=>Process.Start(new ProcessStartInfo("ms-settings:sound"){ UseShellExecute=true });
-        cable=Btn(b,"虚拟声卡",18,45,274,37,10);
-        mirror=Btn(b,"系统回环",303,45,274,37,10);
-        cable.Click+=(_,_)=>Mode(true);
-        mirror.Click+=(_,_)=>Mode(false);
-        route=TextAt(b,"",16,85,555,26,9.3f);
-        follow=At(b,new CheckBox { Text="在 Windows 中选中虚拟声卡时自动投送",Font=Face(9.2f),ForeColor=Secondary,Checked=config.Follow },19,111,550,27);
-        follow.CheckedChanged+=(_,_)=>{config.Follow=follow.Checked;config.Save();};
-        hint=TextAt(b,"跟随当前默认输出，电脑也会出声。",16,111,552,27,9.2f,false,Muted);
+        var b=At(desktop,new Card(),22,496,596,56);
+        TextAt(b,"电脑输出",16,10,91,36,10.5f,true,Primary);
+        route=TextAt(b,"",111,10,387,36,9.3f);
+        Btn(b,"更改",504,11,73,34,9.2f).Click+=(_,_)=>OpenPreferences(1);
         var c=At(desktop,new Card(),22,564,596,83);
         TextAt(c,"延迟",16,10,48,29,10,true,Primary);
         preset=At(c,new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Font=Face(9.3f),
@@ -149,48 +138,16 @@ internal sealed partial class MainForm : Form
         cast.Click+=async(_,_)=>await Toggle();
         info=TextAt(desktop,"",21,710,598,36,9,false,Secondary);
         info.TextAlign=ContentAlignment.MiddleCenter;
-        tray=new NotifyIcon {Icon=Icon,Text="窝爱听 · 未连接",ContextMenuStrip=menu,Visible=true};
-        tray.MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left) ShowApp();};
-        menu.Font=Face(9.5f);
-        menu.Items.Add("打开窝爱听",null,(_,_)=>ShowApp());
-        menu.Items.Add(toggle);toggle.Click+=async(_,_)=>await Toggle();
-        menu.Items.Add("手机协同与混音…",null,(_,_)=>OpenLink());
-        var quickMix=new ToolStripMenuItem("双端投送",null,async(_,_)=>await ChooseOutput(OutputChoice.Both));
-        var giveBack=new ToolStripMenuItem("仅手机投送",null,async(_,_)=>await ChooseOutput(OutputChoice.Phone));
-        var hush=new ToolStripMenuItem("手机出声时压低电脑音量",null,(_,_)=>{config.Link.Duck=!config.Link.Duck;LinkChanged();});
-        menu.Items.AddRange(new ToolStripItem[]{quickMix,giveBack,hush});
-        menu.Opening+=(_,_)=>{
-            quickMix.Enabled=AllowOutput(OutputChoice.Both) && OutputNow!=OutputChoice.Both;
-            giveBack.Enabled=AllowOutput(OutputChoice.Phone) && OutputNow!=OutputChoice.Phone;
-            hush.Checked=config.Link.Duck;
+        tray=new NotifyIcon {Icon=Icon,Text="窝爱听 · 未连接",ContextMenuStrip=menu,
+#if GROUP_TEST
+            Visible=false
+#else
+            Visible=true
+#endif
         };
-        menu.Items.Add(new ToolStripSeparator());
-        launch.Checked=Program.LaunchOnLogin;
-        launch.Click+=(_,_)=>{Program.LaunchOnLogin=!launch.Checked;launch.Checked=Program.LaunchOnLogin;};
-        menu.Items.Add(launch);
-        menu.Items.Add(guard);
-        menu.Items.Add(thresholdMenu);
-        guard.Click+=(_,_)=>{config.Protect=!config.Protect;SaveGuard();};
-        for(int t=30;t<=90;t+=5){
-            int value=t;
-            var item=new ToolStripMenuItem($"{value}%"){Tag=value};
-            item.Click+=(_,_)=>{config.Threshold=value;SaveGuard();};
-            thresholdMenu.DropDownItems.Add(item);
-        }
+        tray.MouseClick+=(_,e)=>{if(e.Button==MouseButtons.Left) ShowApp();};
         ApplyGuard();
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("允许所选音箱回连…",null,async(_,_)=>await Network());
-        menu.Items.Add("将 CABLE Input 命名为小米妙播",null,(_,_)=>{
-            try {
-                if(!Devices.RenameCable()) MessageBox.Show(this,"未找到原名为 CABLE Input 的 VB-CABLE 播放设备，已有的自定义名称保持不变。","虚拟声卡");
-                Observe();UpdateUi();
-            } catch(Exception ex) { MessageBox.Show(this,ex.Message,"虚拟声卡"); }
-        });
-        menu.Items.Add("管理虚拟声卡…",null,(_,_)=>Maintenance.Driver(false));
-        menu.Items.Add("检查更新…",null,(_,_)=>CheckWindowsUpdate());
-        menu.Items.Add("使用说明",null,(_,_)=>Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"使用说明.txt")) {UseShellExecute=true}));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出窝爱听",null,(_,_)=>ExitApp());
+        BuildTrayMenu();
         Load+=(_,_)=>FitWorkspace(Screen.FromControl(this).WorkingArea);
         DpiChanged+=(_,e)=>BeginInvoke((Action)(()=>FitWorkspace(Screen.FromRectangle(e.SuggestedRectangle).WorkingArea)));
         Shown+=async(_,_)=>{
@@ -200,7 +157,6 @@ internal sealed partial class MainForm : Form
             linkView.Start();
             config.Restore();
             Observe();
-            if(cableDevice==null) config.Virtual=false;
             lastDevice=current?.Id;
             mix=new(config.Master is int m?SafeRestore(null,m):null);
             DisplayList();
@@ -247,6 +203,7 @@ internal sealed partial class MainForm : Form
     {
         closing=true;
         timing?.Close();
+        preferences?.Close();
         if(busy || testing) { status.Text="正在退出";return; }
         if(session!=null) { _=Disconnect();return; }
         finishing=true;
@@ -261,19 +218,17 @@ internal sealed partial class MainForm : Form
             return;
         }
         e.Cancel=true;
+        if(!config.CloseToTray) { BeginInvoke(ExitApp); return; }
+        preferences?.Close();
         Hide();
     }
-    void Mode(bool virtualMode)
-    {
-        config.Virtual=virtualMode;
-        config.Save();
-        failed=null;
-        UpdateUi();
-    }
+    string CableName => cableDevice?.Name.Replace(" (VB-Audio Virtual Cable)","") ?? Devices.CableAlias;
     void Observe()
     {
         current=Devices.Default();
-        cableDevice=current?.IsCable==true?current:Devices.Cable();
+        cableDevice=Devices.Cable();
+        // Never change the capture source during a live route.
+        if(session==null) config.SelectCapture(cableDevice!=null);
         if(current is {IsCable:false} && current.Id!=config.Previous && !config.Routed) {
             config.Remember();
             config.Save();
@@ -287,10 +242,6 @@ internal sealed partial class MainForm : Form
     bool Online=>Available.Length>0;
     void ApplyGuard()
     {
-        guard.Checked=config.Protect;
-        guard.Text=config.Protect?"高音量保护（已开启）":"高音量保护（已关闭）";
-        thresholdMenu.Text=$"保护阈值    {config.Threshold}%";
-        foreach(ToolStripMenuItem item in thresholdMenu.DropDownItems) item.Checked=(int)item.Tag! == config.Threshold;
         guardButton.Text=config.Protect?$"保护阈值 {config.Threshold}%":"保护已关闭";
         guardButton.Style(config.Protect?Soft:White,config.Protect?Blue:Secondary,config.Protect?Soft:Edge);
         MiPlay.Guard(config.Protect,config.Threshold);
@@ -471,26 +422,23 @@ internal sealed partial class MainForm : Form
         bool available=!busy && !testing && !scanning && !closing;
         bool ready=available && Online;
         int playing=reports.Values.Count(x=>x.Streaming);
-        cable.Style(config.Virtual?Soft:White,config.Virtual?Blue:Secondary,config.Virtual?Blue:Edge);
-        mirror.Style(!config.Virtual?Soft:White,!config.Virtual?Blue:Secondary,!config.Virtual?Blue:Edge);
         refresh.Enabled=available;
-        cable.Enabled=mirror.Enabled=available && !live;
-        details.Enabled=guardButton.Enabled=!busy;
+        guardButton.Enabled=!busy;
+        preferences?.RefreshAvailability();
         refresh.Text=scanning?"搜索中…":"重新搜索";
         deviceText.Text=scanning?"正在搜索局域网设备…":lines.Count==0?"未找到可用的妙播设备":
             live?$"正在播放 {playing} / {joined.Count} 台   ·   可随时勾选或移除":$"已选 {Selected.Count} 台   ·   在线 {destinations.Count} 台   ·   可多选";
-        route.Text=config.Virtual?cableDevice==null?"未检测到 VB-CABLE，可从设置中查看安装方法。":$"仅音箱出声   ·   {cableDevice.Name.Replace(" (VB-Audio Virtual Cable)","")}":$"当前输出   ·   {current?.Name??"未连接"}";
+        route.Text=config.Virtual
+            ? cableDevice==null?"虚拟声卡不可用，请在设置中安装或选择自动":$"{CableName}   ·   仅音箱出声"
+            : current?.IsCable==true?"系统回环   ·   当前默认设备是虚拟声卡"
+            : "系统回环   ·   电脑也会出声";
         if(live)UpdateVolumeLabel();
-        follow.Visible=config.Virtual;
-        follow.Enabled=cableDevice!=null && !busy;
-        hint.Visible=!config.Virtual;
-        hint.Text=current?.IsCable==true?"当前输出为虚拟声卡，切换前请确认系统输出。":"跟随默认播放设备，电脑和音箱都会出声。";
         string verb=busy?closing?"正在退出…":session==null?"正在连接…":"正在停止…":live?"停止投送":"开始投送";
         status.Text=busy?"处理中":live?(playing>0?$"●   {playing} 台播放中":"正在连接"):scanning?"搜索设备":Online?"设备就绪":"未连接";
         status.ForeColor=live && playing>0?Green:Secondary;
-        cast.Text=toggle.Text=verb;
+        cast.Text=verb;
         cast.Style(live?White:Blue,live?Danger:White,live?Edge:Blue);
-        cast.Enabled=toggle.Enabled=available && (live || (ready && (config.Virtual?cableDevice!=null:current!=null)));
+        cast.Enabled=available && (live || (ready && (config.Virtual?cableDevice!=null:current!=null)));
         test.Text=testing?"播放中…":"测试音";
         test.Enabled=ready;
         delay.Enabled=preset.Enabled=!busy && !testing;
@@ -498,8 +446,8 @@ internal sealed partial class MainForm : Form
         if(!live){levelText.Text="等待投送";meter.Signal=0;meter.Invalidate();}
         tray.Text=live?$"窝爱听 · {playing} 台播放中":"窝爱听 · 未连接";
         info.ForeColor=failed==null?Secondary:Danger;
-        info.Text=failed??(testing?"正在发送三声提示音…":busy?"正在更新音箱连接…":live?"关闭窗口后继续投送。可在系统托盘停止或退出。":
-            config.Virtual?"按 Win + Ctrl + V 选择「小米妙播」即可开始投送。":"全局投送包含系统提示音。测试音只发送三声提示音。");
+        info.Text=failed??(testing?"正在发送三声提示音…":busy?"正在更新音箱连接…":live?(config.CloseToTray?"关闭窗口后继续投送。可在系统托盘停止或退出。":"关闭主窗口将停止电脑投送并退出。"):
+            config.Virtual?config.Follow?$"按 Win + Ctrl + V 选择「{CableName}」即可开始投送。":"选择房间后点击「开始投送」，停止时恢复电脑输出。":"全局投送包含系统提示音。测试音只发送三声提示音。");
         RenderLevels();
     }
     async Task Network()
@@ -509,14 +457,14 @@ internal sealed partial class MainForm : Form
             MessageBox.Show(this,"请先停止投送，勾选已发现的音箱。","音箱回连");return;
         }
         var names=string.Join("\n",members.Select(d=>$"{d}（{d.Id}）"));
-        if(MessageBox.Show(this,$"仅允许已选的 {members.Length} 台在线音箱在专用网络中回连本程序。当前放行列表会被替换，需要确认管理员请求。\n\n{names}","设置防火墙",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+        if(MessageBox.Show(this,$"仅在专用网络中允许以下 {members.Length} 台在线音箱连接窝爱听。当前放行列表会被替换，需要确认管理员请求。\n\n{names}","设置防火墙",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
         try {
             busy=true;UpdateUi();status.Text="设置网络";
             string addresses=string.Join(",",members.Select(d=>d.Id));
             bool ok=await Task.Run(()=>Maintenance.Network(addresses));
             failed=ok?null:"未完成网络设置，请检查管理员授权和专用网络连接。";
         } catch(Exception ex){ failed=Nice(ex); }
-        finally {busy=false;UpdateUi();if(failed==null) info.Text="已允许所选音箱回连。现在可以开始投送。";if(closing)ExitApp();}
+        finally {busy=false;UpdateUi();if(failed==null) info.Text="防火墙规则已更新。现在可以开始投送。";if(closing)ExitApp();}
     }
 
     async Task Toggle()
@@ -529,7 +477,7 @@ internal sealed partial class MainForm : Form
     {
         if(ex is Win32Exception w && w.NativeErrorCode==1223) return "已取消管理员授权。";
         if(ex.Message.Contains("timeout: reverse") || ex.Message.Contains("RTSP"))
-            return "家庭屏回连超时。请在设置中允许所选音箱回连，然后重试。";
+            return "家庭屏回连超时。请在设置 → 高级设置中修复音箱连接，然后重试。";
         if(ex.Message.Contains("no receiver")||ex.Message.Contains("reset by peer"))
             return "未能连接音箱，请停止其他投送并重新搜索。";
         return ex.Message.Length>105?ex.Message[..104]+"…":ex.Message;
@@ -668,13 +616,13 @@ internal sealed partial class MainForm : Form
         }
         var playing=reports.Values.Where(r=>r.Streaming).ToArray();
         if(playing.Length==0 && reports.Count>0 && reports.Values.All(r=>r.Phase=="failed"))
-            throw new InvalidOperationException("所有音箱均已断开，请检查音箱回连设置。");
+            throw new InvalidOperationException("所有音箱均已断开，请在高级设置中修复音箱连接。");
         if(before!=playing.Length) UpdateUi();else RenderLevels();
         ObservePlayback(playing);
         levelText.Text=$"48 kHz   ·   AAC   ·   {(session.Level>.0003?"有声音":"静音")}";
         if(!testing && failed==null) {
             info.Text=playing.Length<joined.Count
-                ? $"播放中 {playing.Length}/{joined.Count} 台。如新设备无法加入，请在设置中允许所选音箱回连。"
+                ? $"播放中 {playing.Length}/{joined.Count} 台。如新设备无法加入，请在设置 → 高级设置中修复音箱连接。"
                 : $"已发送 {playing.Select(x=>x.Written).DefaultIfEmpty().Max():N0} 帧    ·    计时请求 {playing.Sum(x=>x.Timers):N0}    ·    重连 {playing.Sum(x=>x.Reconnects)}";
         }
         emptyTicks=playing.Length>0 && playing.All(r=>r.Written==0)?emptyTicks+1:0;

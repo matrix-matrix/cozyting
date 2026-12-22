@@ -1,10 +1,10 @@
 # CozyTing Link · Windows と Android の連携版
 
-[简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.11) · [ビルド手順](docs/link/build.md)
+[简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.12) · [ビルド手順](docs/link/build.md)
 
 スマートフォンで朗読を、PC で音楽を再生。CozyTing Link は二つの音声を Windows でミックスし、家庭内 LAN を通じて各部屋の MiPlay 対応スピーカーやスマートディスプレイに配信できます。
 
-[Windows 0.7.11 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Windows-0.7.11-x64-Setup.exe) · [Android 0.7.11 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Link-Android-0.7.11-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/SHA256SUMS.txt)
+[Windows 0.7.12 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Windows-0.7.12-x64-Setup.exe) · [Android 0.7.11 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Link-Android-0.7.11-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/SHA256SUMS.txt)
 
 **録音範囲の切り替え**　ホーム画面には同じ幅のボタンが 2 つ並びます。左は PC 連携、右は現在の録音範囲です。Android 13 以降のワイヤレスモードでは右のボタンで切り替えられます。音源選択と自動検出は単一アプリのときだけ表示し、全体メディアでも再生操作は使えます。設定では左が全体メディア、右が単一アプリです。互換モードで「全体メディア」をタップすると説明が表示されます。「設定を開く」で録音方式の項目に移動できます。Android 13 以降で単一アプリを選ぶ場合は、サイレントモードに切り替えてください。
 
@@ -12,13 +12,17 @@
 
 **Android 版の更新**　0.7.7 以前をお使いの場合は、[最新のリリース](https://github.com/matrix-matrix/cozyting/releases/latest)から署名済み APK を一度だけ上書きインストールしてください。0.7.8 から新しいタグでアプリ内の更新確認ができます。
 
-**Windows の更新は手動です。** メイン画面の「设置 → 检查更新」またはトレイメニューから更新を確認します。「下载并安装」を選ぶと署名付きの更新情報とインストーラーを検証して上書きします。PC の配信は停止し、設定を保持したままアプリが再び開きます。Android だけの更新では PC に更新を勧めません。メニューがない場合は上の Windows 版を一度インストールしてください。
+**Windows の更新は手動です。** メイン画面の「设置 → 关于 → 检查更新」またはトレイメニューから更新を確認します。「下载并安装」を選ぶと署名付きの更新情報とインストーラーを検証して上書きします。PC の配信は停止し、設定を保持したままアプリが再び開きます。Android だけの更新では PC に更新を勧めません。メニューがない場合は上の Windows 版を一度インストールしてください。
 
 Windows インストーラーは未署名です。インストールする前に SHA-256 の値を照合してください。
 
 PC がオンラインでスマホからのリモート操作を許可しているときは、ホーム画面の出力先に 4 つのボタンが表示されます。両方、PC のみ、スマホのみ、各端末での再生から選べます。PC を切断すると端末再生の行に戻ります。更新は「設定」のアプリ情報から確認できます。[matrix-matrix/cozyting のリリース](https://github.com/matrix-matrix/cozyting/releases)が対象です。
 
 Android の通知では、PC との連携時に「スマホ」と「PC」の配信先を個別に切り替えられます。青いチェックは配信中を示します。ペア設定済みのワイヤレス デバッグで配信する場合は、通知を開いたまま切り替えられます。新たに画面共有の許可が必要な場合は通知タイトルから操作します。再生状態、音源、接続先を示す通知タイトルをタップすると、四つの配信先と説明が表示されます。PC と連携していないときは「スマホ配信」「端末で再生」の二択です。ホーム画面や通知から開く操作パネルで、歯車をタップすると PC 連携の設定を開けます。[画面例](docs/link/android.md#图标和电脑协同入口)
+
+**Windows の設定**　専用ウィンドウから起動設定、音声、音量保護、接続の修復、更新情報を確認できます。音声は仮想デバイスを優先し、利用できない場合はシステムのループバックを使います。トレイではスマホ接続時に 4 項目、未接続時に 2 項目から選択できます。[音声](docs/link/windows-audio.png) · [詳細設定](docs/link/windows-advanced.png)
+
+**ドライバーの導入**　既存の VB-CABLE を検出します。未導入の場合は、公式パッケージのダウンロードと検証を選択し、メーカーの画面で Install Driver を押します。初期設定では CABLE Input を「小米妙播」に変更し、独自の名前は維持します。アンインストール時は Link の変更を復元します。共有ドライバーは明示的に Remove Driver を選択しない限り保持されます。
 
 **VB-CABLE の再生デバイス**　Windows のインストーラーでは CABLE In 16ch を非表示にする設定が初めから選択されています。この端子は他のアプリでも使用できなくなるため、必要な場合はチェックを外してください。通常の入力と CABLE Output は引き続き使えます。再インストール時にチェックを外すか、アンインストールすると、アプリが無効にした端子が復元されます。元から無効だった場合は変更しません。
 
@@ -39,7 +43,7 @@ Android 11 以降の初期設定はワイヤレス方式とグローバルメデ
 
 ## 使い方
 
-1. PC、スマートフォン、MiPlay 対応機器を同じ家庭内 LAN に接続します。Windows 10 バージョン 2004 以降と [.NET 8 デスクトップ ランタイム x64](https://dotnet.microsoft.com/download/dotnet/8.0) が必要です。システムのループバックか、別途導入した [VB-CABLE](https://vb-audio.com/Cable/) を使用します。
+1. PC、スマートフォン、MiPlay 対応機器を同じ家庭内 LAN に接続します。Windows 10 バージョン 2004 以降と [.NET 8 デスクトップ ランタイム x64](https://dotnet.microsoft.com/download/dotnet/8.0) が必要です。システムのループバックか、インストール時に選択した [VB-CABLE](https://vb-audio.com/Cable/) を使用します。
 2. Android 10 以降では、システムで画面共有を許可すると対象メディアの音声を送れます。Android 11 以降ではワイヤレス デバッグのペアリングが利用できます。アプリごとの分離は Android 13 以降に対応します。Google Play 版の番茄小説で切り替え前から再生中の音声を扱う処理も追加しました。
 3. スマートフォンで「电脑协同」を開きます。Windows のメイン画面右側に「手机协同」が表示されます。画面が狭い場合は下にスクロールしてください。両方の画面で指紋が一致することを確認し、一時コードをスマートフォンに入力します。リモコンと音声受信は別々に許可できます。信頼できる端末で相互のリモコン操作を許可すると、ロック中も PC からスマホの配信を開始できます。「両方を配信」には PC での音声受信の許可が必要です。リモート開始を止めるにはスマホで PC からの操作を無効にしてください。
 4. PC でミックスした同じステレオ音声を各部屋に送ります。音源ごとの音量と、部屋ごとの音量・遅延を調整できます。「PC のみ配信」ではスマートフォンでローカル再生し、「スマホのみ配信」ではスマートフォンから直接キャストします。「個別に再生」では接続を維持して配信を停止します。

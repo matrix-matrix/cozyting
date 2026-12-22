@@ -28,6 +28,11 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         // Installer maintenance must not trigger the single-instance UI or
         // change the user's playback route, pairing or volume preferences.
+        if(args.Contains("--cable-setup")){
+            try{
+                return DriverSetup.Install(null,args.Contains("--install-driver"),args.Contains("--rename"),args.Contains("--hide16"))?0:2;
+            }catch(Exception ex){MessageBox.Show(ex.Message,"声卡设置");return 1;}
+        }
         if (args is ["--hide-cable16"] or ["--restore-cable16"]) {
             try { return Devices.ConfigureCable16(args[0] == "--hide-cable16") ? 0 : 2; }
             catch { return 1; }
@@ -46,7 +51,11 @@ internal static class Program
             Settings.Load().Restore();
             if(args.Contains("--uninstall")){
                 LaunchOnLogin=false;
-                try { Devices.RenameCable(true); } catch { }
+                bool restored=true;
+                try { restored=Devices.RenameCable(true); } catch { restored=false; }
+                try { restored=Devices.ConfigureCable16(false) && restored; } catch { restored=false; }
+                if(!restored && !args.Contains("--quiet"))
+                    MessageBox.Show("声卡配置未全部恢复。请在 Windows 声音设置中检查播放设备名称和 CABLE In 16ch。","窝爱听卸载");
                 if(!args.Contains("--quiet")) Maintenance.Uninstall();
             }
             return 0;
@@ -55,6 +64,7 @@ internal static class Program
             try { return Devices.RenameCable()?0:2; } catch { return 1; }
         }
         bool diagnostic=args.Contains("--check");
+        if(!diagnostic) { try { DriverSetup.CompletePending(); } catch { /* Retry after device enumeration. */ } }
         try {
             MediaFoundationApi.Startup();
             try {

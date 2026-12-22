@@ -1,15 +1,15 @@
-# 构建与校验 · v0.7.11
+# 构建与校验 · v0.7.12
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.11) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.12) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.11`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.12`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.11-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.12-x64-Setup.exe
 Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.11-arm64-v8a.apk
 ```
 
@@ -33,7 +33,7 @@ dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- 
 dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build
 ```
 
-生成的安装程序在 `.local/setup`。脚本不会把 VB-CABLE 驱动打进安装包。虚拟声卡模式按 [Windows 使用说明](../../windows/使用说明.txt) 单独安装驱动。只需系统回环时可以不装驱动。
+生成的安装程序在 `.local/setup`。安装程序不内置第三方驱动。可按 [Windows 使用说明](../../windows/使用说明.txt) 在安装时选择从原厂下载。只需系统回环时可以不装驱动。
 
 ## Android
 
@@ -63,23 +63,25 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 
 ## 分平台维护更新清单
 
-发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次两个平台均为 0.7.11。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
+发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次 Windows 为 0.7.12，Android 为 0.7.11。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
 
 ## 版本核对
 
-本次重新构建了 Android 和 Windows。Android 用例覆盖兼容模式提示、跳转设置和协同页控件。Windows 布局测试核对遥控手机的三个等宽播放键及独立的四个播放去向。
+本次重新构建 Windows。Android 安装包、源码包及更新记录沿用 0.7.11，Android 测试结果来自该次构建。
 
 | 项目 | 结果 |
 | --- | --- |
 | Windows 核心 | 103 项通过 |
 | Windows 手动更新 | 27 项通过，覆盖平台版本、签名、下载、取消和校验失败 |
-| 安装器端点识别与恢复 | 11 项通过，覆盖预先禁用、重复安装、取消勾选和恢复失败重试 |
+| 安装器端点识别与恢复 | 26 项通过，覆盖检测、归属、改名、隐藏、取消、恢复及网络重试 |
 | 混音、播放去向和发现 | 76 项通过，覆盖播放去向、接管判断、断线重入、缓冲变化与音源混合 |
 | 配对与传输 | 8 项通过 |
-| 界面 | 7 项通过，包括遥控三键、延迟档位、双栏、矮屏滚动和窄屏换行 |
+| 界面 | 17 项通过，包括独立设置、托盘选择、遥控三键、双栏与窄屏 |
 | 两个模拟接收端与系统音量 | 44 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
 | Android 标准调试版单元测试 | 347 项通过，无失败或跳过 |
 | Android Lint | 0 个错误，84 条警告，包含本地化和证书校验等提示 |
+
+**0.7.12 Windows 实测**　在已有 VB-CABLE 的 Windows x64 电脑上覆盖安装，验证独立设置、中文托盘名称、原有配对、自动采集、手机直投切回双端混音及家庭屏数据传输。对话框截图来自模拟房间。用隔离安装目录和参数记录程序检查默认任务、取消勾选、升级和卸载流程。另用真实官网下载并校验原厂压缩包和安装工具，未在这台电脑移除并重装共享驱动。
 
 **0.7.11 双端实测**　在 Android 16 与 Windows x64 上覆盖安装，保留配对。点兼容模式下的「全局媒体」，分别验证取消和定位到「采集引擎」。恢复无感模式后，在手机首页选择双端投送。手机协同页显示当前去向，Windows 右侧保留四种去向和三个播放器按键。使用一台家庭屏 10 验证连接与数据传输，缓冲 250 毫秒。未测量实际出声延迟。核对安装包和已安装程序中 10 种尺寸的图标与 Android 浅色预览一致。
 

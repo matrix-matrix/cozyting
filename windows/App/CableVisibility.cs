@@ -63,11 +63,8 @@ internal static partial class Devices
         return false;
     }
 
-    public static bool ConfigureCable16(bool hide)
+    internal static List<CablePort> CablePorts()
     {
-        using var registry = Registry.CurrentUser.CreateSubKey(Key);
-        string? owned = registry.GetValue(HiddenCable16) as string;
-        if (!hide && owned == null) return true;
         using var enumerator = new MMDeviceEnumerator();
         var ports = new List<CablePort>();
         var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active | DeviceState.Disabled);
@@ -77,7 +74,15 @@ internal static partial class Devices
                 catch (System.Runtime.InteropServices.COMException) { /* Device disappeared during enumeration. */ }
             }
         }
-        return CableVisibility.Apply(hide, owned, ports, id => {
+        return ports;
+    }
+
+    public static bool ConfigureCable16(bool hide)
+    {
+        using var registry = Registry.CurrentUser.CreateSubKey(Key);
+        string? owned = registry.GetValue(HiddenCable16) as string;
+        if (!hide && owned == null) return true;
+        return CableVisibility.Apply(hide, owned, CablePorts(), id => {
             if (id == null) registry.DeleteValue(HiddenCable16, false);
             else registry.SetValue(HiddenCable16, id, RegistryValueKind.String);
             registry.Flush();

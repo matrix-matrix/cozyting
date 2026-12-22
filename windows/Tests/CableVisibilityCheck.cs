@@ -54,6 +54,6 @@ internal static class CableVisibilityCheck
         devices[^1]=port;
         Check(Apply(false) && calls==4 && recorded==null, "manual re-enable before uninstall");
         Check(others.SequenceEqual(devices.Take(others.Length)), "unrelated devices never changed");
-        return 0;
+        return DriverCheck.Run();
     }
 }

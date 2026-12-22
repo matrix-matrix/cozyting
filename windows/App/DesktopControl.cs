@@ -203,7 +203,8 @@ internal sealed partial class MainForm
                 case "output":
                     if(msg.Yes("virtual") && Devices.Cable()!=null && !Phone.Yes("direct")){
                         if(!config.Virtual && session!=null)await Disconnect();
-                        Mode(true);
+                        if(config.Capture==CapturePreference.Loopback)config.Capture=CapturePreference.Cable;
+                        Observe();config.Save();UpdateUi();
                         if(session==null && Online)await Connect();
                     }else if(!msg.Yes("virtual")) {
                         if(session!=null)await Disconnect();

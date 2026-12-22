@@ -1,4 +1,4 @@
-# CozyTing Windows 0.7.11
+# CozyTing Windows 0.7.12
 
 本地构建基于 JasirVoriya/cozyting 的 a0e3357。Windows 客户端和安装脚本位于 windows 目录。单台设备的延迟补偿需要本地配套的 Rust C ABI 扩展和对应的动态库。主程序与安装程序共用 windows/Cozy.ico，由 Android Link 浅蓝色自适应图标渲染为多种尺寸后打包。上游代码和本地修改沿用 AGPL-3.0-only。NAudio 的许可见 NAudio-LICENSE.txt。
 
@@ -22,6 +22,8 @@ Windows 源码包内含可直接编译的 Cozy.ico。若在完整仓库中修改
     dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- --peer
     dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- --mix
     dotnet run --project .\windows\Tests\GroupTests.csproj -c Release --no-build -- --cable
+
+安装向导检测驱动卸载项及播放设备，只有缺少 VB-CABLE 且用户选择安装时才请求下载。程序按 SHA-256 核对官方 Pack46 压缩包和 x64 安装器，通过后由用户操作原厂界面。若原厂更换版本，需先独立复核完整包和 x64 安装器再更新 DriverSetup.cs。可运行 dotnet run --project .\windows\Tests\GroupTests.csproj -c Release -- --vendor-check 执行下载和双重校验，不会运行安装器。覆盖更新保留配置，普通安装默认选中 rename 和 hide16。应用单独记录本次安装的播放设备、实际改名和隐藏的端点。
 
 --cable 用模拟播放端点验证原先已禁用、重复安装、恢复失败、设备标识变化及同名设备等情况，不修改系统音频配置。安装任务 hide16 默认勾选。安装程序使用 Windows 音频策略接口单独更改 CABLE In 16ch 的可见状态，并在修改前记录端点标识。恢复时要求设备标识、驱动、名称和播放方向都与目标匹配。
 
@@ -48,6 +50,6 @@ Windows 源码包内含可直接编译的 Cozy.ico。若在完整仓库中修改
 
 新 Windows 安装包编译完成后，先用 PowerShell 7.5 及以上执行签名脚本。发布专用的 P-256 密钥由签名用户在本机用 Windows DPAPI 保护。签名覆盖目标仓库、标签、平台、版本、文件名、下载地址、字节数、哈希和更新说明。客户端只内置公钥，校验采用 ECDSA/SHA-256。此签名用于应用内更新清单，安装包没有商业 Authenticode 证书。发布密钥不随源码分发。
 
-    .\windows\New-WindowsUpdate.ps1 -Installer .\.local\setup\CozyTing-Windows-0.7.9-x64-Setup.exe -Manifest .\update.json -SigningKey $keyPath -Notes 'Windows 手动检查更新'
+    .\windows\New-WindowsUpdate.ps1 -Installer .\.local\setup\CozyTing-Windows-0.7.12-x64-Setup.exe -Manifest .\update.json -SigningKey $keyPath -Notes 'Windows 手动检查更新'
 
 发布时将相同的清单放到仓库根目录和 Release 附件，重新生成 SHA256SUMS.txt。发布新 Windows 二进制时必须使用更高的三段版本号。其他 Fork 需改为自己的仓库标识、公钥和签名密钥。

@@ -75,6 +75,46 @@ internal static class LayoutCheck
             playback.Any(b=>playback.Any(other=>other!=b && other.Bounds.IntersectsWith(b.Bounds))))
             throw new InvalidOperationException("Phone player actions");
         Console.WriteLine("PASS remote phone has three equal media keys and no duplicate cast actions");
+        if(!tiles.Select(t=>t.AccessibleName).SequenceEqual(new[]{
+            "双端投送 · 手机和电脑到音箱","仅电脑投送 · 手机本机播放","仅手机投送 · 电脑本机播放","各自本地 · 停止音箱投送"}))
+            throw new InvalidOperationException("Home route wording changed");
+        var tray=Field<ContextMenuStrip>("menu");
+        if(Field<NotifyIcon>("tray").Visible)throw new InvalidOperationException("Test tray entry");
+        Console.WriteLine("PASS layout checks do not register a notification icon");
+        foreach(var connected in new[]{true,false}){
+            Call("RefreshTray",connected);
+            var trayRoutes=tray.Items.OfType<ToolStripMenuItem>().Where(x=>x.Tag!=null && x.Available).ToList();
+            if(trayRoutes.Count!=(connected?4:2) || trayRoutes.Any(r=>(r.Tag is OutputChoice)!=connected))
+                throw new InvalidOperationException("Wrong tray entries");
+            Console.WriteLine("PASS tray and home choices, connected="+connected);
+        }
+        if(list.Height<Dip(260) || desktop.Controls.OfType<Card>().Any(x=>x.Controls.OfType<ActionButton>()
+           .Any(b=>b.Text is "虚拟声卡" or "系统回环")))throw new InvalidOperationException("Desktop not simplified");
+        Console.WriteLine("PASS one-line output and expanded room list");
+        using(var prefsWindow=new MainForm.PreferencesWindow(form)){
+            Realize(prefsWindow);
+            var content=prefsWindow.Controls.OfType<Panel>().Single();
+            var tabs=new[]{"常规","音频","音量与保护","高级设置","关于"};
+            for(int i=0;i<tabs.Length;i++){
+                prefsWindow.Navigate(i);
+                var page=content.Controls.OfType<Card>().First();
+                if(page.AccessibleName!=tabs[i] || page.Bottom>content.Height || page.Right>content.Width ||
+                    page.Controls.OfType<Control>().Any(c=>c.Bottom>page.Height || c.Right>page.Width))
+                    throw new InvalidOperationException("Settings layout "+tabs[i]);
+                using var preview=new Bitmap(prefsWindow.Width,prefsWindow.Height);
+                prefsWindow.DrawToBitmap(preview,new Rectangle(Point.Empty,preview.Size));
+                preview.Save(Path.Combine(Settings.Folder,$"settings-{i}.png"));
+                Console.WriteLine("PASS settings "+i);
+            }
+            prefsWindow.Navigate(1);
+            var radios=content.Controls.OfType<Card>().First().Controls.OfType<RadioButton>().OrderBy(r=>r.Top).ToArray();
+            if(radios.Length!=3 || !radios[0].Checked)throw new Exception("capture defaults");
+            radios[2].Checked=true;
+            if(Settings.Load().Capture!=CapturePreference.Loopback)throw new Exception("save");
+            radios[0].Checked=true;
+            if(Settings.Load().Capture!=CapturePreference.Automatic)throw new Exception("restore");
+            Console.WriteLine("PASS settings persist automatic and loopback choice");
+        }
         using var snapshot=new Bitmap(collaboration.Width,collaboration.Height);
         collaboration.DrawToBitmap(snapshot,new Rectangle(Point.Empty,snapshot.Size));
         snapshot.Save(Path.Combine(Settings.Folder,"link-panel.png"));

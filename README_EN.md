@@ -1,10 +1,10 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.11) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.12) · [Build instructions](docs/link/build.md)
 
 Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
-[Windows 0.7.11 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Windows-0.7.11-x64-Setup.exe) · [Android 0.7.11 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Link-Android-0.7.11-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/SHA256SUMS.txt)
+[Windows 0.7.12 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Windows-0.7.12-x64-Setup.exe) · [Android 0.7.11 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Link-Android-0.7.11-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/SHA256SUMS.txt)
 
 **Capture scope.** The home screen has two equal buttons. PC link opens the collaboration panel. Tap the scope on the right to switch between Global Media and Single App in wireless mode on Android 13 or later. Only Single App shows the source picker and automatic selection switch. Global Media keeps playback controls. In Settings, Global Media is on the left. In compatibility mode, tap Global Media to see why only global capture is available. Choose Open Settings to find the capture engine. On Android 13 or later, switch to Seamless mode to enable Single App.
 
@@ -12,13 +12,17 @@ Play an audiobook on your phone and music on your computer. CozyTing Link can mi
 
 **Updating Link on Android**　If you have 0.7.7 or earlier, install the signed APK once from the [latest release](https://github.com/matrix-matrix/cozyting/releases/latest). Version 0.7.8 recognizes the new version tags for in-app updates.
 
-**Windows updates are manual.** Open 设置 → 检查更新 (Settings → Check for updates) or use the tray menu. Choose 下载并安装 (Download and install) to verify the signed manifest, download the installer from this fork and upgrade in place. Installation stops PC casting and reopens Link with your settings intact. Android-only releases do not trigger a Windows upgrade. If your client lacks the menu item, install the Windows package above once.
+**Windows updates are manual.** Open 设置 → 关于 → 检查更新 (Settings → About → Check for updates) or use the tray menu. Choose 下载并安装 (Download and install) to verify the signed manifest, download the installer from this fork and upgrade in place. Installation stops PC casting and reopens Link with your settings intact. Android-only releases do not trigger a Windows upgrade. If your client lacks the menu item, install the Windows package above once.
 
 The Windows installer is unsigned. Verify the file against the published SHA-256 checksum before installing.
 
 Once the PC is online and allows remote control, the phone's **Output devices** section replaces the local playback row with four choices. Select both devices, only the PC, only the phone, or local playback on both. Disconnecting the PC restores the local row. Check for updates under **Settings → About**. Link follows [matrix-matrix/cozyting releases](https://github.com/matrix-matrix/cozyting/releases).
 
 With PC control connected, the Android notification has two switches. Tap **Phone** or **PC** to switch that source between casting and local playback. A blue check means casting. The first line shows playback status, source and receiver. Only the title opens the four-choice panel. The switches work directly in the shade with paired wireless capture. For a new screen-sharing session, tap the title to confirm system consent. Without PC control, the two options are **Cast phone** and **Play locally**. Tap the gear on the home screen or notification panel to open PC settings. [See the phone controls](docs/link/android.md#图标和电脑协同入口).
+
+**Windows settings.** Open Settings for startup, capture, volume protection, troubleshooting and updates. Audio automatically prefers the virtual device and falls back to loopback, which can play locally as well. Right-click the tray icon for four routes with a phone or two PC choices without one. [Audio settings](docs/link/windows-audio.png) · [Advanced settings](docs/link/windows-advanced.png)
+
+**VB-CABLE setup.** The installer detects existing drivers. If missing, you can opt into a verified vendor download and choose Install Driver in the vendor window. By default, setup renames CABLE Input to 小米妙播 and preserves custom names. Uninstall restores changes made by Link. The shared driver stays installed unless you explicitly choose Remove Driver in the vendor tool.
 
 **VB-CABLE device list.** The Windows installer hides the CABLE In 16ch playback endpoint by default. This disables that endpoint for other apps too. Clear the option if you use it. The regular cable input and CABLE Output stay available. Rerun setup with the option cleared or uninstall to restore a port hidden by CozyTing. A previously disabled port stays disabled.
 
@@ -37,7 +41,7 @@ With PC control connected, the Android notification has two switches. Tap **Phon
 
 ## Getting started
 
-1. Connect your computer, phone and MiPlay receivers to the same trusted home network. Windows 10 version 2004 or later requires [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0). Choose system loopback, or install [VB-CABLE](https://vb-audio.com/Cable/) separately for the virtual output.
+1. Connect your computer, phone and MiPlay receivers to the same trusted home network. Windows 10 version 2004 or later requires [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0). Choose system loopback, or select [VB-CABLE](https://vb-audio.com/Cable/) during setup for virtual output.
 2. On Android 10 or later, use global playback capture with system consent. On Android 11 and later the defaults are wireless capture and global media. Complete wireless pairing before casting. Global media can include sounds from multiple apps. Single-app isolation requires Android 13 or later. This fork recognizes the Google Play edition of Fanqie Reader and can recover audio tracks that were already playing at switch time.
 3. Open 电脑协同 on your phone. In the Windows main window, find 手机协同 on the right, or scroll down on narrow displays. Check the certificate fingerprint on both devices before entering the temporary code on the phone. Remote control and audio reception have separate permissions. Select a receiver on the left. Enable control in both directions on trusted devices. The PC can then start **Phone only** or **Mix both**, even when the phone is locked. Mixing sends the selected phone audio to the PC and requires permission to receive it. Turn off computer control on the phone to prevent remote starts.
 4. Windows mixes both sources and sends one stereo program to the selected rooms. Adjust source levels independently. Setting the master volume overwrites the level in every selected room. Use per-room delay for speakers that play early. Use **PC only** to play the phone locally, **Phone only** to let the phone cast directly, or **Both local** to stop casting and keep the devices paired. System loopback may also play on the PC.

@@ -23,6 +23,7 @@ internal static class GroupTests
     {
         if(args is ["--update"]) return UpdateCheck.Run().GetAwaiter().GetResult();
         if(args is ["--verify-release"] or ["--verify-release",_,_]) return UpdateCheck.VerifyBuild(args).GetAwaiter().GetResult();
+        if(args is ["--vendor-check"]) return DriverCheck.VerifyVendor().GetAwaiter().GetResult();
         if(args.Contains("--layout")) return LayoutCheck.Run();
         if(args.Contains("--peer")) return PeerCheck.Run().GetAwaiter().GetResult();
         if(args.Contains("--mix")) return MixCheck.Run();

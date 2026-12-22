@@ -22,9 +22,9 @@ internal static partial class Devices
     }
 
     public const string CableAlias="小米妙播";
-    const string OriginalName="CABLE Input";
-    const string Key=@"Software\CozyTing.Windows";
-    public static Endpoint? Cable() => Active().Where(x=>x.IsCable)
+    internal const string OriginalName="CABLE Input";
+    internal const string Key=@"Software\CozyTing.Windows";
+    public static Endpoint? Cable() => Active().Where(x=>x.IsCable && !x.Name.StartsWith("CABLE In 16ch",StringComparison.OrdinalIgnoreCase))
         .OrderByDescending(x=>x.Name.StartsWith(CableAlias,StringComparison.Ordinal))
         .ThenByDescending(x=>x.Name.StartsWith(OriginalName,StringComparison.OrdinalIgnoreCase))
         .ThenBy(x=>x.Name.Contains("16ch",StringComparison.OrdinalIgnoreCase))
@@ -34,22 +34,25 @@ internal static partial class Devices
     {
         using var reg=Registry.CurrentUser.CreateSubKey(Key);
         var owned=reg.GetValue("RenamedEndpoint") as string;
-        if(undo && owned==null) return false;
+        if(undo && owned==null) return true;
         var target=undo?Active().FirstOrDefault(e=>e.Id==owned && e.IsCable):Cable();
-        if(target==null) return false;
+        if(target==null || (!undo && owned!=null && target.Id!=owned)) return false;
         using var device=Open(target.Id);
         device.GetPropertyInformation(StorageAccessMode.ReadWrite);
         var key=PropertyKeys.PKEY_Device_DeviceDesc;
         var old=device.Properties[key].Value as string;
-        if(old!=(undo?CableAlias:OriginalName)) return !undo && old==CableAlias;
+        if(old!=(undo?CableAlias:OriginalName)) {
+            if(undo) reg.DeleteValue("RenamedEndpoint",false);
+            return true; // Already configured or renamed by the user.
+        }
         var newName=undo?OriginalName:CableAlias;
+        if(!undo){reg.SetValue("RenamedEndpoint",target.Id);reg.Flush();}
         var value=new PropVariant {vt=(short)VarEnum.VT_LPWSTR, pointerValue=Marshal.StringToCoTaskMemUni(newName)};
         try { device.Properties.SetValue(key,value); device.Properties.Commit(); }
         finally { Marshal.FreeCoTaskMem(value.pointerValue); }
         using var check=Open(target.Id);
         if(check.Properties[key].Value as string!=newName) return false;
         if(undo) reg.DeleteValue("RenamedEndpoint",false);
-        else reg.SetValue("RenamedEndpoint",target.Id);
         return true;
     }
 
@@ -101,6 +104,8 @@ internal static partial class Devices
     }
 }
 
+internal enum CapturePreference { Automatic, Cable, Loopback }
+
 internal sealed class Settings
 {
 #if GROUP_TEST
@@ -136,7 +141,15 @@ internal sealed class Settings
         Target=Targets.FirstOrDefault();
     }
     public int Delay {get;set;}=400;
-    public bool Virtual {get;set;}=true;
+    public CapturePreference Capture {get;set;}=CapturePreference.Automatic;
+    public bool CloseToTray {get;set;}=true;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Virtual {get;private set;}=true;
+    public void SelectCapture(bool hasCable) => Virtual=Capture switch {
+        CapturePreference.Cable => true,
+        CapturePreference.Loopback => false,
+        _ => hasCable
+    };
     public bool Follow {get;set;}=true;
     public string? Previous {get;set;}
     public string? PreviousConsole {get;set;}
@@ -146,6 +159,7 @@ internal sealed class Settings
     {
         try {
             var o=JsonSerializer.Deserialize<Settings>(File.ReadAllText(FileName))!;
+            if(!Enum.IsDefined(o.Capture)) o.Capture=CapturePreference.Automatic;
             o.Link??=new(); o.Link.Normalize();
             o.Delay=Math.Clamp(o.Delay,50,3000);
             o.Threshold=Math.Clamp(o.Threshold,30,90);

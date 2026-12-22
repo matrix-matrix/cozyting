@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T02:39:43Z",
+  "generated_at": "2026-12-22T03:46:14Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
@@ -26,14 +26,14 @@
     }
   },
   "windows": {
-    "version": "0.7.11",
-    "tag": "v0.7.11",
+    "version": "0.7.12",
+    "tag": "v0.7.12",
     "arch": "x64",
-    "name": "CozyTing-Windows-0.7.11-x64-Setup.exe",
-    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Windows-0.7.11-x64-Setup.exe",
-    "size_bytes": 3136825,
-    "sha256": "9dbfa8a7e137c2187109ab1c13f58e9a923839e3ec3e253cc4d30e73670ae728",
-    "notes": "「遥控手机」保留上一曲、播放与暂停、下一曲。投送去向由上方四键控制。Windows 使用与手机 Link 一致的浅蓝小屋图标。",
-    "signature": "btQcbVdL6G82Gm9RLhm0YXoNM20zlgpJTrwqeNN6v2RkcmzUoSbR+yfGd1x8GliBoSW/UdUjYQT4vyBnU/4hng=="
+    "name": "CozyTing-Windows-0.7.12-x64-Setup.exe",
+    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Windows-0.7.12-x64-Setup.exe",
+    "size_bytes": 3144846,
+    "sha256": "68d71b18437868786153fae7c195f2819a4f657c30487043fbef706aa92d9556",
+    "notes": "Windows 设置改为独立窗口。主界面精简电脑输出，托盘按连接状态提供四种或两种去向。首次安装可选原厂 VB-CABLE，默认改名和隐藏 16 声道。任务栏程序名改为窝爱听。",
+    "signature": "OPMLK7muVzCNVoSQ6Vg+0Wbjrcioqy2BAUhhOdLAyCW0Up1pp6b8y+pbvb4hqp+7NtNPMFBejV5ICwgr3tG2BA=="
   }
 }

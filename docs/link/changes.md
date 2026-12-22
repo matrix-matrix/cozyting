@@ -1,5 +1,14 @@
 # 双端协同版变更记录
 
+## [v0.7.12](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.12) · 2026-12-22
+
+**Windows 0.7.12，Android 继续使用 0.7.11**
+
+- 「电脑输出」合并成一行，主窗口右栏保留四个播放去向。任务栏程序显示为「窝爱听」。托盘快捷操作按手机连接状态显示四项或两项。
+- [设置窗口](../../README.md#windows-设置) 包含常规、音频、音量与保护、高级设置和关于。默认优先使用虚拟声卡，缺少时可用系统回环。
+- 安装时检测 VB-CABLE，缺少时可选原厂安装。默认改名和隐藏 16 声道，保留自定义名称和驱动归属。卸载尝试还原本程序的修改，用户可选择一并打开原厂驱动卸载工具。
+- 沿用 Android APK、源码和更新清单中的 Android 记录。
+
 ## [v0.7.11](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.11) · 2026-12-22
 
 **Android 与 Windows 0.7.11**
