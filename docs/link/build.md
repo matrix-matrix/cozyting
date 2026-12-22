@@ -1,19 +1,19 @@
-# 构建与校验 · v0.7.9
+# 构建与校验 · v0.7.10
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.9) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.10) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.9`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.10`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.9-x64-Setup.exe
-Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.8-arm64-v8a.apk
+Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.10-arm64-v8a.apk
 ```
 
-Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 65，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
+Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 66，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
 
 ```text
 6E:CA:AA:90:5E:CD:B7:26:12:AC:C8:35:04:70:A7:D0:10:43:79:D8:7B:A4:BF:95:1F:41:0D:9F:CC:27:08:4A
@@ -63,11 +63,11 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 
 ## 分平台维护更新清单
 
-发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次两个平台的版本分别为 Windows 0.7.9、Android 0.7.8。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
+发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次两个平台的版本分别为 Windows 0.7.9、Android 0.7.10。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
 
 ## 版本核对
 
-本次构建 Windows 0.7.9，沿用 Android 0.7.8 的安装包、源码和测试记录。界面预览使用两台模拟设备。Android 测试覆盖正式标签、历史清单、不同平台版本混用、下载地址和校验值。
+本次构建 Android 0.7.10，沿用 Windows 0.7.9 的安装包、源码及已签名的更新记录。下表 Windows 的测试计数来自该版本。Android 新增首页按钮等宽等高、全局媒体与单 App 切换、无有效音源时先选择、偏好保留和空闲播放器显示测试。
 
 | 项目 | 结果 |
 | --- | --- |
@@ -78,8 +78,10 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 | 配对与传输 | 8 项通过 |
 | 界面 | 6 项通过，包括延迟档位、双栏、矮屏滚动和窄屏换行 |
 | 两个模拟接收端与系统音量 | 44 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
-| Android 标准调试版单元测试 | 338 项通过，无失败或跳过 |
+| Android 标准调试版单元测试 | 343 项通过，无失败或跳过 |
 | Android Lint | 0 个错误，84 条警告，包含本地化和证书校验等提示 |
+
+**0.7.10 首页实测**　在 Android 16 手机上覆盖安装，确认「电脑协同」和采集范围按钮各宽 532 像素，与顶部延迟按钮同高，均为 104 像素（32 dp）。从全局媒体切至单 App 时恢复保存的音源和快捷栏。通过 Windows 0.7.9 的更新模块检查新清单，确认 Android 升级不改变电脑版本。
 
 **0.7.7 双端实测**　使用 Android 16 手机、Windows 虚拟声卡、一台智能家庭屏 10 和 Google Play 版番茄小说。在手机直投与双端投送之间切换，核对原发送方先释放连接。协同一度断开约 2.1 秒，随后恢复同一次混音。电脑到家庭屏没有重连，用户确认恢复后可以听到朗读。协同中断时，手机音频仍可能暂停。
 

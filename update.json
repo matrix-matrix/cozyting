@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-21T10:09:55Z",
+  "generated_at": "2026-12-22T02:14:26Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
-      "tag": "v0.7.8",
-      "version": "0.7.8",
+      "tag": "v0.7.10",
+      "version": "0.7.10",
       "prerelease": false,
-      "published_at": "2026-12-21T09:49:57Z",
-      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.8",
-      "notes": "修复 Android 识别统一版本标签的问题。应用会核对标签、安装包版本、下载地址和 SHA-256，跳过仅更新 Windows 的版本。Windows 沿用 0.7.7。",
+      "published_at": "2026-12-22T02:14:26Z",
+      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.10",
+      "notes": "手机首页的电脑协同和采集范围各占半行，高度与延迟按钮一致。点击右侧切换全局媒体和单 App。全局模式隐藏音源卡与自动识别开关，单 App 保留原设置。",
       "android": {
         "min_sdk": 29,
         "assets": [
           {
             "abi": "arm64-v8a",
-            "name": "CozyTing-Link-Android-0.7.8-arm64-v8a.apk",
-            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.8/CozyTing-Link-Android-0.7.8-arm64-v8a.apk",
-            "size_bytes": 2974864,
-            "sha256": "3bb07071afcac0fd672de088b088a6cfca990d11fa8f862ec7c7e25813e9b0a1",
+            "name": "CozyTing-Link-Android-0.7.10-arm64-v8a.apk",
+            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Link-Android-0.7.10-arm64-v8a.apk",
+            "size_bytes": 2974920,
+            "sha256": "f8e9f760e6437972a4210919fb1f9b3f117c5293f800db87477d13c693c2b18c",
             "signed": true
           }
         ]

@@ -1,5 +1,13 @@
 # 双端协同版变更记录
 
+## [v0.7.10](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.10) · 2026-12-22
+
+**Android 0.7.10，配套 Windows 0.7.9**
+
+- 首页「电脑协同」与采集范围标签各占半行，点击右侧切换全局与单 App。设置中全局在左，单 App 在右。
+- 全局媒体隐藏音源选择与自动识别，不再自动改写单 App 选择。播放控制继续跟随实际播放器。切回单 App 恢复原有功能。
+- 保留 Windows 安装包、源码及已签名的更新记录。[使用说明](android.md#采集范围)
+
 ## [v0.7.9](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.9) · 2026-12-21
 
 **Windows 0.7.9，配套 Android 0.7.8**

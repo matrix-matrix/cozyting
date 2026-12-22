@@ -1,10 +1,12 @@
 # CozyTing Link · Windows and Android
 
-[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.9) · [Build instructions](docs/link/build.md)
+[简体中文](README.md) · [日本語](README_JA.md) · [Downloads](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.10) · [Build instructions](docs/link/build.md)
 
 Play an audiobook on your phone and music on your computer. CozyTing Link can mix the two on Windows and send the same stereo program to every selected MiPlay speaker or smart display on your home network.
 
-[Windows 0.7.9 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Windows-0.7.9-x64-Setup.exe) · [Android 0.7.8 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Link-Android-0.7.8-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/SHA256SUMS.txt)
+[Windows 0.7.9 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Windows-0.7.9-x64-Setup.exe) · [Android 0.7.10 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Link-Android-0.7.10-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/SHA256SUMS.txt)
+
+**Capture scope.** The home screen has two equal buttons. PC link opens the collaboration panel. Tap the scope on the right to switch between Global Media and Single App in wireless mode on Android 13 or later. Only Single App shows the source picker and automatic selection switch. Global Media keeps playback controls. In Settings, Global Media is on the left.
 
 **Updating Link on Android**　If you have 0.7.7 or earlier, install the signed APK once from the [latest release](https://github.com/matrix-matrix/cozyting/releases/latest). Version 0.7.8 recognizes the new version tags for in-app updates.
 

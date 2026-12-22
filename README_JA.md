@@ -1,10 +1,12 @@
 # CozyTing Link · Windows と Android の連携版
 
-[简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.9) · [ビルド手順](docs/link/build.md)
+[简体中文](README.md) · [English](README_EN.md) · [ダウンロード](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.10) · [ビルド手順](docs/link/build.md)
 
 スマートフォンで朗読を、PC で音楽を再生。CozyTing Link は二つの音声を Windows でミックスし、家庭内 LAN を通じて各部屋の MiPlay 対応スピーカーやスマートディスプレイに配信できます。
 
-[Windows 0.7.9 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Windows-0.7.9-x64-Setup.exe) · [Android 0.7.8 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/CozyTing-Link-Android-0.7.8-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.9/SHA256SUMS.txt)
+[Windows 0.7.9 x64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Windows-0.7.9-x64-Setup.exe) · [Android 0.7.10 arm64](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/CozyTing-Link-Android-0.7.10-arm64-v8a.apk) · [SHA-256](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.10/SHA256SUMS.txt)
+
+**録音範囲の切り替え**　ホーム画面には同じ幅のボタンが 2 つ並びます。左は PC 連携、右は現在の録音範囲です。Android 13 以降のワイヤレスモードでは右のボタンで切り替えられます。音源選択と自動検出は単一アプリのときだけ表示し、全体メディアでも再生操作は使えます。設定では左が全体メディア、右が単一アプリです。
 
 **Android 版の更新**　0.7.7 以前をお使いの場合は、[最新のリリース](https://github.com/matrix-matrix/cozyting/releases/latest)から署名済み APK を一度だけ上書きインストールしてください。0.7.8 から新しいタグでアプリ内の更新確認ができます。
 

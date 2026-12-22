@@ -44,13 +44,30 @@ class DesktopLinkAppearanceTest {
             root.findViewsWithText(matches, activity.getString(R.string.desktop_link_settings),
                 View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
             val entry = matches.single() as TextView
-            val parent = entry.parent as LinearLayout
-            val next = (parent.indexOfChild(entry) + 1 until parent.childCount)
+            val row = if (activity is MainActivity) entry.parent as LinearLayout else entry
+            val parent = row.parent as LinearLayout
+            val next = (parent.indexOfChild(row) + 1 until parent.childCount)
                 .map { parent.getChildAt(it) }.first { it.visibility == View.VISIBLE }
-            assertEquals(UiComponents.dp(activity, 12), next.top - entry.bottom)
+            assertEquals(UiComponents.dp(activity, 12), next.top - row.bottom)
             assertEquals(UiComponents.dp(activity, 20), entry.compoundDrawablesRelative[2].bounds.width())
-            assertEquals(entry.compoundPaddingLeft, entry.compoundPaddingRight)
-            assertTrue(entry.height >= UiComponents.dp(activity, 48))
+            if (row is LinearLayout) {
+                val scope = row.getChildAt(1) as TextView
+                assertEquals(activity.getString(R.string.home_desktop_short), entry.text.toString())
+                assertEquals(activity.getString(R.string.main_source_global_title), scope.text.toString())
+                assertTrue(kotlin.math.abs(entry.width - scope.width) <= 1)
+                val latency = ArrayList<View>()
+                root.findViewsWithText(latency, activity.getString(R.string.latency_switch_desc),
+                    View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                assertEquals(UiComponents.dp(activity, 32), latency.single().height)
+                assertEquals(latency.single().height, entry.height)
+                assertEquals(entry.height, scope.height)
+                assertEquals(UiComponents.dp(activity, 10), scope.left - entry.right)
+                assertEquals(1, entry.lineCount)
+                assertEquals(1, scope.lineCount)
+            } else {
+                assertEquals(entry.compoundPaddingLeft, entry.compoundPaddingRight)
+                assertTrue(entry.height >= UiComponents.dp(activity, 48))
+            }
             assertTrue(entry.performClick())
             assertEquals(DeskActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
         } finally {

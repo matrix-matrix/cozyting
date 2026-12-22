@@ -812,12 +812,13 @@ class QuickCastPanelActivity : Activity() {
             notifAccessGranted = isNotificationListenerEnabled(),
             selectedPackage = selectedPackage,
             selectedLabel = selectedLabel,
+            globalMedia = CaptureScopeUi.current(settingsStore) == CaptureScopeMode.GLOBAL_MEDIA,
         )
     }
 
     private fun openNowPlayingApp() {
         val pkg = nowPlaying.sourcePackage?.takeIf { it.isNotBlank() }
-            ?: selectedPackage.takeIf { it.isNotBlank() }
+            ?: selectedPackage.takeIf { it.isNotBlank() && CaptureScopeUi.current(settingsStore) == CaptureScopeMode.SINGLE_APP }
             ?: return
         val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

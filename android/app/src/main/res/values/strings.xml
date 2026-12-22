@@ -92,7 +92,6 @@
     <string name="main_source_unselected_sub_manage">点击管理常用音源或自动识别正在播放的 App</string>
     <string name="main_source_selected">音源 · %1$s</string>
     <string name="main_source_global_title">全局媒体</string>
-    <string name="main_source_global_sub">投送所有允许采集的媒体音频，可在设置中切回单 App</string>
     <string name="main_source_auto_badge">自动识别</string>
     <string name="main_source_manage">管理</string>
 
@@ -655,7 +654,6 @@
     <string name="scope_switch_failed">无法应用新的采集范围，已停止投送。请重新选择音源。</string>
     <string name="projection_scope_help">兼容模式固定投送全局媒体。确认系统投屏后，可同时播放多个应用允许采集的媒体声音，无需无线调试。</string>
     <string name="scope_engine_restart">切换采集引擎将在下次开始投送时生效。</string>
-    <string name="projection_source_caption">投送所有允许采集的媒体声音</string>
     <string name="projection_notifications">通知使用权（正在播放）</string>
     <string name="projection_notifications_help">显示曲目和播放控制，不影响全局媒体的采集范围。</string>
     <string name="wifi_debug_on">开启无线调试</string>
@@ -765,4 +763,12 @@
     <string name="inline_cast_locked">请先解锁，再点通知开关投送手机声音。</string>
     <string name="link_control_scope">已配对电脑可查看已授权的音源和音箱，控制播放器、音量及投送。电脑选择「仅手机投送」或「双端投送」可直接启动无感采集，锁屏时也生效。双端投送会把手机选定的音源发送给电脑。</string>
     <string name="link_relay_ended">电脑混音中断，已停止手机传输。请重新选择播放去向。</string>
+    <string name="home_desktop_short">电脑协同</string>
+    <string name="home_scope_toggle">当前%1$s，点击切换为%2$s</string>
+    <string name="home_scope_fixed">全局媒体，查看可用采集范围</string>
+    <string name="home_scope_requires_wireless">兼容模式仅支持全局媒体。要使用单 App 隔离，请在设置中选择无感模式。</string>
+    <string name="home_scope_requires_android13">单 App 隔离需要 Android 13 或更高版本。</string>
+    <string name="home_scope_loading">正在切换采集范围…</string>
+    <string name="home_scope_no_media">暂无媒体播放</string>
+    <string name="home_scope_notify_hint">开启通知使用权以显示曲目与播放控制</string>
 </resources>

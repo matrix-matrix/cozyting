@@ -39,6 +39,7 @@ class NowPlayingCardController(
     val rootView: LinearLayout
     val fullBox: LinearLayout
     val hintBanner: LinearLayout
+    private val noticeHint = TextView(context)
 
     private val albumArt: ImageView
     private val albumAppBadgeWrap: FrameLayout
@@ -301,7 +302,7 @@ class NowPlayingCardController(
                 },
             )
             addView(
-                TextView(context).apply {
+                noticeHint.apply {
                     text = context.getString(R.string.main_notif_access_hint)
                     textSize = 12.5f
                     setTextColor(palette.textSecondary)
@@ -325,7 +326,9 @@ class NowPlayingCardController(
         notifAccessGranted: Boolean,
         selectedPackage: String,
         selectedLabel: String,
+        globalMedia: Boolean = false,
     ) {
+        noticeHint.setText(if (globalMedia) R.string.home_scope_notify_hint else R.string.main_notif_access_hint)
         currentInfo = info
         updatedAtMs = infoUpdatedAtMs
 
@@ -347,7 +350,7 @@ class NowPlayingCardController(
         if (!showFullPlayer) return
 
         val badgePkg = info.sourcePackage?.takeIf { it.isNotBlank() }
-            ?: selectedPackage.takeIf { it.isNotBlank() }
+            ?: selectedPackage.takeIf { !globalMedia && it.isNotBlank() }
         if (badgePkg != null) {
             albumAppBadgeWrap.visibility = View.VISIBLE
             UiIconCache.bindAppIcon(context, albumAppBadgeIcon, badgePkg)
@@ -356,12 +359,14 @@ class NowPlayingCardController(
         }
 
         if (!available) {
-            titleView.text = if (selectedLabel.isNotBlank()) {
+            titleView.text = if (globalMedia) {
+                context.getString(R.string.home_scope_no_media)
+            } else if (selectedLabel.isNotBlank()) {
                 context.getString(R.string.main_idle_playing_with_app, selectedLabel)
             } else {
                 context.getString(R.string.main_idle_playing_none)
             }
-            artistView.text = if (selectedLabel.isNotBlank()) {
+            artistView.text = if (!globalMedia && selectedLabel.isNotBlank()) {
                 context.getString(R.string.main_idle_hint_with_app, selectedLabel)
             } else {
                 context.getString(R.string.main_idle_hint_none)

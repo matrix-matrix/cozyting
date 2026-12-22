@@ -433,8 +433,9 @@ class SettingsActivity : Activity() {
         castCard.addView(spacer(10))
 
         val notifGranted = isNotificationListenerEnabled()
-        val wirelessEngine = settingsStore.captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG
-        if (wirelessEngine) {
+        val singleApp = settingsStore.captureEngineMode == CaptureEngineMode.WIRELESS_DEBUG &&
+            settingsStore.captureScopeMode == CaptureScopeMode.SINGLE_APP
+        if (singleApp) {
             castCard.addView(
                 UiComponents.switchRow(
                     context = this,
@@ -451,8 +452,8 @@ class SettingsActivity : Activity() {
 
         castCard.addView(
             permissionRow(
-                title = getString(if (wirelessEngine) R.string.settings_notif_access_title else R.string.projection_notifications),
-                subtitle = getString(if (wirelessEngine) R.string.settings_notif_access_sub else R.string.projection_notifications_help),
+                title = getString(if (singleApp) R.string.settings_notif_access_title else R.string.projection_notifications),
+                subtitle = getString(if (singleApp) R.string.settings_notif_access_sub else R.string.projection_notifications_help),
                 granted = notifGranted,
                 grantedLabel = getString(R.string.settings_status_enabled),
                 missingLabel = getString(R.string.settings_status_disabled),
@@ -1063,6 +1064,10 @@ class SettingsActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == CaptureScopeUi.PICK_FOR_SINGLE) {
+            if (resultCode == RESULT_OK) CaptureScopeUi.change(this, settingsStore, CaptureScopeMode.SINGLE_APP)
+            return
+        }
         if (requestCode == REQ_FEEDBACK_IMAGES) {
             if (resultCode == RESULT_OK && data != null) {
                 FeedbackDialogController.deliverPickedImages(collectImageUris(data))
@@ -1369,7 +1374,7 @@ class SettingsActivity : Activity() {
 
         card.addView(spacer(6))
         card.addView(fieldLabel(getString(R.string.settings_capture_scope_title)))
-        val scopes = listOf(CaptureScopeMode.SINGLE_APP, CaptureScopeMode.GLOBAL_MEDIA)
+        val scopes = CaptureScopeUi.choices
         val scopeIdx = scopes.indexOf(settingsStore.captureScopeMode).coerceAtLeast(0)
         card.addView(
             UiComponents.segmentedControl(
@@ -1378,8 +1383,7 @@ class SettingsActivity : Activity() {
                 labels = scopes.map { it.label(this) },
                 initialIndex = scopeIdx,
             ) { idx ->
-                settingsStore.captureScopeMode = scopes[idx]
-                applyCaptureSettings()
+                CaptureScopeUi.change(this, settingsStore, scopes[idx])
                 renderUi()
             },
         )

@@ -92,7 +92,6 @@
     <string name="main_source_unselected_sub_manage">Tap to manage favorite sources or auto-detect</string>
     <string name="main_source_selected">Source · %1$s</string>
     <string name="main_source_global_title">All media</string>
-    <string name="main_source_global_sub">Casting media from apps that allow capture. Switch to one app in Settings.</string>
     <string name="main_source_auto_badge">Auto</string>
     <string name="main_source_manage">Manage</string>
 
@@ -655,7 +654,6 @@
     <string name="scope_switch_failed">Casting stopped because the new capture scope could not be applied. Select the source again.</string>
     <string name="projection_scope_help">Compatibility mode casts all permitted media after Android projection consent. Wireless debugging is not required.</string>
     <string name="scope_engine_restart">The new capture engine will be used when you next start casting.</string>
-    <string name="projection_source_caption">All media that permits capture</string>
     <string name="projection_notifications">Notification access (Now playing)</string>
     <string name="projection_notifications_help">Display track information and controls without changing what is captured.</string>
     <string name="wifi_debug_on">Turn on wireless debugging</string>
@@ -765,4 +763,12 @@
     <string name="inline_cast_locked">Unlock your phone before sharing phone audio.</string>
     <string name="link_control_scope">The paired PC can view permitted sources and speakers, control playback and volume, and start wireless capture even when locked. Casting both sources sends the selected phone audio to the PC.</string>
     <string name="link_relay_ended">PC mixing ended. Phone transmission stopped. Choose an output to resume.</string>
+    <string name="home_desktop_short">PC link</string>
+    <string name="home_scope_toggle">%1$s. Switch to %2$s</string>
+    <string name="home_scope_fixed">Global media. View available capture modes</string>
+    <string name="home_scope_requires_wireless">Projection only supports global media. Select wireless mode in Settings to capture a single app.</string>
+    <string name="home_scope_requires_android13">Single-app capture requires Android 13 or later.</string>
+    <string name="home_scope_loading">Switching capture mode…</string>
+    <string name="home_scope_no_media">No media playing</string>
+    <string name="home_scope_notify_hint">Enable notification access to show tracks and playback controls</string>
 </resources>

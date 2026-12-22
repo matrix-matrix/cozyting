@@ -104,6 +104,7 @@ import java.util.UUID
  */
 class MainActivity : Activity() {
     companion object {
+        private const val HOME_ACTION_HEIGHT_DP = 32
         private const val REQ_PERMS = 1
         private const val REQ_PROJECTION = 42
         private const val REQ_APP_PICKER = 43
@@ -160,6 +161,8 @@ class MainActivity : Activity() {
         )
     }
     private lateinit var mainTargetIcon: ImageView
+    private lateinit var sourceCard: LinearLayout
+    private lateinit var scopeButton: TextView
     private lateinit var sourceHeader: LinearLayout
     private lateinit var moreAppPill: View
     private lateinit var mainTargetTitle: TextView
@@ -262,6 +265,9 @@ class MainActivity : Activity() {
         override fun run() {
             syncRemoteKeys()
             syncCastStateFromService(forceSyncRoute = false)
+            if (::sourceCard.isInitialized && (sourceCard.visibility == View.GONE) != isGlobalMedia()) {
+                refreshTargetFromStore()
+            }
             refreshHomeRoutes()
             syncLinkedDelay()
             val stats = runCatching { JSONObject(CastService.lastStats) }.getOrNull()
@@ -893,7 +899,7 @@ class MainActivity : Activity() {
             setPadding(dp(10), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(32),
+                dp(HOME_ACTION_HEIGHT_DP),
             ).apply {
                 marginEnd = dp(8)
             }
@@ -932,9 +938,7 @@ class MainActivity : Activity() {
         }
         topBar.addView(settingsWrap)
         content.addView(topBar)
-        content.addView(UiComponents.desktopLinkButton(this, palette) {
-            DeskLink.open(this)
-        })
+        content.addView(buildScopeRow())
 
         // —— 非阻塞版本更新轻提示条（仅非投送态发现新版本时展示，可一键关闭，绝不抢焦点） ——
         updateBannerText = TextView(this).apply {
@@ -1098,7 +1102,7 @@ class MainActivity : Activity() {
         mainCard.addView(volRow)
 
         // —— 3. 投送音源卡 ——
-        val sourceCard = LinearLayout(this).apply {
+        sourceCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = UiComponents.roundedDrawable(
                 fillColor = palette.rowIdleBg,
@@ -1883,12 +1887,13 @@ class MainActivity : Activity() {
             notifAccessGranted = isNotificationListenerEnabled(),
             selectedPackage = selectedPackage,
             selectedLabel = selectedLabel,
+            globalMedia = CaptureScopeUi.current(settingsStore) == CaptureScopeMode.GLOBAL_MEDIA,
         )
     }
 
     private fun openNowPlayingApp() {
         val pkg = nowPlaying.sourcePackage?.takeIf { it.isNotBlank() }
-            ?: selectedPackage.takeIf { it.isNotBlank() }
+            ?: selectedPackage.takeIf { it.isNotBlank() && CaptureScopeUi.current(settingsStore) == CaptureScopeMode.SINGLE_APP }
             ?: return
         val launch = packageManager.getLaunchIntentForPackage(pkg) ?: return
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -2626,6 +2631,85 @@ class MainActivity : Activity() {
         )
     }
 
+    private fun buildScopeRow(): LinearLayout {
+        val desktop = UiComponents.desktopLinkButton(this, palette) { DeskLink.open(this) }.apply {
+            text = getString(R.string.home_desktop_short)
+        }
+        scopeButton = UiComponents.tonalButton(this, palette, "") { toggleScope() }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(HOME_ACTION_HEIGHT_DP),
+            ).apply { bottomMargin = dp(12) }
+            for (button in listOf(desktop, scopeButton)) {
+                button.apply {
+                    minimumHeight = dp(HOME_ACTION_HEIGHT_DP)
+                    minHeight = dp(HOME_ACTION_HEIGHT_DP)
+                    setPaddingRelative(dp(10), 0, dp(10), 0)
+                    textSize = 13f
+                    includeFontPadding = false
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    compoundDrawablePadding = dp(6)
+                }
+                addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (button === desktop) marginEnd = dp(10)
+                })
+            }
+        }
+    }
+
+    private fun toggleScope() {
+        if (CaptureScopeUi.live && CastService.activeEngineMode != settingsStore.captureEngineMode) {
+            showTransientStatus(getString(R.string.scope_engine_restart))
+            return
+        }
+        if (isProjectionEngine() || !CaptureScopeUi.canIsolate()) {
+            val reason = if (!CaptureScopeUi.canIsolate()) R.string.home_scope_requires_android13
+                else R.string.home_scope_requires_wireless
+            val dialog = android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.settings_capture_scope_title).setMessage(reason)
+                .setNegativeButton(R.string.common_cancel, null)
+            if (CaptureScopeUi.canIsolate()) dialog.setPositiveButton(R.string.title_settings) { _, _ ->
+                startActivityForResult(Intent(this, SettingsActivity::class.java), REQ_SETTINGS)
+            }
+            dialog.show()
+            return
+        }
+        if (CaptureScopeUi.live && CastService.activeScopeMode != settingsStore.captureScopeMode) {
+            showTransientStatus(getString(R.string.home_scope_loading))
+            return
+        }
+        val next = if (isGlobalMedia()) CaptureScopeMode.SINGLE_APP else CaptureScopeMode.GLOBAL_MEDIA
+        changeHomeScope(next)
+    }
+
+    private fun changeHomeScope(next: CaptureScopeMode) {
+        CaptureScopeUi.change(this, settingsStore, next)
+        lastGrantSession = null
+        currentSelectionAutoDetected = false
+        refreshTargetFromStore()
+        if (next == CaptureScopeMode.SINGLE_APP && !isGlobalMedia()) maybeAutoSelectFromNowPlaying()
+    }
+
+    private fun renderScope(scope: CaptureScopeMode) {
+        val global = scope == CaptureScopeMode.GLOBAL_MEDIA
+        val fixed = isProjectionEngine() || !CaptureScopeUi.canIsolate()
+        val label = getString(if (global) R.string.main_source_global_title else R.string.scope_single_app)
+        val other = getString(if (global) R.string.scope_single_app else R.string.main_source_global_title)
+        val icon = requireNotNull(getDrawable(if (fixed) R.drawable.ic_ui_chevron_right else R.drawable.ic_scope_swap)).mutate()
+        icon.setBounds(0, 0, dp(19), dp(19))
+        icon.setTint(palette.accentBright)
+        scopeButton.setCompoundDrawablesRelative(null, null, icon, null)
+        scopeButton.text = label
+        scopeButton.contentDescription = if (fixed) getString(R.string.home_scope_fixed)
+            else getString(R.string.home_scope_toggle, label, other)
+        sourceCard.visibility = if (global) View.GONE else View.VISIBLE
+    }
+
+    private fun isGlobalMedia() = CaptureScopeUi.current(settingsStore) == CaptureScopeMode.GLOBAL_MEDIA
+
     private fun isProjectionEngine(): Boolean =
         (if (CastService.running.get() && CastService.source == "app") CastService.activeEngineMode
         else settingsStore.captureEngineMode) == CaptureEngineMode.STANDARD
@@ -2638,19 +2722,10 @@ class MainActivity : Activity() {
             selectedCert = sel.signingCertSha256
         }
         if (::mainTargetTitle.isInitialized) {
-            val scope = if (CastService.running.get() && CastService.source == "app")
-                CastService.activeScopeMode else settingsStore.captureScopeMode
-            val hidePicker = isProjectionEngine()
-            sourceHeader.isClickable = !hidePicker
-            sourceHeader.isFocusable = !hidePicker
-            moreAppPill.visibility = if (hidePicker) View.GONE else View.VISIBLE
-            quickSwitchScroll.visibility = if (hidePicker) View.GONE else View.VISIBLE
+            val scope = CaptureScopeUi.current(settingsStore)
+            renderScope(scope)
             if (scope == CaptureScopeMode.GLOBAL_MEDIA) {
-                mainTargetTitle.text = getString(R.string.main_source_global_title)
-                mainTargetSubtitle.text = getString(if (hidePicker) R.string.projection_source_caption else R.string.main_source_global_sub)
-                mainTargetIcon.setImageResource(R.drawable.ic_ui_music_note)
-                mainTargetIcon.setColorFilter(palette.accentBright)
-                if (::mainTargetAutoBadge.isInitialized) mainTargetAutoBadge.visibility = View.GONE
+                mainTargetAutoBadge.visibility = View.GONE
             } else if (selectedPackage.isBlank()) {
                 mainTargetTitle.text = getString(R.string.main_source_unselected)
                 mainTargetSubtitle.text = getString(R.string.main_source_unselected_sub_manage)
@@ -2665,9 +2740,7 @@ class MainActivity : Activity() {
                     mainTargetAutoBadge.visibility = if (currentSelectionAutoDetected) View.VISIBLE else View.GONE
                 }
             }
-            if (!nowPlaying.available) {
-                bindNowPlaying()
-            }
+            bindNowPlaying()
         }
         renderQuickSwitchRow()
     }
@@ -2762,7 +2835,7 @@ class MainActivity : Activity() {
 
     private fun maybeAutoSelectFromNowPlaying() {
         if (!::settingsStore.isInitialized || !::store.isInitialized) return
-        if (isProjectionEngine()) return
+        if (isGlobalMedia()) return
         // 投送进行中由 CastService 后台统一热切并回写状态，避免前后台双写导致 UI 与实际捕获不一致。
         if (CastService.running.get() || castRequested) return
         val favs = if (favoriteSources.isNotEmpty() || store.hasInitializedFavoriteSources()) {
@@ -2807,7 +2880,8 @@ class MainActivity : Activity() {
             val result = resolver.resolveForCapture(targetPkg, approvedSharedUidPackages = approvedShared)
             main.post {
                 if (pendingAutoResolvePkg == targetPkg) pendingAutoResolvePkg = null
-                if (CastService.running.get() || castRequested) return@post
+                if (CastService.running.get() || castRequested || isGlobalMedia() ||
+                    !settingsStore.autoDetectAudioSource) return@post
                 val stillCandidate = latestSessionSnapshots.any { it.packageName == targetPkg } ||
                     nowPlaying.sourcePackage == targetPkg
                 if (!stillCandidate) return@post
@@ -2852,7 +2926,7 @@ class MainActivity : Activity() {
         quickChipDragController?.cancel()
         quickChipSelectedFlags.clear()
         quickSwitchRow.removeAllViews()
-        if (isProjectionEngine()) {
+        if (isGlobalMedia()) {
             quickSwitchRow.visibility = View.GONE
             return
         }
@@ -2959,6 +3033,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyManualTargetSelection(selection: TargetAppSelection) {
+        if (isGlobalMedia()) return
         val action = ManualSourceSwitchPolicy.decide(
             ManualSourceSwitchPolicy.Input(
                 serviceRunning = CastService.running.get(),
@@ -3018,7 +3093,7 @@ class MainActivity : Activity() {
     }
 
     private fun openAppPicker() {
-        if (isProjectionEngine()) return
+        if (isGlobalMedia()) return
         // 进入「常用音源与选择」页仅管理名单或切换目标，不中断当前投送；
         // 若用户选定新音源返回，由 onActivityResult(REQ_APP_PICKER) 走不断线热切换。
         startActivityForResult(Intent(this, AppPickerActivity::class.java), REQ_APP_PICKER)
@@ -3230,6 +3305,9 @@ class MainActivity : Activity() {
                     p.putExtra(CastService.EXTRA_PROJ_CODE, resultCode)
                         .putExtra(CastService.EXTRA_PROJ_DATA, data),
                 )
+            }
+            CaptureScopeUi.PICK_FOR_SINGLE -> {
+                if (resultCode == RESULT_OK) changeHomeScope(CaptureScopeMode.SINGLE_APP)
             }
             REQ_APP_PICKER -> {
                 if (store.hasInitializedFavoriteSources()) {
