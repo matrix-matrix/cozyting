@@ -1,3 +1,10 @@
+> [!IMPORTANT]
+> **窝爱听 Link 已迁移至 [matrix-matrix/cozyting-link](https://github.com/matrix-matrix/cozyting-link)**
+>
+> **[进入新主仓库](https://github.com/matrix-matrix/cozyting-link) · [下载最新 Windows 和 Android 版](https://github.com/matrix-matrix/cozyting-link/releases/latest) · [反馈问题](https://github.com/matrix-matrix/cozyting-link/issues/new/choose)**
+>
+> 本仓库保留原 Fork、历史提交与旧版安装包。请用应用内「检查更新」升级到 [0.7.15 过渡版](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.15)，或直接从新仓库覆盖安装正式版。升级后从新仓库获取更新。无需卸载 Link，也无需重新配对。下方为迁移前的项目说明。
+
 # 窝爱听 Link（CozyTing Link）· Windows 与 Android 小米妙播
 
 **手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。

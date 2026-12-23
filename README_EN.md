@@ -1,3 +1,7 @@
+> [!IMPORTANT]
+> **[CozyTing Link → matrix-matrix/cozyting-link](https://github.com/matrix-matrix/cozyting-link)**
+> The linked repository is the main CozyTing Link repository. Upgrade in place to 0.7.15 or later. Both apps check this repository for future updates.
+
 # CozyTing Link · Windows and Android
 
 [Project site](https://matrix-matrix.github.io/cozyting-link/) · [Device support](https://github.com/matrix-matrix/cozyting-link/blob/main/COMPATIBILITY.md) · [Report an issue](https://github.com/matrix-matrix/cozyting-link/issues/new/choose) · [Discussions](https://github.com/matrix-matrix/cozyting-link/discussions) · [Private security report](https://github.com/matrix-matrix/cozyting-link/security/advisories/new)

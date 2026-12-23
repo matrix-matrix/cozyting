@@ -1,4 +1,4 @@
-窝爱听 Link Windows   0.7.14
+窝爱听 Link Windows   0.7.15
 家庭屏全局投音  |  Windows 10 2004 或更新的 x64 系统  |  .NET 8 桌面运行时
 
 手动更新 Windows
@@ -7,7 +7,7 @@
 • 电脑只比较 Windows 正式版。若一次发布只更新了 Android，已安装对应 Windows 版本的电脑会显示「当前已是最新版本」。
 • 有新版本时，核对版本号和说明，再点「下载并安装」。下载时可取消。电脑正在投送时会先提示安装将停投，取消后继续播放。
 • 客户端会核对发布清单签名、下载地址、安装包大小、SHA-256 和文件版本。校验失败时不会运行安装程序。安装完自动重新打开，保留配对、音箱和虚拟声卡设置，需要投送时重新选择播放去向。
-• 无法连接 GitHub 时可稍后重试。首次升级可到 https://github.com/matrix-matrix/cozyting/releases/latest 下载 Windows x64 安装程序，直接覆盖安装。
+• 无法连接 GitHub 时可稍后重试。首次升级可到 https://github.com/matrix-matrix/cozyting-link/releases/latest 下载 Windows x64 安装程序，直接覆盖安装。
 
 安装时的虚拟声卡选项
 

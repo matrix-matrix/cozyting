@@ -64,6 +64,7 @@ internal static class UpdateCheck
         await Invalid(Record(test,tag:"v0.7.8"),"package tag mismatch");
         await Invalid(Record(test,name:"older.exe"),"filename mismatch");
         await Invalid(Record(test,arch:"arm64"),"architecture mismatch");
+        await Invalid(Record(test,repo:"matrix-matrix/cozyting"),"legacy channel must not override Link");
         await Invalid(Record(test,repo:"other/cozyting"),"wrong repository");
         var attempts=new Responses(()=>new(HttpStatusCode.ServiceUnavailable),()=>Bytes(phone));
         using var http=new HttpClient(attempts);

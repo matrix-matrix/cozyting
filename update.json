@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T09:49:47Z",
+  "generated_at": "2026-12-23T12:55:11Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
-      "tag": "v0.7.13",
-      "version": "0.7.13",
+      "tag": "v0.7.15",
+      "version": "0.7.15",
       "prerelease": false,
-      "published_at": "2026-12-23T09:12:03Z",
-      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.13",
-      "notes": "与电脑同步选择房间。总音量保留房间差值，低于原最低值时统一。增加 ±1% 按钮，减少连续调音回弹，精简协同页，首页同步调延迟与搜索音箱。改进手机直投交接、混音恢复和房间掉线重试。双向选房需配套 Windows 0.7.13 并允许双向遥控。",
+      "published_at": "2026-12-23T12:55:10Z",
+      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.15",
+      "notes": "窝爱听 Link 已迁至 matrix-matrix/cozyting-link。覆盖安装此版本，保留设置和配对，后续更新从新主仓库获取。",
       "android": {
         "min_sdk": 29,
         "assets": [
           {
             "abi": "arm64-v8a",
-            "name": "CozyTing-Link-Android-0.7.13-arm64-v8a.apk",
-            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/CozyTing-Link-Android-0.7.13-arm64-v8a.apk",
-            "size_bytes": 2995400,
-            "sha256": "31f546118122d627f2cb7d4dfe712909295568614ccd1cd78d62537b0970c6a3",
+            "name": "CozyTing-Link-Android-0.7.15-arm64-v8a.apk",
+            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.15/CozyTing-Link-Android-0.7.15-arm64-v8a.apk",
+            "size_bytes": 2986941,
+            "sha256": "1f28172e07e555e7fa4307deeea67ba2483438525d1e2d4b833a635d916cfc2b",
             "signed": true
           }
         ]
@@ -26,14 +26,14 @@
     }
   },
   "windows": {
-    "version": "0.7.14",
-    "tag": "v0.7.14",
+    "version": "0.7.15",
+    "tag": "v0.7.15",
     "arch": "x64",
-    "name": "CozyTing-Windows-0.7.14-x64-Setup.exe",
-    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.14/CozyTing-Windows-0.7.14-x64-Setup.exe",
-    "size_bytes": 3155750,
-    "sha256": "8335b241a6baa49bbc7efdc4f19be8875820b166c6adb0d102fa7885dc82489a",
-    "notes": "遥控手机显示单APP模式、当前应用和播放去向。音源下拉框改为「选择投送音源App」。收紧遥控区间距，修复多台音箱时出现多余横向滚动条的问题。",
-    "signature": "jN8quwqCUICu1tOgmYSLWrFPSh5r1b9/xzXzt2NQghBa8AOwrvmYd9sW3xbAezSkqFe9uGjUZufRoBaS2+w1Bw=="
+    "name": "CozyTing-Windows-0.7.15-x64-Setup.exe",
+    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.15/CozyTing-Windows-0.7.15-x64-Setup.exe",
+    "size_bytes": 3156353,
+    "sha256": "47688133377961d468007588f4ad6e8e8f13136578c9e0e551c8ca0e8844fdd1",
+    "notes": "窝爱听 Link 已迁至 matrix-matrix/cozyting-link。覆盖升级保留音量、房间、声卡设置和配对。后续请从新主仓库检查更新。",
+    "signature": "X5tkbEAf/ja2c650nT1S2O2kEs5EiFhuJn1xDB5x4zQApStCuUl/mbYLkNW8Ib/M3St+Gad3TpUHaMS4O6j8RQ=="
   }
 }

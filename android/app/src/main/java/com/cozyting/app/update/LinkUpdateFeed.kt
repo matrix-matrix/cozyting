@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 
-/** Convert only Link releases from the public fork to the native update schema.
+/** Convert only Link releases from the Link repository to the native update schema.
  * Older published manifests used the upstream version plus build metadata.
  * The tag identifies the release across both feed formats. */
 internal object LinkUpdateFeed {
@@ -41,7 +41,7 @@ internal object LinkUpdateFeed {
                     .put("size_bytes", file.optLong(if (github) "size" else "size_bytes", 0)))
             }
             // A standard tag is shared across platforms. Only offer a verified
-            // Android build of the same version from the configured fork.
+            // Android build of the same version from the configured repository.
             if (canonical && apks.length() == 0) return
             val minimum = entry.optJSONObject("android")?.optInt("min_sdk", 29) ?: 29
             items.put(JSONObject().put("tag",tag).put("version",version).put("release_url",url)

@@ -194,7 +194,7 @@ class SettingsScrollAndSwitchTest {
 
         val allTexts = collectTexts(activity.window.decorView)
         assertTrue(allTexts.contains(activity.getString(R.string.app_name)))
-        assertTrue(allTexts.contains(activity.getString(R.string.about_releases_sub, "matrix-matrix/cozyting")))
+        assertTrue(allTexts.contains(activity.getString(R.string.about_releases_sub, "matrix-matrix/cozyting-link")))
         assertFalse(allTexts.any { it.contains("赞赏支持") })
         assertTrue(allTexts.contains(activity.getString(R.string.about_check_updates_title)))
         assertTrue(allTexts.contains(activity.getString(R.string.about_beta_updates_title)))

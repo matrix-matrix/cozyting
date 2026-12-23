@@ -12,7 +12,7 @@ namespace CozyTing;
 // may be Android-only, so neither the enclosing tag nor Android is a fallback.
 internal sealed record WindowsRelease(string Version, long Size, string Sha256, string Notes, string Signature)
 {
-    internal const string Repo="matrix-matrix/cozyting";
+    internal const string Repo="matrix-matrix/cozyting-link";
     internal const string PublicKey="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKzreU4oEAKk+FH++7HNgURM3mmsjFTxrl8N+fbA8MO7ZjPK/qExLbGM/NcYcB6WcK+pqv5JjofxBH8VUwXdyig==";
     internal const long MaxBytes=128L*1024*1024;
     public string Tag=>"v"+Version;
@@ -51,7 +51,7 @@ internal sealed class WindowsUpdates
     const int MaxFeed=512*1024;
     static readonly string[] Feeds=[
         $"https://github.com/{WindowsRelease.Repo}/releases/latest/download/update.json",
-        $"https://raw.githubusercontent.com/{WindowsRelease.Repo}/cozyting-link/update.json"];
+        $"https://raw.githubusercontent.com/{WindowsRelease.Repo}/main/update.json"];
     static readonly HttpClient Client=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false})
         {Timeout=Timeout.InfiniteTimeSpan};
     readonly HttpClient http;

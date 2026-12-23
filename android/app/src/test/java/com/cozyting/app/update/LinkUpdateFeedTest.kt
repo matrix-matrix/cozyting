@@ -10,10 +10,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LinkUpdateFeedTest {
-    private val releases = "https://github.com/matrix-matrix/cozyting/releases"
+    private val releases = "https://github.com/matrix-matrix/cozyting-link/releases"
     private val sum = "a".repeat(64)
     private val apk = "CozyTing-Link-Android-0.7.4-arm64-v8a.apk"
-    private val manifest = """{"repo":"matrix-matrix/cozyting","channels":{"stable":{
+    private val manifest = """{"repo":"matrix-matrix/cozyting-link","channels":{"stable":{
         "tag":"link-v0.7.2","version":"0.9.14+smart.18","release_url":"$releases/tag/link-v0.7.2",
         "android":{"assets":[]}}}}"""
     private val item = """{"tag_name":"link-v0.7.4","html_url":"$releases/tag/link-v0.7.4","draft":false,"assets":[
@@ -22,6 +22,12 @@ class LinkUpdateFeedTest {
     @Test fun oldMetadataUsesLinkTagAndNotUpstreamBuild() {
         assertEquals("0.7.2",releases(manifest).getJSONObject(0).getString("version"))
         assertTrue(UpdateConfig.MANIFEST_PRIMARY_URL.startsWith(releases+"/latest/"))
+    }
+    @Test fun newChannelRejectsTheLegacyRepository() {
+        assertEquals("https://raw.githubusercontent.com/matrix-matrix/cozyting-link/main/update.json",
+            UpdateConfig.MANIFEST_SECONDARY_URL)
+        val legacy = manifest.replace("matrix-matrix/cozyting-link", "matrix-matrix/cozyting")
+        assertTrue(runCatching { LinkUpdateFeed.prepare(legacy) }.isFailure)
     }
     @Test fun githubFallbackFiltersDraftsAndForeignTags() {
         val draft = item.replace("false","true")

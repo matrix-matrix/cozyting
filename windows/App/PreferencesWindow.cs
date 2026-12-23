@@ -133,7 +133,7 @@ internal sealed partial class MainForm
             Note(about,224,"仅手动检查 Windows 更新。Android 单独更新时不会提示。",44);
             Rule(about,285);
             Note(about,300,"基于 JasirVoriya/cozyting  ·  AGPL-3.0-only");
-            Btn(about,"GitHub 项目",25,354,146,40).Click+=(_,_)=>OpenFile("https://github.com/matrix-matrix/cozyting");
+            Btn(about,"GitHub 项目",25,354,146,40).Click+=(_,_)=>OpenFile("https://github.com/matrix-matrix/cozyting-link");
             Btn(about,"开源许可",183,354,145,40).Click+=(_,_)=>OpenFile(Path.Combine(AppContext.BaseDirectory,"LICENSE.txt"));
             Btn(about,"NAudio 许可",340,354,144,40).Click+=(_,_)=>OpenFile(Path.Combine(AppContext.BaseDirectory,"NAudio-LICENSE.txt"));
             Navigate(0);

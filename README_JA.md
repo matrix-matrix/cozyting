@@ -1,3 +1,7 @@
+> [!IMPORTANT]
+> **[CozyTing Link → matrix-matrix/cozyting-link](https://github.com/matrix-matrix/cozyting-link)**
+> リンク先が CozyTing Link のメインリポジトリです。0.7.15 以降に上書き更新すると、次回から両アプリがこのリポジトリで更新を確認します。
+
 # CozyTing Link · Windows と Android の連携版
 
 [紹介サイト](https://matrix-matrix.github.io/cozyting-link/) · [対応機器](https://github.com/matrix-matrix/cozyting-link/blob/main/COMPATIBILITY.md) · [不具合の報告](https://github.com/matrix-matrix/cozyting-link/issues/new/choose) · [質問](https://github.com/matrix-matrix/cozyting-link/discussions) · [セキュリティ報告](https://github.com/matrix-matrix/cozyting-link/security/advisories/new)

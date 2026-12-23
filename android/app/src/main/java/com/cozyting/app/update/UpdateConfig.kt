@@ -5,11 +5,11 @@ import java.net.URI
 /**
  * 窝爱听（CozyTing）公开仓库与更新检测只读只走 HTTPS 的配置常量。
  *
- * 本衍生版使用独立签名。更新只查询本 Fork，避免把上游 APK 提供给用户。
+ * 本衍生版使用独立签名。更新只查询 Link 主仓库，避免把上游 APK 提供给用户。
  * 更新检查可以在启动时运行，沿用上游的 24 小时冷却期。
  */
 object UpdateConfig {
-    const val PUBLIC_RELEASE_REPO = "matrix-matrix/cozyting"
+    const val PUBLIC_RELEASE_REPO = "matrix-matrix/cozyting-link"
     const val SUPPORT_URL = "https://github.com/matrix-matrix/cozyting-link/issues/new/choose"
 
     /** The published release is authoritative. The branch can briefly lead the release. */
@@ -17,7 +17,7 @@ object UpdateConfig {
         "https://github.com/$PUBLIC_RELEASE_REPO/releases/latest/download/update.json"
 
     const val MANIFEST_SECONDARY_URL =
-        "https://raw.githubusercontent.com/$PUBLIC_RELEASE_REPO/cozyting-link/update.json"
+        "https://raw.githubusercontent.com/$PUBLIC_RELEASE_REPO/main/update.json"
 
     /** 兜底源：公开仓库 GitHub Releases 列表 API（返回最近 30 版，支持跨版本区间日志聚合）。 */
     const val RELEASES_FALLBACK_API_URL =
