@@ -1,10 +1,22 @@
 # 窝爱听 Link（CozyTing Link）· Windows 与 Android 小米妙播
 
+**手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。
+
+<p align="center">
+  <a href="https://matrix-matrix.github.io/cozyting-link/#demo">
+    <picture>
+      <source media="(max-width: 660px)" srcset="https://raw.githubusercontent.com/matrix-matrix/cozyting-link/main/docs/assets/playback-mobile.svg">
+      <img src="https://raw.githubusercontent.com/matrix-matrix/cozyting-link/main/docs/assets/playback.svg" width="100%" alt="窝爱听 Link 播放去向动画，展示双端投送、仅电脑、仅手机和各自本地。点击进入互动演示。">
+    </picture>
+  </a>
+</p>
+<p align="center">
+  <a href="https://matrix-matrix.github.io/cozyting-link/?mode=both#demo">双端投送</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=pc#demo">仅电脑</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=phone#demo">仅手机</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=local#demo">各自本地</a>
+</p>
+
 [项目网站](https://matrix-matrix.github.io/cozyting-link/) · [安装指南](https://github.com/matrix-matrix/cozyting-link/blob/main/INSTALL.md) · [兼容性实测](https://github.com/matrix-matrix/cozyting-link/blob/main/COMPATIBILITY.md) · [反馈问题](https://github.com/matrix-matrix/cozyting-link/issues/new/choose) · [使用交流](https://github.com/matrix-matrix/cozyting-link/discussions) · [私密安全报告](https://github.com/matrix-matrix/cozyting-link/security/advisories/new)
 
 [![Link CI](https://github.com/matrix-matrix/cozyting/actions/workflows/link-ci.yml/badge.svg?branch=cozyting-link)](https://github.com/matrix-matrix/cozyting/actions/workflows/link-ci.yml)
-
-**手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。
 
 [**下载安装包**](#下载) · [Windows 设置](#windows-设置) · [Windows 更新](#windows-手动更新) · [手机首页](#android-手机首页) · [同步选择房间](#同步选择房间) · [四种播放去向](#一起播放) · [延迟怎么选](#延迟怎么选) · [通知栏](docs/link/android.md#通知栏怎么用) · [手机单独投送](#手机直接投送) · [免电脑授权与撤销](#手动和自动授权) · [常见问题](#常见问题) · [English](README_EN.md) · [日本語](README_JA.md)
 
@@ -101,18 +113,6 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 | 把多个应用一起投送 | 选「全局媒体」，同时发送允许共享且正在播放的声音。Windows 支持系统回环和「小米妙播」虚拟声卡。 |
 | 在另一个房间遥控 | 手机可控制电脑的播放器、输出设备和音箱组。电脑可控制手机播放器、手机音源和手机直投时的音箱音量。 |
 | 锁屏或阅读时调音量 | 用手机音量键调整当前音箱组。可选按需开启无线调试和音量键辅助，正常停投后恢复之前的开关状态。 |
-
-<p align="center">
-  <a href="https://matrix-matrix.github.io/cozyting-link/#demo">
-    <picture>
-      <source media="(max-width: 660px)" srcset="https://raw.githubusercontent.com/matrix-matrix/cozyting-link/main/docs/assets/playback-mobile.svg">
-      <img src="https://raw.githubusercontent.com/matrix-matrix/cozyting-link/main/docs/assets/playback.svg" width="100%" alt="窝爱听 Link 播放去向动画，展示双端投送、仅电脑、仅手机和各自本地。点击进入互动演示。">
-    </picture>
-  </a>
-</p>
-<p align="center">
-  <a href="https://matrix-matrix.github.io/cozyting-link/?mode=both#demo">双端投送</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=pc#demo">仅电脑</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=phone#demo">仅手机</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=local#demo">各自本地</a>
-</p>
 
 ### 在主页管理房间和延迟
 
