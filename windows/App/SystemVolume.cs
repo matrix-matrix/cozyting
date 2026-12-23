@@ -24,7 +24,14 @@ internal sealed class WindowsLevel : IRenderLevel
     readonly Guid context = Guid.NewGuid();
     int changed;
     public string Id { get; }
-    public bool IsDefault => Devices.Default()?.Id == Id;
+    public bool IsDefault {
+        get {
+            using var api=new MMDeviceEnumerator();
+            if(!api.HasDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia))return false;
+            using var current=api.GetDefaultAudioEndpoint(DataFlow.Render,Role.Multimedia);
+            return current.ID==Id;
+        }
+    }
     public bool Changed => Interlocked.Exchange(ref changed, 0) != 0;
 
     public WindowsLevel(string id)
@@ -82,9 +89,20 @@ internal sealed class SystemVolume : IDisposable
 
     // A Windows hotkey cannot approve a high-volume dialog. Stop at the
     // configured limit if the master or any quieter room would cross it.
-    internal static int SafeTarget(int value, RoomMix mix, bool protect, int limit) =>
-        protect && value > limit && ((mix.Master ?? 0) <= limit || mix.Levels.Values.Any(v => v <= limit))
-            ? limit : value;
+    internal static int SafeTarget(int value, RoomMix mix, bool protect, int limit)
+    {
+        int target=Math.Clamp(value,0,100);
+        if(!protect || mix.Master is not int current)return target;
+        // Find the closest permitted master, including a louder-than-master room.
+        int step=Math.Sign(target-current);
+        for(int v=current;v!=target;){
+            int next=v+step;
+            if(MiPlay.NeedsConfirmation(true,limit,current,next) ||
+                mix.Preview(next).Any(g=>g.Crosses(true,limit)))return v;
+            v=next;
+        }
+        return target;
+    }
 
     public SystemVolume(IRenderLevel device, Action<bool> mute, Func<int,int> changeMaster)
     {
@@ -147,7 +165,6 @@ internal sealed partial class MainForm
             var binding = new SystemVolume(device, muted => stream.OutputMuted = muted, next => {
                 if (session != stream || busy || closing || testing || volumeDialog) return mix.Master ?? level;
                 ApplyVolume(null, next, fromSystem:true);
-                Share();
                 return mix.Master ?? level;
             });
             systemVolume = binding;

@@ -1,19 +1,19 @@
-# 构建与校验 · v0.7.12
+# 构建与校验 · v0.7.13
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.12) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.13) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.12`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.13`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.12-x64-Setup.exe
-Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.11-arm64-v8a.apk
+Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.13-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.13-arm64-v8a.apk
 ```
 
-Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 67，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
+Windows 程序使用 Inno Setup 打包，无商业代码签名。Android 包名为 `io.github.matrixmatrix.cozyting.link`，版本号 68，证书标识为 `CN=CozyTing Link, O=matrix-matrix`。可用 Android SDK Build Tools 中的 `apksigner verify --verbose --print-certs` 核对。此处列的是 **APK 签名证书** 的 SHA-256，和 APK 文件本身的哈希值不同。
 
 ```text
 6E:CA:AA:90:5E:CD:B7:26:12:AC:C8:35:04:70:A7:D0:10:43:79:D8:7B:A4:BF:95:1F:41:0D:9F:CC:27:08:4A
@@ -63,23 +63,25 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 
 ## 分平台维护更新清单
 
-发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次 Windows 为 0.7.12，Android 为 0.7.11。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
+发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次 Windows 为 0.7.13，Android 为 0.7.13。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
 
 ## 版本核对
 
-本次重新构建 Windows。Android 安装包、源码包及更新记录沿用 0.7.11，Android 测试结果来自该次构建。
+本次重新构建 Android、Windows 及两端的 Rust 音频核心。
 
 | 项目 | 结果 |
 | --- | --- |
-| Windows 核心 | 103 项通过 |
+| Windows 核心 | 104 项通过 |
 | Windows 手动更新 | 27 项通过，覆盖平台版本、签名、下载、取消和校验失败 |
 | 安装器端点识别与恢复 | 26 项通过，覆盖检测、归属、改名、隐藏、取消、恢复及网络重试 |
-| 混音、播放去向和发现 | 76 项通过，覆盖播放去向、接管判断、断线重入、缓冲变化与音源混合 |
-| 配对与传输 | 8 项通过 |
-| 界面 | 17 项通过，包括独立设置、托盘选择、遥控三键、双栏与窄屏 |
-| 两个模拟接收端与系统音量 | 44 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
-| Android 标准调试版单元测试 | 347 项通过，无失败或跳过 |
-| Android Lint | 0 个错误，84 条警告，包含本地化和证书校验等提示 |
+| 混音、播放去向和发现 | 101 项通过，覆盖播放去向、接管判断、断线重入、缓冲变化与音源混合 |
+| 配对与传输 | 14 项通过 |
+| 界面 | 21 项通过，包括条件显示、独立设置、托盘选择、遥控三键、双栏与窄屏 |
+| 两个模拟接收端与系统音量 | 47 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
+| Android 标准调试版单元测试 | 357 项通过，无失败或跳过 |
+| Android Lint | 0 个错误，85 条警告，包含本地化和证书校验等提示 |
+
+**0.7.13 双房间实测**　使用两台小米智能家庭屏 10。检查专用网络中两个地址的 TCP、UDP 规则，手机独立直投两台，电脑与手机分别调整所选房间，随后切回双端投送。检查实际传输计数、手机输入、设备回应和分房间音量。实机小幅调节与连续反向操作，低音量合并和边界值另用自动化测试覆盖。250 毫秒档输入目标为 64 毫秒。设备升级和网络中断仍会影响收听。仅手机投送时，用电脑左侧将全组缓冲从 250 改到 260 再恢复 250 毫秒，手机日志确认生效。给其中一台增加 10 毫秒补偿后，两台发送端延迟估算相差 10 毫秒，归零后相同。直投切回双端时保持原协同连接。连接保活、首条混音确认丢失及受限重试另有模拟测试。未测量实际扬声器出声时间。
 
 **0.7.12 Windows 实测**　在已有 VB-CABLE 的 Windows x64 电脑上覆盖安装，验证独立设置、中文托盘名称、原有配对、自动采集、手机直投切回双端混音及家庭屏数据传输。对话框截图来自模拟房间。用隔离安装目录和参数记录程序检查默认任务、取消勾选、升级和卸载流程。另用真实官网下载并校验原厂压缩包和安装工具，未在这台电脑移除并重装共享驱动。
 

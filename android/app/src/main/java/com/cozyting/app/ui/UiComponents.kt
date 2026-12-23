@@ -337,6 +337,38 @@ object UiComponents {
      * - 安全区内保持纯净细胶囊轨道（不绘制额外刻度块）；
      * - 仅在实际音量超过安全上限时，将高亮轨道与滑块描边切为琥珀警告色。
      */
+    /** Both drag and step actions commit through the caller's existing safety policy. */
+    fun addVolumeSteps(row: LinearLayout, bar: SeekBar, palette: UiPalette, label: String,
+                       selected: Boolean = false, commit: (Int) -> Unit) {
+        val ctx = row.context
+        val tint = if (selected) palette.onSelectedPrimary else palette.accent
+        fun button(delta:Int) {
+            val control = TextView(ctx).apply {
+                text = if (delta < 0) "−" else "+"
+                gravity = Gravity.CENTER
+                textSize = 20f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(tint)
+                isFocusable = true
+                contentDescription = ctx.getString(if (delta < 0) R.string.link_volume_down else R.string.link_volume_up, label)
+                background = rippleSurface((tint and 0xffffff) or 0x16000000, dpf(ctx,12f),
+                    if(selected) palette.rippleOnSelected else palette.ripple)
+                setOnClickListener {
+                    if (!bar.isEnabled) return@setOnClickListener
+                    val next=(bar.progress+delta).coerceIn(0,bar.max)
+                    if (next!=bar.progress) commit(next)
+                }
+            }
+            row.addView(control,LinearLayout.LayoutParams(dp(ctx,40),dp(ctx,40)).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                if (delta<0) marginEnd=dp(ctx,2) else marginEnd=dp(ctx,5)
+            })
+        }
+        button(-1)
+        row.addView(bar,LinearLayout.LayoutParams(0,dp(ctx,42),1f).apply { gravity=Gravity.CENTER_VERTICAL })
+        button(1)
+    }
+
     class VolumeGuardSeekBar(
         context: Context,
         private val normalActiveColor: Int,

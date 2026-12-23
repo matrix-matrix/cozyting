@@ -18,7 +18,6 @@ import com.cozyting.app.capture.shell.PairingNotificationGuide
 import com.cozyting.app.capture.shell.WirelessAdbDiscovery
 import com.cozyting.app.capture.shell.WirelessAdbShellClient
 import com.cozyting.app.capture.shell.WirelessDebugGuideActivity
-import com.cozyting.app.link.DeskLink
 import com.cozyting.app.ui.UiComponents
 import com.cozyting.app.ui.UiPalette
 import java.util.concurrent.atomic.AtomicBoolean
@@ -56,7 +55,7 @@ internal class AutomationAccess(private val activity: Activity, private val redr
     private fun paired() = PairingNotificationGuide.keyStore(activity).isPaired()
     private fun granted() = WirelessDebugControl.canWrite(activity)
     private fun state() = listOf(granted(), paired(), WirelessDebugControl.enabled(activity), working.get())
-    private fun active() = CastService.running.get() || DeskLink.service?.hasTemporaryKeys() == true
+    private fun active() = CastService.running.get()
     private fun usable() = !activity.isFinishing && !activity.isDestroyed
     private fun message(id: Int) = Toast.makeText(activity, id, Toast.LENGTH_LONG).show()
 

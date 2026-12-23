@@ -42,6 +42,7 @@ class HardwareVolumeKeyController(
 
     private var pendingTarget: Int? = null
     private var interceptedDown = false
+    internal val previewing get() = pendingTarget != null
 
     private val commitRunnable = Runnable {
         flushPendingCommit()

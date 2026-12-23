@@ -40,13 +40,14 @@ internal sealed class LinkPanel: Panel
     static readonly string[] routeNames=["双端投送","仅电脑投送","仅手机投送","各自本地"];
     static readonly string[] routeDetails=["手机和电脑到音箱","手机本机播放","电脑本机播放","停止音箱投送"];
     readonly CheckBox control,accept,duck,limit;
-    readonly ComboBox mode,rooms,sources;
-    readonly NumericUpDown pcDelay,mobileDelay,roomDelay,groupDelay;
-    readonly Fader pc,mobile,roomGain,master;
-    readonly CheckBox roomOn;
+    readonly ComboBox mode,sources;
+    readonly NumericUpDown pcDelay,mobileDelay;
+    readonly Fader pc,mobile;
+    readonly ActionButton[] transport;
+    readonly Label sourceTitle;
     bool binding,working;
     JsonObject? phone;
-    string lastIds="",lastSources="";
+    string lastSources="";
     readonly System.Windows.Forms.Timer readTimer=new(){Interval=550};
     readonly ToolTip help=new();
     static T Add<T>(Control p,T c,int x,int y,int w,int h) where T:Control{
@@ -74,10 +75,10 @@ internal sealed class LinkPanel: Panel
         AccessibleName="手机协同"; BackColor=Canvas;ForeColor=Primary;Font=Face();
         Size=new(608,753);
         TextAt(this,"手机协同",22,10,200,35,true,16);
-        TextAt(this,"直投时在「遥控手机」调音箱，混音时用「输出设备」",23,39,470,22,false,9).ForeColor=Muted;
+        TextAt(this,"在「输出设备」选房间、调音量和延迟",23,39,470,22,false,9).ForeColor=Muted;
         summary=TextAt(this,"",239,12,344,32,true,10);
         summary.TextAlign=ContentAlignment.MiddleRight;
-        var a=Add(this,new Card(),22,599,564,139);
+        var a=Add(this,new Card(),22,554,564,184);
         address=Add(a,new ComboBox{Text=link.Address,AccessibleName="自动发现的手机或手动输入 IP",Font=Face(9.6f),DropDownStyle=ComboBoxStyle.DropDown,DropDownWidth=340},16,13,234,30);
         scan=ButtonAt(a,"搜索手机",257,9,94,async()=>await Search());
         pair=ButtonAt(a,"开始配对",358,9,94,async()=>await Pair());
@@ -91,6 +92,8 @@ internal sealed class LinkPanel: Panel
         idle.Increment=1;idle.Value=settings.IdleMinutes;idle.AccessibleName="空闲停投分钟数，零为关闭";
         TextAt(a,"分钟",503,101,43,29,false,9);help.SetToolTip(idle,"两路均无声时释放音箱，0 表示不自动停止。");
         help.SetToolTip(control,"允许已配对的手机启动和停止本机投送、切换到虚拟声卡、控制播放器和音量。");
+        foreach(Control item in a.Controls)item.Top+=40;
+        TextAt(a,"连接与权限",14,7,220,36,true,11);
         var routes=Add(this,new Card(),22,74,564,107);
         TextAt(routes,"播放去向",15,3,103,32,true,11);
         routeHint=TextAt(routes,"",121,5,429,29,false,9);
@@ -133,26 +136,22 @@ internal sealed class LinkPanel: Panel
         gainMenu.Items.Add("恢复电脑音源 100%",null,(_,_)=>{settings.Pc=100;owner.LinkChanged();});
         pc.ContextMenuStrip=gainMenu;
         help.SetToolTip(pc,"拖动调整电脑声音，右键静音或恢复。");
-        var c=Add(this,new Card(),22,375,564,212);
-        TextAt(c,"遥控手机",14,7,115,36,true,11);
-        remoteState=TextAt(c,"",134,7,411,36);
-        ButtonAt(c,"上一曲",15,47,170,()=>SendMedia("prev"));
-        ButtonAt(c,"播放 / 暂停",195,47,170,()=>SendMedia("toggle"));
-        ButtonAt(c,"下一曲",375,47,170,()=>SendMedia("next"));
-        sources=Choice(c,17,94,215);
-        sources.SelectionChangeCommitted+=(_,_)=>{if(sources.SelectedItem is DeviceOption d)link.Send(new{op="source",id=d.Id});};
-        master=Add(c,new Fader("手机直投总音量",221),324,91,221,34);
-        master.Committed+=v=>link.Send(new{op="volume",id="",v});
-        TextAt(c,"总音量",254,91,66,32,true);
-        rooms=Choice(c,17,135,215);
-        rooms.SelectionChangeCommitted+=(_,_)=>RefreshState();
-        roomOn=Check(c,"已选",251,134,72,v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="room",id=d.Id,on=v});});
-        roomGain=Add(c,new Fader("手机直投单台音量",221),324,131,221,34);
-        roomGain.Committed+=v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="volume",id=d.Id,v});};
-        TextAt(c,"全组缓冲 (ms)",14,173,113,30);
-        groupDelay=Ms(c,137,176,90,50,3000,v=>link.Send(new{op="delay",v}));
-        TextAt(c,"单台补偿 (ms)",269,173,127,30);
-        roomDelay=Ms(c,409,176,135,-2950,4950,v=>{if(rooms.SelectedItem is DeviceOption d)link.Send(new{op="trim",id=d.Id,v});});
+        var c=Add(this,new Card(),22,375,564,167);
+        TextAt(c,"遥控手机",14,7,99,36,true,11);
+        remoteState=TextAt(c,"",15,48,534,32);
+        sourceTitle=TextAt(c,"手机常用音源",261,7,103,34);
+        sources=Choice(c,366,11,180);
+        sources.AccessibleName="手机常用音源";
+        sources.DropDownWidth=260;
+        sources.SelectionChangeCommitted+=(_,_)=>{
+            if(sources.Enabled && phone.Yes("singleApp") && sources.SelectedItem is DeviceOption d)
+                link.Send(new{op="source",id=d.Id});
+        };
+        transport=[
+            ButtonAt(c,"上一曲",15,102,170,()=>SendMedia("prev")),
+            ButtonAt(c,"播放 / 暂停",195,102,170,()=>SendMedia("toggle")),
+            ButtonAt(c,"下一曲",375,102,170,()=>SendMedia("next"))
+        ];
         routes.TabIndex=0;b.TabIndex=1;c.TabIndex=2;a.TabIndex=3;
         a.AccessibleName="手机连接与权限";
         routes.AccessibleName="播放去向";
@@ -198,6 +197,9 @@ internal sealed class LinkPanel: Panel
         viewport.ScrollControlIntoView(target);
         if(target.CanFocus)target.Focus();
     }
+    internal static bool OfferSources(JsonObject? state,bool casting) =>
+        casting && state.Yes("singleApp") && Items(state,"sources").Any(x=>x.Text("id").Length>0);
+
     internal void RefreshState(){
         if(IsDisposed || Disposing)return;
         binding=true;
@@ -239,17 +241,15 @@ internal sealed class LinkPanel: Panel
             remoteState.Text=!link.Online?"请先连接手机":!granted?"请在手机上授权电脑控制":(cast?phone.Text("source")+"  ·  "+(direct?"手机直投":"混音中"):"已连接，可控制手机播放器");
             if(cast && (phone.Yes("paused") || phone.Yes("suspended")))
                 remoteState.Text="传输已暂停，可在手机通知控制卡恢复";
-            var list=Items(phone,"rooms");var apps=Items(phone,"sources");
-            UpdateList(rooms,list,ref lastIds,"手机直投设备");
+            var offer=OfferSources(phone,cast);
+            sourceTitle.Visible=sources.Visible=sources.Enabled=offer;
+            foreach(var key in transport)key.Enabled=granted;
+            var apps=offer?Items(phone,"sources"):[];
             UpdateList(sources,apps,ref lastSources,"手机常用音源");
-            var d=list.Find(x=>x.Text("id")== (rooms.SelectedItem as DeviceOption)?.Id);
-            rooms.Enabled=direct && list.Count>0;sources.Enabled=cast && apps.Count>0;
-            master.Display(direct?phone.Number("master"):null,direct,null);
-            roomOn.Enabled=direct && d!=null;roomOn.Checked=d.Yes("on");
-            roomGain.Display(direct?d.Number("volume"):null,direct && d.Yes("on"),null);
-            roomDelay.Enabled=direct && d.Yes("on");groupDelay.Enabled=direct;
-            if(!roomDelay.Focused)roomDelay.Value=Math.Clamp(d.Number("trim"),-2950,4950);
-            if(!groupDelay.Focused)groupDelay.Value=Math.Clamp(phone.Number("delay",400),50,3000);
+            if(offer && !sources.DroppedDown){
+                int index=apps.FindIndex(x=>x.Text("id")==phone.Text("sourceId"));
+                if(index!=sources.SelectedIndex)sources.SelectedIndex=index;
+            }
         }finally{binding=false;}
     }
     async Task Search(){

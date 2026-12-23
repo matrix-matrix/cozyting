@@ -1,24 +1,24 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-22T03:46:14Z",
+  "generated_at": "2026-12-23T09:12:04Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
-      "tag": "v0.7.11",
-      "version": "0.7.11",
+      "tag": "v0.7.13",
+      "version": "0.7.13",
       "prerelease": false,
-      "published_at": "2026-12-22T02:38:51Z",
-      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.11",
-      "notes": "兼容模式下点首页采集范围标签，会说明只支持全局投送。想单独投送某个 App，可点「去设置」直接找到无感模式。取消后保持当前投送。电脑协同页精简了重复的投送按钮，保留播放去向和连接状态。",
+      "published_at": "2026-12-23T09:12:03Z",
+      "release_url": "https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.13",
+      "notes": "与电脑同步选择房间。总音量保留房间差值，低于原最低值时统一。增加 ±1% 按钮，减少连续调音回弹，精简协同页，首页同步调延迟与搜索音箱。改进手机直投交接、混音恢复和房间掉线重试。双向选房需配套 Windows 0.7.13 并允许双向遥控。",
       "android": {
         "min_sdk": 29,
         "assets": [
           {
             "abi": "arm64-v8a",
-            "name": "CozyTing-Link-Android-0.7.11-arm64-v8a.apk",
-            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.11/CozyTing-Link-Android-0.7.11-arm64-v8a.apk",
-            "size_bytes": 2974920,
-            "sha256": "12510a78c1eb84297eaf2d5c5ada1577180d872fd0379582989617240a2980fc",
+            "name": "CozyTing-Link-Android-0.7.13-arm64-v8a.apk",
+            "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/CozyTing-Link-Android-0.7.13-arm64-v8a.apk",
+            "size_bytes": 2995400,
+            "sha256": "31f546118122d627f2cb7d4dfe712909295568614ccd1cd78d62537b0970c6a3",
             "signed": true
           }
         ]
@@ -26,14 +26,14 @@
     }
   },
   "windows": {
-    "version": "0.7.12",
-    "tag": "v0.7.12",
+    "version": "0.7.13",
+    "tag": "v0.7.13",
     "arch": "x64",
-    "name": "CozyTing-Windows-0.7.12-x64-Setup.exe",
-    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.12/CozyTing-Windows-0.7.12-x64-Setup.exe",
-    "size_bytes": 3144846,
-    "sha256": "68d71b18437868786153fae7c195f2819a4f657c30487043fbef706aa92d9556",
-    "notes": "Windows 设置改为独立窗口。主界面精简电脑输出，托盘按连接状态提供四种或两种去向。首次安装可选原厂 VB-CABLE，默认改名和隐藏 16 声道。任务栏程序名改为窝爱听。",
-    "signature": "OPMLK7muVzCNVoSQ6Vg+0Wbjrcioqy2BAUhhOdLAyCW0Up1pp6b8y+pbvb4hqp+7NtNPMFBejV5ICwgr3tG2BA=="
+    "name": "CozyTing-Windows-0.7.13-x64-Setup.exe",
+    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/CozyTing-Windows-0.7.13-x64-Setup.exe",
+    "size_bytes": 3155452,
+    "sha256": "b22f5b4eddad379fa69241dc14b47baa4f7ba15571f224a753fd3ff6ec556b04",
+    "notes": "双向选房，按差值联动各房间音量。增加 ±1% 按钮，减少快速调音回弹，精简遥控区，主页可调当前投送端延迟。新音箱缺少专用网络规则时提示确认。改进协同保活和混音短包恢复，保持固定输入缓冲目标。",
+    "signature": "1OpbMie/LrynRrSJr8jFeDOg/Qw79ngKXfPDXosTyXxXFGn3Yb8pm4U3RkrpFEB8Xrii4P1qCHQU8l188fWdZw=="
   }
 }

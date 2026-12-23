@@ -13,6 +13,8 @@ import com.cozyting.app.MainActivity
 import com.cozyting.app.QuickCastPanelActivity
 import com.cozyting.app.R
 import com.cozyting.app.link.DeskActivity
+import com.cozyting.app.link.DeskLink
+import com.cozyting.app.link.linkPrefs
 import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
@@ -28,6 +30,57 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DesktopLinkAppearanceTest {
+    @Test fun volumeStepsCommitExactlyOnePointAndRespectBounds(){
+        val context=RuntimeEnvironment.getApplication()
+        val row=LinearLayout(context)
+        val seek=android.widget.SeekBar(context).apply { max=100;progress=50 }
+        val changes=mutableListOf<Int>()
+        UiComponents.addVolumeSteps(row,seek,UiPalette.forMode(false),"Room") { v ->
+            changes.add(v);seek.progress=v
+        }
+        assertEquals(3,row.childCount)
+        assertSame(seek,row.getChildAt(1))
+        row.getChildAt(2).performClick()
+        row.getChildAt(0).performClick()
+        seek.progress=0;row.getChildAt(0).performClick()
+        seek.progress=100;row.getChildAt(2).performClick()
+        seek.isEnabled=false;row.getChildAt(0).performClick()
+        assertEquals(listOf(51,50),changes)
+    }
+
+    @Test fun pairedDesktopCardLeavesAllRoomControlsOnHome(){
+        val app=RuntimeEnvironment.getApplication()
+        val before=DeskLink.state
+        val online=DeskLink.online
+        app.linkPrefs().edit().putString("secret","fixture").putBoolean("enabled",false).commit()
+        DeskLink.online=true
+        DeskLink.state=org.json.JSONObject("""{"control":true,"delay":250,"rooms":[
+            {"on":true,"name":"Room A","trim":25},{"on":false,"name":"Room B","trim":0}]}""")
+        val controller=Robolectric.buildActivity(DeskActivity::class.java)
+        try {
+            val activity=controller.create().get()
+            val root=activity.findViewById<View>(android.R.id.content)
+            fun has(text:String):Boolean {
+                val views=ArrayList<View>()
+                root.findViewsWithText(views,text,View.FIND_VIEWS_WITH_TEXT)
+                return views.isNotEmpty()
+            }
+            assertFalse(has("电脑投送延迟"))
+            assertFalse(has("全组缓冲"))
+            assertFalse(has("Room A"))
+            assertFalse(has("让电脑重新搜索音箱"))
+            assertFalse(has("Room B"))
+            assertFalse(has("电脑输出设备"))
+            assertFalse(has("设备音量"))
+            assertFalse(has("总音量"))
+        } finally {
+            controller.destroy()
+            DeskLink.online=online
+            DeskLink.state=before
+            app.linkPrefs().edit().clear().commit()
+        }
+    }
+
     @Test fun homeHasSettingsAndGap() = checkEntry(MainActivity::class.java)
     @Test fun quickPanelHasSettingsAndGap() = checkEntry(QuickCastPanelActivity::class.java)
 

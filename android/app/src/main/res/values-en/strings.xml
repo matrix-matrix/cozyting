@@ -773,4 +773,13 @@
     <string name="home_scope_loading">Switching capture mode…</string>
     <string name="home_scope_no_media">No media playing</string>
     <string name="home_scope_notify_hint">Enable notification access to show tracks and playback controls</string>
+    <string name="link_volume_master">Master volume</string>
+    <string name="link_volume_down">%1$s, decrease by one</string>
+    <string name="link_volume_up">%1$s, increase by one</string>
+    <string name="link_room_trim">%1$s · Delay offset</string>
+    <string name="link_trim_short">Offset %1$d ms</string>
+    <string name="link_trim_input">Speaker offset in milliseconds</string>
+    <string name="link_trim_reset">Reset</string>
+    <string name="link_trim_hint">Group buffer %1$d ms. Increase the offset if this speaker plays early. Decrease it if it plays late. Range %2$d to %3$d ms.</string>
+    <string name="link_trim_range">Enter %1$d to %2$d ms</string>
 </resources>

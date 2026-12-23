@@ -30,15 +30,26 @@ internal sealed partial class MainForm
     void InitializeLink(){
         SystemEvents.PowerModeChanged+=PowerEvent;
         mixer.Set(config.Link);
+        link.Diagnostic+=reason=>OnUi(()=>TraceRoute("link "+reason));
         link.Pcm+=data=>{if(feeding)mixer.Incoming.Push(data);};
-        link.Message+=msg=>OnUi(()=>Receive(msg));
+        link.Message+=msg=>{
+            var received=Environment.TickCount64;
+            OnUi(()=>{
+                if(msg.Text("op")!="volume"){Receive(msg);return;}
+                var start=Environment.TickCount64;
+                Receive(msg);
+                volumeWaitMax=Math.Max(volumeWaitMax,start-received);
+                volumeWorkMax=Math.Max(volumeWorkMax,Environment.TickCount64-start);
+            });
+        };
         link.Connection+=connected=>OnUi(()=>{
             if(!connected){
-                Phone=null;awaitingYield=false;pendingJoin=false;requestedOutput=null;
+                lastVolumeEdit=0;phoneVolumeEdit=0;shared.Reset();Phone=null;awaitingYield=false;requestedOutput=null;
                 ClearRemote();
+                SyncTiming();
                 routeMessage="";
                 // A phone leaving Wi-Fi must not stop ongoing PC playback.
-                if(feeding){
+                if(feeding || pendingJoin){
                     relayWindow.Lost(Environment.TickCount64);
                     TraceRoute("relay-link-lost");
                     feeding=false;
@@ -116,16 +127,31 @@ internal sealed partial class MainForm
         }else idleSince=0;
         if(++linkClock%5==0 && link.Online) Share();
     }
+    int lastVolumeEdit,phoneVolumeEdit,volumeSnapshot;
+    long lastPhoneEdit;
+    internal void AdjustPhone(string id,int value){
+        if(!Phone.Yes("direct") || !Phone.Yes("control") || !config.Link.Control)return;
+        lastPhoneEdit=Environment.TickCount64;
+        if(link.Send(new{op="volume",id,v=value,edit=++phoneVolumeEdit}) && Phone!=null){
+            if(id=="")Phone["master"]=value;
+            else if(Phone["rooms"] is JsonArray remote)
+                foreach(var room in remote.OfType<JsonObject>().Where(r=>r.Text("id")==id))room["volume"]=value;
+        }
+    }
+
     void Share(){
         if(!link.Online)return;
+        volumeSnapshot++;
         var set=config.Link;
-        var rooms=destinations.Concat(Selected).DistinctBy(d=>d.Id).Take(63).Select(d=>new{
+        shared.Publish(Selected.Select(d=>d.Id));
+        var rooms=Selected.Concat(destinations).DistinctBy(d=>d.Id).Take(63).Select(d=>new{
             id=d.Id,name=d.ToString(),on=Chosen(d),trim=config.Trim(d),
-            volume=reports.GetValueOrDefault(d.Id)?.Volume??config.SavedLevel(d)??config.Master??35,
+            volume=mix.Levels.TryGetValue(d.Id,out int actual)?actual:config.SavedLevel(d)??config.Master??35,
+            basis=mix.Origin?.Rooms?.GetValueOrDefault(d.Id)??0,
             estimate=reports.GetValueOrDefault(d.Id)?.Estimate,
             phase=reports.GetValueOrDefault(d.Id)?.Phase=="streaming"?"streaming":joined.Contains(d.Id)?"connecting":"idle"
         }).ToArray();
-        link.Send(new{op="state",routes=true,directRoutes=true,canRediscover=Selected.Count>0,ready=Online,control=set.Control,accept=set.Accept,active=session!=null && !testing,virt=config.Virtual,
+        link.Send(new{op="state",volumeAck=lastVolumeEdit,baseMaster=mix.Origin?.Master??-1,roomReady=CanSyncRooms && shared.Ready,roomAck=shared.Ack,roomRevision=shared.Revision,routes=true,directRoutes=true,canRediscover=Selected.Count>0,ready=Online,control=set.Control,accept=set.Accept,active=session!=null && !testing,virt=config.Virtual,
             busy,receiving=feeding,mixSession=relayWindow.Session,standard=config.Delay is 800 or 1000,pc=set.Pc,mobile=set.Phone,dpc=set.PcDelay,dmobile=set.PhoneDelay,idle=set.IdleMinutes,
             duck=set.Duck,limit=set.Limit,mode=set.Mode,master=mix.Master??config.Master??35,delay=config.Delay,
             hasPc=mixer.PcPeak>.0003f,hasPhone=mixer.PhonePeak>.0003f,rooms=set.Control?rooms:[]});
@@ -148,6 +174,14 @@ internal sealed partial class MainForm
     internal void Handback()=>_=ReleaseHost(true);
     async Task ReleaseHost(bool notify){
         if(busy){return;}
+        // Publish the last applied per-room values before disconnecting the
+        // physical endpoints. Their shutdown reports can contain prior levels.
+        if(session!=null) {
+            foreach(var d in Selected)
+                if(mix.Levels.TryGetValue(d.Id,out int level))config.SaveLevel(d,level);
+            config.GroupOrigin=mix.Origin;config.Save();
+            Share();
+        }
         relayWindow.Clear();
         feeding=false;pendingJoin=false;
         if(session!=null)await Disconnect();
@@ -158,7 +192,8 @@ internal sealed partial class MainForm
         if(!link.Online || closing)return;
         try{
             string op=msg.Text("op");
-            if(op=="state"){Phone=msg;return;}
+            if(op=="state"){ReceivePhoneState(msg);return;}
+            if(op=="roomPick"){ReceivePick(msg);return;}
             if(op=="resumeMix"){ResumeRelay(msg.Text("mixSession"));return;}
             if(op=="routeResult"){await CompletePhoneRoute(msg.Number("request"),msg.Text("result"));return;}
             if(op=="chooseComputer"){await SetComputerFromPhone(msg);return;}
@@ -214,12 +249,17 @@ internal sealed partial class MainForm
                 case "start": if(!Phone.Yes("direct") && session==null && Online)await Connect();break;
                 case "stop": if(session!=null)await Disconnect();break;
                 case "discover":await Discover(true);break;
-                case "delay" when v is >=50 and <=3000:delay.Value=v;break;
-                case "room" when row!=null && row.Pick.Enabled:row.Pick.Checked=msg.Yes("on");break;
+                case "delay" when session!=null && v is >=50 and <=3000:delay.Value=v;break;
+                case "room" when row!=null && row.Pick.Enabled:SelectRoom(id,msg.Yes("on"));break;
                 case "volume" when v is >=0 and <=100:
-                    if(id=="" || (row!=null && Chosen(row.Device)))ChangeVolume(id==""?null:id,v);
-                    break;
-                case "trim" when row!=null && v is >=-2950 and <=4950:
+                    int edit=msg.Number("edit");
+                    if(edit>0 && edit<=lastVolumeEdit)break;
+                    if(edit>0)lastVolumeEdit=edit;
+                    int snapshot=volumeSnapshot;
+                    if(session!=null && (id=="" || (row!=null && Chosen(row.Device))))ChangeVolume(id==""?null:id,v);
+                    if(snapshot==volumeSnapshot) Share();
+                    return;
+                case "trim" when session!=null && row!=null && Chosen(row.Device) && v is >=-2950 and <=4950:
                     int ms=Math.Clamp(v,50-config.Delay,5000-config.Delay);
                     if(joined.Contains(id))session?.Adjust(id,ms);
                     config.SetTrim(row.Device,ms);config.Save();RenderLevels();break;
@@ -246,28 +286,51 @@ internal sealed partial class MainForm
         }
         pendingJoin=true;
         bool startHere=session==null;
+        var handoff=msg.Text("joinRef");
+        relayWindow.Join(handoff);
+        var joining=relayWindow.Session;
+        TraceRoute($"join-start newHost={startHere} rooms={Selected.Count}");
         try{
             if(session==null){
                 var selection=msg["rooms"] as JsonArray;
                 if(selection!=null){
-                    var known=selection.OfType<JsonObject>().Select(j=>destinations.Find(d=>d.Id==j.Text("id"))).OfType<Speaker>().DistinctBy(d=>d.Id).ToList();
-                    if(known.Count==0){link.Send(new{op="reject"});return;}
+                    var known=RoomSync.Match(selection,destinations,false);
+                    if(known==null || known.Count==0){
+                        link.Send(new{op="reject"});ReportRoute("请先在电脑刷新并确认所有选中音箱在线");return;
+                    }
                     config.Select(known);
+                    int transfer=msg.Number("transferDelay");
+                    if(transfer is >=50 and <=3000)config.Delay=transfer;
+                    if(Phone!=null)Phone["direct"]=false;
+                    SyncTiming();
                     foreach(var item in selection.OfType<JsonObject>()){
                         if(known.Find(d=>d.Id==item.Text("id")) is not Speaker d)continue;
                         config.SetTrim(d,item.Number("trim"));
                         config.SaveLevel(d,Math.Clamp(item.Number("volume",35),0,config.Protect?config.Threshold:100));
                     }
                     config.Master=Math.Clamp(msg.Number("master",35),0,config.Protect?config.Threshold:100);
+                    var basis=new Balance(msg.Number("baseMaster",-1),selection.OfType<JsonObject>().ToDictionary(
+                        item=>item.Text("id"),item=>item.Number("basis",-1)));
+                    config.GroupOrigin=basis.Fits(config.Master.Value,known.ToDictionary(d=>d.Id,d=>config.SavedLevel(d)??35))?basis:null;
                     config.Save();DisplayList();UpdateUi();
                 }
                 if(Online)await Connect();
             }
-            if(session==null || !link.Online || !pendingJoin || !config.Link.Accept || !config.Link.Control){
+            if(session==null || !pendingJoin || !config.Link.Accept || !config.Link.Control ||
+                config.Link.Mode==2 || joining!=relayWindow.Session){
                 link.Send(new{op="reject"});return;
             }
             phoneStartedHost=startHere; requestedOutput=null; mixer.Incoming.Clear();
-            relayWindow.Join();feeding=true;TraceRoute("mix-joined");Share();
-        } finally{pendingJoin=false;}
+            // If the socket dropped mid-handoff the new socket must explicitly
+            // rejoin this exact mix. Never infer consent from reconnection.
+            if(!link.Online || relayWindow.Interrupted){
+                relayWindow.Lost(Environment.TickCount64);
+                TraceRoute("join-await-resume");Share();return;
+            }
+            feeding=true;TraceRoute("mix-joined");Share();
+        } finally{
+            pendingJoin=false;
+            if(!feeding && (!relayWindow.Interrupted || session==null))relayWindow.Clear();
+        }
     }
 }

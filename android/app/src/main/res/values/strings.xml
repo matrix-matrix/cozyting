@@ -773,4 +773,13 @@
     <string name="home_scope_loading">正在切换采集范围…</string>
     <string name="home_scope_no_media">暂无媒体播放</string>
     <string name="home_scope_notify_hint">开启通知使用权以显示曲目与播放控制</string>
+    <string name="link_volume_master">总音量</string>
+    <string name="link_volume_down">%1$s，音量减一</string>
+    <string name="link_volume_up">%1$s，音量加一</string>
+    <string name="link_room_trim">%1$s · 延迟补偿</string>
+    <string name="link_trim_short">补偿 %1$d ms</string>
+    <string name="link_trim_input">单台补偿毫秒数</string>
+    <string name="link_trim_reset">归零</string>
+    <string name="link_trim_hint">全组缓冲 %1$d 毫秒。这台先响就增加补偿，后响就减少。可输入 %2$d 到 %3$d 毫秒。</string>
+    <string name="link_trim_range">请输入 %1$d 到 %2$d 毫秒</string>
 </resources>

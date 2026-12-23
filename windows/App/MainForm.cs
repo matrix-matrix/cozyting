@@ -24,7 +24,21 @@ internal sealed partial class MainForm : Form
     readonly Dictionary<string,Remote> reports=new();
     readonly ToolTip tips=new();
     RoomMix mix=new();
-    bool volumeDialog,readingStats,masterAuthorized;
+    bool volumeDialog,readingStats,masterAuthorized,readingDevices;
+    readonly System.Windows.Forms.Timer persistLevels = new(){Interval=190};
+    int queuedLevelChanges;
+    long volumeWaitMax,volumeWorkMax;
+    void FlushLevels()
+    {
+        persistLevels.Stop();
+        if(queuedLevelChanges==0)return;
+        try { config.Save(); }
+        catch(Exception ex){failed=Nice(ex);info.Text=failed;}
+        if(queuedLevelChanges>1 || volumeWaitMax>80 || volumeWorkMax>80)
+            TraceRoute($"volume changes={queuedLevelChanges} uiWaitMax={volumeWaitMax} applyMax={volumeWorkMax}");
+        queuedLevelChanges=0;
+        volumeWorkMax=volumeWaitMax=0;
+    }
     TimingDialog? timing;
     readonly HashSet<string> joined=new();
     readonly ActionButton refresh,cast,test,more;
@@ -33,9 +47,10 @@ internal sealed partial class MainForm : Form
     readonly ComboBox preset;
     readonly Label latencyDetail;
     void DisplayPreset() {
-        int index=PlaybackDelay.Preset(config.Delay);
+        int index=PlaybackDelay.Preset((int)delay.Value);
         if(preset.SelectedIndex!=index)preset.SelectedIndex=index;
-        if(session==null)latencyDetail.Text=PlaybackDelay.Hint(config.Delay);
+        if(session==null)latencyDetail.Text=PhoneOwnsTiming
+            ? "手机直投  ·  全组缓冲 + 单台补偿" : PlaybackDelay.Hint((int)delay.Value);
     }
     readonly LevelBar meter;
     Streamer? session;
@@ -99,6 +114,7 @@ internal sealed partial class MainForm : Form
         At(a,new Panel {BackColor=Edge},18,341,558,1);
         TextAt(a,"总音量",16,353,80,41,10.5f,true,Primary);
         master=At(a,new Fader("总音量",338),93,358,338,34);
+        master.Preview+=v=>RenderLevels();
         master.Committed+=v=>ChangeVolume(null,v);
         guardButton=Btn(a,"保护 60%",448,356,128,34,9.3f);
         guardButton.Click+=(_,_)=>OpenPreferences(2);
@@ -127,8 +143,17 @@ internal sealed partial class MainForm : Form
             DisplayPreset();
         };
         delay.ValueChanged+=(_,_)=>{
+            if(syncingDelay)return;
+            if(PhoneOwnsTiming){
+                int v=(int)delay.Value;
+                if(link.Send(new{op="delay",v}))Phone!["delay"]=v;
+                SyncTiming();
+                RenderLevels();
+                return;
+            }
             config.Delay=(int)delay.Value;config.Save();delayTicks=3;DisplayPreset();RenderLevels();
             latencyDetail.Text=PlaybackDelay.Hint(config.Delay);
+            Share();
         };
         meter=At(c,new LevelBar(),337,50,238,10);
         levelText=TextAt(c,"等待投送",333,10,246,29,9.3f,false,Muted);
@@ -158,7 +183,7 @@ internal sealed partial class MainForm : Form
             config.Restore();
             Observe();
             lastDevice=current?.Id;
-            mix=new(config.Master is int m?SafeRestore(null,m):null);
+            mix=new(config.Master is int m?SafeRestore(null,m):null,config.GroupOrigin);
             DisplayList();
             UpdateUi();
             pulse.Start();
@@ -167,6 +192,8 @@ internal sealed partial class MainForm : Form
         };
         pulse.Tick+=(_,_)=>Tick();
         volumeTick.Tick+=(_,_)=>PollSystemVolume();
+        persistLevels.Tick+=(_,_)=>FlushLevels();
+        FormClosed+=(_,_)=>{FlushLevels();persistLevels.Dispose();};
         FormClosed+=(_,_)=>{StopSystemVolume();volumeTick.Dispose();};
         FormClosing+=ClosingApp;
         FormClosed+=(_,_)=>{pulse.Stop();CloseLink();tray.Visible=false;tray.Dispose();tips.Dispose();menu.Dispose();pulse.Dispose();};
@@ -213,6 +240,7 @@ internal sealed partial class MainForm : Form
     {
         if(finishing) return;
         if(e.CloseReason==CloseReason.WindowsShutDown){
+            FlushLevels();
             StopSystemVolume();
             try {config.Restore();} catch {}
             return;
@@ -223,10 +251,11 @@ internal sealed partial class MainForm : Form
         Hide();
     }
     string CableName => cableDevice?.Name.Replace(" (VB-Audio Virtual Cable)","") ?? Devices.CableAlias;
-    void Observe()
+    void Observe() => ApplyEndpoints(Devices.Default(),Devices.Cable());
+    void ApplyEndpoints(Endpoint? output,Endpoint? cable)
     {
-        current=Devices.Default();
-        cableDevice=Devices.Cable();
+        current=output;
+        cableDevice=cable;
         // Never change the capture source during a live route.
         if(session==null) config.SelectCapture(cableDevice!=null);
         if(current is {IsCable:false} && current.Id!=config.Previous && !config.Routed) {
@@ -302,20 +331,34 @@ internal sealed partial class MainForm : Form
             config.Select(add?Selected.Append(d):Selected.Where(s=>s.Id!=d.Id));
             config.Save();
             failed=null;
-            if(session!=null && joined.Count==0){_=Disconnect();return;}
+            if(session!=null && joined.Count==0){_=Disconnect();Share();return;}
         } catch(Exception ex){
             failed=Nice(ex);
             DisplayList();
         }
-        UpdateUi();
+        UpdateUi();Share();
+        if(add)_=CheckNewRooms();
     }
     void AdjustRoom(Speaker d)
     {
         if(busy || testing || timing!=null) return;
-        using var dialog=new TimingDialog(d,config.Delay,config.Trim(d),ms=>{
+        var phone=PhoneOwnsTiming;
+        int group=ActiveDelay;
+        if(ActiveTrim(d) is not int start)return;
+        using var dialog=new TimingDialog(d,group,start,ms=>{
+            if(phone!=PhoneOwnsTiming || group!=ActiveDelay || (phone && !Chosen(d)))
+                throw new InvalidOperationException("投送设备或全组缓冲已变化，请重新打开补偿设置。");
+            if(phone){
+                var room=RoomSync.PhoneRoom(Phone,d.Id);
+                if(room==null || !link.Send(new{op="trim",id=d.Id,v=ms}))
+                    throw new InvalidOperationException("请检查手机直投连接。");
+                room["trim"]=ms;
+                RenderLevels();
+                return;
+            }
             if(session!=null && joined.Contains(d.Id)) session.Adjust(d.Id,ms);
             config.SetTrim(d,ms);
-            config.Save();RenderLevels();
+            config.Save();RenderLevels();Share();
         },session!=null && joined.Contains(d.Id)?()=>Chimes():null);
         timing=dialog;
         try {dialog.ShowDialog(this);}
@@ -325,10 +368,14 @@ internal sealed partial class MainForm : Form
     void ApplyVolume(string? ip,int target,bool fromSystem)
     {
         if(busy || testing || closing || volumeDialog) return;
+        if(session==null && Phone.Yes("direct") && CanSyncRooms){
+            AdjustPhone(ip??"",target);
+            return;
+        }
         var currentSession=session;
         bool Confirm(Gain[] changes){
             string names=string.Join("、",changes.Select(g=>Selected.Find(s=>s.Id==g.Ip)?.ToString()??"音箱").Take(4));
-            string question=ip==null?$"将所选 {Selected.Count} 台设备的音量统一调到 {target}%？":$"将{names}音量调到 {target}%？";
+            string question=ip==null?$"调整总音量到 {target}%？\n"+string.Join("\n",changes.Take(6).Select(g=>$"{Selected.Find(s=>s.Id==g.Ip)}   {g.From}% → {g.To}%")):$"将{names}音量调到 {target}%？";
             volumeDialog=true;
             try{
                 return MessageBox.Show(this,question+$"\n\n这会超过 {config.Threshold}% 的保护阈值，请先确认音量合适。",
@@ -337,7 +384,7 @@ internal sealed partial class MainForm : Form
         }
         try {
             if(fromSystem && SystemVolume.SafeTarget(target,mix,config.Protect,config.Threshold)!=target){
-                target=config.Threshold;
+                target=SystemVolume.SafeTarget(target,mix,config.Protect,config.Threshold);
                 tray.ShowBalloonTip(2200,"高音量保护","请在窝爱听中确认更高音量。",ToolTipIcon.Info);
             }
             bool sent=mix.Apply(ip,target,config.Protect,config.Threshold,Confirm,(device,value,confirmed)=>{
@@ -360,11 +407,30 @@ internal sealed partial class MainForm : Form
                 if(config.Protect && v>config.Threshold)authorizedHigh.Add(d.Id);
                 else authorizedHigh.Remove(d.Id);
             }
-            config.Save();
+            config.GroupOrigin=mix.Origin;
+            // Apply and acknowledge every edit immediately, write the final
+            // settings once per burst. Stop and exit also flush pending edits.
+            if(session==null) config.Save();
+            else {
+                queuedLevelChanges++;
+                persistLevels.Stop();
+                persistLevels.Start();
+            }
             failed=null;
+            Share();
             if(session==null) info.Text="音量已保存，下次投送时生效。";
         } catch(Exception ex){failed=Nice(ex);info.Text=failed;}
-        finally {RenderLevels();}
+        finally {
+            // A burst of volume edits does not need to rebuild speaker rows,
+            // connection state, delay labels or buttons on every message.
+            int? limit=config.Protect?config.Threshold:null;
+            bool editable=!busy && !testing && !scanning && !closing;
+            master.Display(mix.Master,editable && Selected.Count>0,limit);
+            foreach(var line in lines){
+                if(mix.Levels.TryGetValue(line.Device.Id,out var level))
+                    line.Gain.Display(level,editable && Chosen(line.Device),limit);
+            }
+        }
     }
     void RenderLevels()
     {
@@ -376,7 +442,9 @@ internal sealed partial class MainForm : Form
             return (d.Id,r is {Streaming:true,Volume:not null}?r.Volume.Value:desired);
         }));
         bool editable=!busy && !testing && !scanning && !closing;
-        master.Display(mix.Master,editable && rooms.Count>0,threshold);
+        var phoneOnly=session==null && Phone.Yes("direct") && CanSyncRooms;
+        master.Display(phoneOnly?Phone.Number("master"):mix.Master,editable && rooms.Count>0,threshold);
+        var preview=master.Editing && !phoneOnly ? mix.Preview(master.Value) : null;
         foreach(var row in lines){
             var d=row.Device;
             bool selected=Chosen(d);
@@ -386,14 +454,27 @@ internal sealed partial class MainForm : Form
             row.Pick.ForeColor=selected?Blue:Primary;
             string mode=!online?"离线":!selected?"可加入":session==null?"已选择":r?.Streaming==true?"播放中":
                 r?.Phase=="failed"?"连接失败":r?.Phase=="reconnecting"?"重连中":"连接中";
+            if(session==null && selected && Phone.Yes("direct") && Phone?["rooms"] is System.Text.Json.Nodes.JsonArray phoneRooms){
+                var entry=phoneRooms.OfType<System.Text.Json.Nodes.JsonObject>().FirstOrDefault(x=>x.Text("id")==d.Id);
+                if(entry.Yes("on"))mode=entry.Text("phase") switch{
+                    "streaming"=>"手机直投","error" or "failed"=>"手机未接通",
+                    "reconnecting"=>"手机重连中",_=>"手机连接中"
+                };
+            }
             row.State.Text=$"{mode}  ·  {d.Id}";
-            row.State.ForeColor=r?.Streaming==true?Green:r?.Phase=="failed"?Danger:Muted;
+            row.State.ForeColor=r?.Streaming==true || mode=="手机直投"?Green:r?.Phase=="failed" || mode=="手机未接通"?Danger:Muted;
             int? level=mix.Levels.TryGetValue(d.Id,out int v)?v:config.SavedLevel(d);
+            if(phoneOnly && Phone?["rooms"] is System.Text.Json.Nodes.JsonArray mobile){
+                var entry=mobile.OfType<System.Text.Json.Nodes.JsonObject>().FirstOrDefault(x=>x.Text("id")==d.Id);
+                if(entry.Yes("on"))level=entry.Number("volume");
+            }
+            if(preview?.FirstOrDefault(g=>g.Ip==d.Id) is Gain proposed)level=proposed.To;
             row.Gain.Display(level,editable && selected,threshold);
-            int trim=config.Trim(d);
+            var adjustment=ActiveTrim(d);
+            int trim=adjustment??0;
             row.Timing.Text=$"延迟 {trim:+0;-0;0} ms";
             row.Timing.Style(trim==0?White:Soft,Blue,Edge);
-            row.Timing.Enabled=editable;
+            row.Timing.Enabled=editable && adjustment.HasValue;
         }
     }
     async Task Discover(bool manual)
@@ -456,15 +537,10 @@ internal sealed partial class MainForm : Form
         if(busy || session!=null || !Online || scanning) {
             MessageBox.Show(this,"请先停止投送，勾选已发现的音箱。","音箱回连");return;
         }
-        var names=string.Join("\n",members.Select(d=>$"{d}（{d.Id}）"));
-        if(MessageBox.Show(this,$"仅在专用网络中允许以下 {members.Length} 台在线音箱连接窝爱听。当前放行列表会被替换，需要确认管理员请求。\n\n{names}","设置防火墙",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
-        try {
-            busy=true;UpdateUi();status.Text="设置网络";
-            string addresses=string.Join(",",members.Select(d=>d.Id));
-            bool ok=await Task.Run(()=>Maintenance.Network(addresses));
-            failed=ok?null:"未完成网络设置，请检查管理员授权和专用网络连接。";
-        } catch(Exception ex){ failed=Nice(ex); }
-        finally {busy=false;UpdateUi();if(failed==null) info.Text="防火墙规则已更新。现在可以开始投送。";if(closing)ExitApp();}
+        busy=true;UpdateUi();
+        bool ok=false;
+        try{ok=await UpdateFirewall(members,[]);}
+        finally {busy=false;UpdateUi();if(ok)info.Text="防火墙规则已更新。现在可以开始投送。";if(closing)ExitApp();}
     }
 
     async Task Toggle()
@@ -493,6 +569,8 @@ internal sealed partial class MainForm : Form
                 RestoreOutput();
                 return;
             }
+            var missing=SpeakerFirewall.Check(chosen).Where(id=>!askedRules.Contains(id)).ToArray();
+            if(missing.Length>0 && !closing)await UpdateFirewall(chosen,missing);
             if(closing)return;
             Observe();
             var dest=config.Virtual?cableDevice:current;
@@ -513,7 +591,7 @@ internal sealed partial class MainForm : Form
             session=pending;pending=null;
             joined.Clear();applied.Clear();reports.Clear();health.Clear();
             foreach(var d in chosen) joined.Add(d.Id);
-            mix=new(config.Master is int m?SafeRestore(null,m):null);
+            mix=new(config.Master is int m?SafeRestore(null,m):null,config.GroupOrigin);
             delayTicks=0;emptyTicks=0;
             lastDevice=dest?.Id;
             ShowStats(report);
@@ -539,6 +617,7 @@ internal sealed partial class MainForm : Form
     async Task Disconnect(string? error=null)
     {
         if(session==null || busy) return;
+        FlushLevels();
         busy=true;failed=error;UpdateUi();
         var old=session;
         bool endRelay=feeding || relayWindow.Session!="";
@@ -610,7 +689,7 @@ internal sealed partial class MainForm : Form
                 var speaker=Selected.Find(s=>s.Id==r.Ip);
                 if(!testing && speaker!=null && (config.SavedLevel(speaker)??config.Master) is int desired) {
                     int level=SafeRestore(speaker,desired);
-                    if(r.Volume!=level) session.Volume(r.Ip,level,authorizedHigh.Contains(r.Ip));
+                    if(r.Volume!=level) mix.Expect(r.Ip,session.Volume(r.Ip,level,authorizedHigh.Contains(r.Ip)));
                 }
             }
         }
@@ -628,7 +707,7 @@ internal sealed partial class MainForm : Form
         emptyTicks=playing.Length>0 && playing.All(r=>r.Written==0)?emptyTicks+1:0;
         if(emptyTicks>18) throw new InvalidOperationException("没有音频送达，请检查网络并重新连接。");
     }
-    void Tick()
+    async void Tick()
     {
         if(stop.WaitOne(0)) { ExitApp();return; }
         if(open.WaitOne(0)) ShowApp();
@@ -646,9 +725,19 @@ internal sealed partial class MainForm : Form
                 }
                 if(tick%5==0 && !readingStats) _=RefreshStats(session);
             }
-            if(testing || scanning || tick%5!=0) return;
+            if(testing || scanning || readingDevices || tick%5!=0) return;
+            // Core Audio enumeration may wait on a third-party driver. Only
+            // publish the result if it still belongs to this playback session.
+            var active=session;
+            var prior=current;
+            readingDevices=true;
+            (Endpoint? Output,Endpoint? Cable) endpoints;
+            try { endpoints=await Task.Run(()=>(Devices.Default(),Devices.Cable())); }
+            catch when (closing || busy || IsDisposed || session!=active || current!=prior){ return; }
+            finally { readingDevices=false; }
+            if(closing || busy || IsDisposed || session!=active || testing || scanning || current!=prior)return;
             var oldVirtual=cableDevice;
-            Observe();
+            ApplyEndpoints(endpoints.Output,endpoints.Cable);
             if(oldVirtual?.Id!=cableDevice?.Id) UpdateUi();
             if(lastDevice==current?.Id) return;
             lastDevice=current?.Id;

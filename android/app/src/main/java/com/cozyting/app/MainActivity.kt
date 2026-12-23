@@ -67,6 +67,8 @@ import com.cozyting.app.cast.CastRouteSelection.Kind
 import com.cozyting.app.cast.InlineCast
 import com.cozyting.app.cast.NowPlayingInfo
 import com.cozyting.app.link.DeskLink
+import com.cozyting.app.link.rooms
+import com.cozyting.app.link.packet
 import com.cozyting.app.link.OutputChoice
 import com.cozyting.app.link.RouteControls
 import com.cozyting.app.link.addOutputChoices
@@ -91,6 +93,7 @@ import com.cozyting.app.ui.UiComponents
 import com.cozyting.app.ui.UiIconCache
 import com.cozyting.app.ui.UiPalette
 import com.cozyting.app.ui.VolumeSafetyGuard
+import com.cozyting.app.cast.RoomBalance
 import com.cozyting.app.update.AppUpdateManager
 import com.cozyting.app.update.UpdateCheckState
 import com.cozyting.app.update.UpdateDialogController
@@ -146,6 +149,7 @@ class MainActivity : Activity() {
             shouldIntercept = {
                 ::routeState.isInitialized &&
                     ::volumeBar.isInitialized &&
+                    !DeskLink.desktopOnly &&
                     (routeState.selectedSpeakerIds.isNotEmpty() || (CastService.running.get() && !stopRequested)) &&
                     volumeConfirmDialog?.isShowing != true
             },
@@ -153,10 +157,7 @@ class MainActivity : Activity() {
             onPreview = { next ->
                 volumeBar.progress = next
                 applyMasterVolumeVisual(next)
-                routeState.selectedSpeakerIds.forEach { id ->
-                    speakerVolumeViews[id]?.first?.progress = next
-                    applySpeakerVolumeVisual(id, next)
-                }
+                previewGroup(next)
             },
             onCommit = { target -> handleMasterVolumeReleased(target) },
         )
@@ -389,6 +390,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        DeskLink.volumeObservers.remove(volumeObserver)
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(false)
         volumeKeyController.cancel()
         super.onPause()
@@ -409,11 +411,51 @@ class MainActivity : Activity() {
         handleAutomation(intent)
     }
 
+    private var desktopVolumeMode = false
+    private val volumeObserver: () -> Unit = { syncRemoteKeys() }
+    private val desktopOutput get() = DeskLink.desktopOnly || (DeskLink.relay && DeskLink.canControl)
+    private fun volumeIds(): Set<String> = if(desktopOutput)
+        DeskLink.sharedRooms ?: routeState.selectedSpeakerIds else routeState.selectedSpeakerIds
+
+    private fun roomLevels() = volumeIds().associateWith { speakerVolume[it] ?: masterVolume }
+
+    private fun volumePlan(target: Int): RoomBalance.Plan {
+        val origin = if (desktopOutput && !DeskLink.waitingVolume) DeskLink.desktopBalance()
+            else settingsStore.roomBalance
+        return RoomBalance.plan(masterVolume,roomLevels(),target,origin)
+    }
+
+    private fun previewGroup(target: Int) {
+        volumePlan(target).levels.forEach { (id,level) ->
+            speakerVolumeViews[id]?.first?.progress = level
+            applySpeakerVolumeVisual(id,level)
+        }
+    }
+
     private var seenRemoteRevision = CastService.remoteVolumeRevision
     private fun syncRemoteKeys() {
         val revision = CastService.remoteVolumeRevision
-        if (revision == seenRemoteRevision || !::volumeBar.isInitialized ||
-            volumeBar.isPressed || draggingSpeakerVolume || volumeConfirmDialog?.isShowing == true) return
+        if (!::volumeBar.isInitialized || volumeBar.isPressed || volumeKeyController.previewing ||
+            draggingSpeakerVolume || volumeConfirmDialog?.isShowing == true) return
+        val pcOnly = DeskLink.desktopOnly
+        val modeChanged = desktopVolumeMode != pcOnly
+        desktopVolumeMode = pcOnly
+        if (modeChanged) {
+            volumeControlStream = if (pcOnly) android.media.AudioManager.STREAM_MUSIC
+                else android.media.AudioManager.USE_DEFAULT_STREAM_TYPE
+        }
+        if (pcOnly || (DeskLink.relay && DeskLink.state.optBoolean("receiving"))) {
+            if (DeskLink.waitingVolume) return
+            val levels = DeskLink.desktopLevels()
+            if (modeChanged || masterVolume!=levels.first || levels.second.any { speakerVolume[it.key]!=it.value }) {
+                masterVolume=levels.first
+                speakerVolume.putAll(levels.second)
+                masterVolumeConfirmedHigh=false
+                revertMasterVolumeVisuals()
+            }
+            return
+        }
+        if (!modeChanged && revision == seenRemoteRevision) return
         seenRemoteRevision = revision
         masterVolume=settingsStore.loadMasterVolume(masterVolume)
         speakerVolume.putAll(settingsStore.loadSpeakerVolumes())
@@ -422,6 +464,7 @@ class MainActivity : Activity() {
     }
 
     override fun onResume() {
+        DeskLink.volumeObservers.add(volumeObserver)
         super.onResume()
         DeskLink.start(this)
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(true)
@@ -1058,10 +1101,7 @@ class MainActivity : Activity() {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                     applyMasterVolumeVisual(p)
                     if (fromUser) {
-                        routeState.selectedSpeakerIds.forEach { id ->
-                            speakerVolumeViews[id]?.first?.progress = p
-                            applySpeakerVolumeVisual(id, p)
-                        }
+                        previewGroup(p)
                     }
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
@@ -1070,7 +1110,9 @@ class MainActivity : Activity() {
                 }
             })
         }
-        volRow.addView(volumeBar)
+        UiComponents.addVolumeSteps(volRow, volumeBar, palette, getString(R.string.link_volume_master)) {
+            handleMasterVolumeReleased(it)
+        }
         volRow.addView(volumePctView)
         mainCard.addView(volRow)
 
@@ -1258,7 +1300,10 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
             contentDescription = getString(R.string.main_refresh_devices_desc)
-            setOnClickListener { discover(forceRefreshNames = true) }
+            setOnClickListener {
+                if(DeskLink.canControl) DeskLink.send(packet("discover"))
+                discover(forceRefreshNames = true)
+            }
             addView(
                 ImageView(this@MainActivity).apply {
                     setImageResource(R.drawable.ic_ui_refresh)
@@ -1384,13 +1429,93 @@ class MainActivity : Activity() {
     )
 
     private fun activeLatencyMs(): Int {
-        if (!DeskLink.relay || !DeskLink.pcLive) return settingsStore.delayMs
+        if (!desktopOutput || !DeskLink.pcLive) return settingsStore.delayMs
         val state = DeskLink.state
         return if (state.optBoolean("standard")) 0 else state.optInt("delay", settingsStore.delayMs)
     }
 
+    private val trimLabels = linkedMapOf<String,TextView>()
+    private fun selectedTrim(id:String):Int {
+        if (desktopOutput) DeskLink.state.rooms().firstOrNull { it.optString("id")==id }?.let {
+            return it.optInt("trim")
+        }
+        return DeskLink.roomTrim(this,id)
+    }
+
+    private fun updateTrimLabels() {
+        trimLabels.forEach { (id,button) ->
+            val label=getString(R.string.link_trim_short,selectedTrim(id))
+            if(button.text!=label)button.text=label
+        }
+    }
+
+    private fun showRoomTrim(d:CastRouteSelection.Device) {
+        val remote=desktopOutput
+        val group=if(remote)DeskLink.state.optInt("delay",400).coerceIn(50,3000)
+            else settingsStore.delayMs.takeIf { it in 50..3000 } ?: CastService.autoDelayMs(this)
+        val low=50-group
+        val high=5000-group
+        val body=LinearLayout(this).apply {
+            orientation=LinearLayout.VERTICAL
+            setPadding(dp(24),dp(8),dp(24),dp(4))
+        }
+        val input=android.widget.EditText(this).apply {
+            inputType=android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+            gravity=Gravity.CENTER
+            setText(selectedTrim(d.id).coerceIn(low,high).toString())
+            selectAll()
+            contentDescription=getString(R.string.link_trim_input)
+        }
+        body.addView(input)
+        val steps=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        listOf(-10,0,10).forEach { offset ->
+            val name=when(offset){ -10 -> "−10"; 0 -> getString(R.string.link_trim_reset); else -> "+10" }
+            val key=UiComponents.tonalButton(this,palette,name,false){
+                val next=if(offset==0)0 else (input.text.toString().toIntOrNull()?:0).coerceIn(low,high)+offset
+                input.setText(next.coerceIn(low,high).toString())
+                input.selectAll()
+            }
+            steps.addView(key,LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(2),dp(4),dp(2),dp(4))})
+        }
+        body.addView(steps)
+        val dialog=android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.link_room_trim,d.roomName.ifBlank{d.name}))
+            .setMessage(getString(R.string.link_trim_hint,group,low,high))
+            .setView(body).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(android.R.string.ok,null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val ms=input.text.toString().toIntOrNull()
+                if(ms==null || ms !in low..high){
+                    input.error=getString(R.string.link_trim_range,low,high)
+                    return@setOnClickListener
+                }
+                if(remote!=desktopOutput || d.id !in volumeIds()){
+                    dialog.dismiss()
+                    showActionAlert(getString(R.string.route_failed))
+                    return@setOnClickListener
+                }
+                if(remote){
+                    if(!DeskLink.roomTrimCommand(d.id,ms)){
+                        showActionAlert(getString(R.string.route_failed))
+                        dialog.dismiss()
+                        return@setOnClickListener
+                    }
+                } else {
+                    DeskLink.setTrim(this,d.id,ms)
+                    if(CastService.running.get() && CastService.handle!=0L && d.id in CastService.activeReceiverIps())
+                        NativeBridge.adjustRoom(CastService.handle,d.id,ms)
+                }
+                trimLabels[d.id]?.text=getString(R.string.link_trim_short,ms)
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
+    }
+
     private var lastLinkedDelay = -1
     private fun syncLinkedDelay() {
+        updateTrimLabels()
         val delay = activeLatencyMs()
         if (delay != lastLinkedDelay) {
             lastLinkedDelay = delay
@@ -1635,11 +1760,11 @@ class MainActivity : Activity() {
     }
 
     private fun applyLatencyPreset(preset: LatencyModePreset) {
-        if (!DeskLink.relay) settingsStore.delayMs = preset.delayMs
+        if (!desktopOutput) settingsStore.delayMs = preset.delayMs
         updateLatencyCapsuleUi()
         val effectiveMs = if (preset.delayMs > 0) preset.delayMs else CastService.autoDelayMs(this)
-        if (DeskLink.relay) {
-            if (DeskLink.canControl && DeskLink.send(com.cozyting.app.link.packet("delay", "v" to effectiveMs,
+        if (desktopOutput) {
+            if (DeskLink.canControl && DeskLink.send(packet("delay", "v" to effectiveMs,
                     "standard" to (preset == LatencyModePreset.STANDARD)))) {
                 showTransientStatus(getString(R.string.latency_switched_live, preset.name(this), preset.shortMs(this)))
             } else showActionAlert(getString(R.string.route_failed))
@@ -1878,15 +2003,21 @@ class MainActivity : Activity() {
         nowPlayingCard.tickProgress()
     }
 
+    private var displayedRoomIds: Set<String>? = null
+    private var displayedRoomCasting = false
+
     private fun renderDevices() {
         if (!::deviceList.isInitialized) return
         pendingDeviceListRender = false
         localPlaybackRow = null
         deviceList.removeAllViews()
         latencyIndicators.clear()
+        trimLabels.clear()
         speakerSubtitles.clear()
         speakerVolumeViews.clear()
         suppressRoute = true
+        displayedRoomIds = DeskLink.sharedRooms
+        displayedRoomCasting = CastService.running.get() || DeskLink.desktopOnly
         val visible = CastRouteSelection.filterVisibleDevices(
             routeState.devices,
             settingsStore.showAllDiscovered,
@@ -1914,6 +2045,7 @@ class MainActivity : Activity() {
 
     private fun updateRestoreLastButton() {
         val btn = restoreLastBtn ?: return
+        if (DeskLink.sharedRooms != null) { btn.visibility = View.GONE; return }
         val isCasting = (CastService.running.get() && !stopRequested) ||
             castRequested ||
             routeState.selectedSpeakerIds.isNotEmpty()
@@ -1972,7 +2104,7 @@ class MainActivity : Activity() {
     }
 
     private fun deviceRow(d: CastRouteSelection.Device, isLast: Boolean = false): View {
-        val selected = d.selected
+        val selected = if (d.isCastSink) displayedRoomIds?.contains(d.id) ?: d.selected else d.selected
         val bgColor = if (selected) palette.rowSelectedBg else palette.rowIdleBg
         val borderColor = if (selected) palette.rowSelectedBorder else palette.rowIdleBorder
         val borderW = if (selected && !palette.isDark) dp(2).coerceAtLeast(2) else dp(1).coerceAtLeast(1)
@@ -2089,7 +2221,27 @@ class MainActivity : Activity() {
                 addView(value)
             }
             latencyIndicators[d.id] = LatencyIndicatorViews(indicator, value, spinner, unit)
-            row.addView(indicator)
+            if(selected && d.castable){
+                val edit=LinearLayout(this).apply {
+                    orientation=LinearLayout.VERTICAL
+                    gravity=Gravity.CENTER
+                    minimumHeight=dp(40)
+                    background=UiComponents.rippleSurface(palette.selectedPillBg,dpf(9f),0x223366FF)
+                    setPadding(dp(6),dp(3),dp(6),dp(3))
+                    contentDescription=getString(R.string.link_room_trim,displayRoom.ifBlank{displayName})
+                    setOnClickListener { showRoomTrim(d) }
+                }
+                edit.addView(indicator,LinearLayout.LayoutParams(-2,-2))
+                val text=TextView(this).apply{
+                    setTextColor(pillTextColor)
+                    textSize=10.5f
+                    text=getString(R.string.link_trim_short,selectedTrim(d.id))
+                    gravity=Gravity.CENTER
+                }
+                trimLabels[d.id]=text
+                edit.addView(text)
+                row.addView(edit,LinearLayout.LayoutParams(-2,-2).apply{marginEnd=dp(6)})
+            }else row.addView(indicator)
         }
 
         val protoBadge = ImageView(this).apply {
@@ -2111,7 +2263,7 @@ class MainActivity : Activity() {
         }
         box.addView(row)
 
-        if (d.isCastSink && selected && d.castable) {
+        if (d.isCastSink && selected && d.castable && (displayedRoomIds == null || displayedRoomCasting)) {
             val initialVol = speakerVolume[d.id] ?: masterVolume
             val policy = settingsStore.volumeGuardPolicy()
             val warning = VolumeSafetyGuard.isInHighVolumeZone(policy, initialVol)
@@ -2159,7 +2311,10 @@ class MainActivity : Activity() {
                 })
             }
             speakerVolumeViews[d.id] = vol to pctView
-            volLine.addView(vol)
+            val roomLabel = d.roomName.ifBlank { d.name }
+            UiComponents.addVolumeSteps(volLine, vol, palette, roomLabel, selected = true) {
+                handleSpeakerVolumeReleased(d.id, d.name, it)
+            }
             volLine.addView(pctView)
             box.addView(volLine)
         }
@@ -2190,6 +2345,11 @@ class MainActivity : Activity() {
 
     private fun onDeviceClicked(d: CastRouteSelection.Device) {
         if (suppressRoute) return
+        val shared = DeskLink.sharedRooms
+        if (d.isCastSink && d.castable && shared != null) {
+            if (DeskLink.pickRoom(d.id, d.id !in shared)) renderDevices()
+            return
+        }
         val transition = when (d.kind) {
             Kind.THIS_DEVICE -> {
                 val t = CastRouteSelection.selectThisDevice(routeState)
@@ -2272,6 +2432,10 @@ class MainActivity : Activity() {
 
     private fun refreshHomeRoutes() {
         if (!::homeRoutes.isInitialized) return
+        if (::deviceList.isInitialized && (displayedRoomIds != DeskLink.sharedRooms ||
+                displayedRoomCasting != (CastService.running.get() || DeskLink.desktopOnly))) {
+            if (draggingSpeakerVolume) pendingDeviceListRender = true else renderDevices()
+        }
         val controls = RouteControls.live()
         localPlaybackRow?.visibility = if (controls.linked) View.GONE else View.VISIBLE
         if (!controls.linked) {
@@ -2769,7 +2933,7 @@ class MainActivity : Activity() {
             wasServiceRunning = true
             castRequested = false
             val activeIps = CastService.activeReceiverIps()
-            if (activeIps.isNotEmpty() && (forceSyncRoute || routeState.selectedSpeakerIds.isEmpty())) {
+            if (activeIps.isNotEmpty() && (forceSyncRoute || routeState.selectedSpeakerIds != activeIps)) {
                 val synced = CastRouteSelection.syncActiveSpeakers(routeState, activeIps)
                 if (synced != routeState) {
                     routeState = synced
@@ -3392,7 +3556,7 @@ class MainActivity : Activity() {
             volumeBar.progress = masterVolume
         }
         applyMasterVolumeVisual(masterVolume)
-        routeState.selectedSpeakerIds.forEach { id ->
+        volumeIds().forEach { id ->
             val prev = speakerVolume[id] ?: masterVolume
             speakerVolumeViews[id]?.first?.progress = prev
             applySpeakerVolumeVisual(id, prev)
@@ -3400,31 +3564,31 @@ class MainActivity : Activity() {
     }
 
     private fun commitMasterVolume(target: Int, confirmed: Boolean) {
-        val clamped = target.coerceIn(0, 100)
-        val policy = settingsStore.volumeGuardPolicy()
-        masterVolume = clamped
+        val plan = volumePlan(target)
+        val remote = desktopOutput
+        if (remote && (plan.levels.isEmpty() || !DeskLink.roomVolume("",plan.volume))) {
+            revertMasterVolumeVisuals()
+            return
+        }
+        masterVolume = plan.volume
+        speakerVolume.putAll(plan.levels)
+        masterVolumeConfirmedHigh = VolumeSafetyGuard.isInHighVolumeZone(settingsStore.volumeGuardPolicy(), masterVolume) &&
+            (confirmed || masterVolumeConfirmedHigh)
         if (!BuildConfig.IS_ACCEPTANCE) {
-            settingsStore.saveMasterVolume(clamped)
+            settingsStore.saveMasterVolume(masterVolume)
+            settingsStore.saveSpeakerVolumes(settingsStore.loadSpeakerVolumes()+plan.levels)
+            settingsStore.roomBalance = plan.origin
         }
-        masterVolumeConfirmedHigh = when {
-            !VolumeSafetyGuard.isInHighVolumeZone(policy, clamped) -> false
-            confirmed -> true
-            else -> masterVolumeConfirmedHigh
-        }
-        if (::volumeBar.isInitialized) {
-            volumeBar.progress = clamped
-        }
-        applyMasterVolumeVisual(clamped)
-        routeState.selectedSpeakerIds.forEach { id ->
-            speakerVolume[id] = clamped
-            speakerVolumeViews[id]?.first?.progress = clamped
-            applySpeakerVolumeVisual(id, clamped)
-        }
-        if (!BuildConfig.IS_ACCEPTANCE && routeState.selectedSpeakerIds.isNotEmpty()) {
-            settingsStore.saveSpeakerVolumes(speakerVolume)
-        }
-        if (CastService.running.get() || castRequested) {
-            setVolume("", clamped, confirmed = confirmed)
+        revertMasterVolumeVisuals()
+        if (!remote && (CastService.running.get() || castRequested)) {
+            CastService.markVolumePending()
+            startService(
+                Intent(this, CastService::class.java).setAction(CastService.ACTION_VOLUME)
+                    .putExtra(CastService.EXTRA_VOLUME, masterVolume)
+                    .putExtra(CastService.EXTRA_SPEAKER_VOLUMES, JSONObject(plan.levels).toString())
+                    .putExtra(CastService.EXTRA_VOLUME_CONFIRMED, confirmed),
+            )
+            QuickSettingsTileCompat.requestListeningState(this)
         }
     }
 
@@ -3436,21 +3600,32 @@ class MainActivity : Activity() {
 
     private fun commitSpeakerVolume(deviceId: String, target: Int, confirmed: Boolean) {
         val clamped = target.coerceIn(0, 100)
+        val remote=desktopOutput
+        if (remote && (deviceId !in volumeIds() || !DeskLink.roomVolume(deviceId,clamped))) {
+            revertSpeakerVolumeVisual(deviceId)
+            return
+        }
         speakerVolume[deviceId] = clamped
         if (!BuildConfig.IS_ACCEPTANCE) {
             settingsStore.saveSpeakerVolume(deviceId, clamped)
+            settingsStore.roomBalance=null
         }
         speakerVolumeViews[deviceId]?.first?.progress = clamped
         applySpeakerVolumeVisual(deviceId, clamped)
-        if (CastService.running.get() || castRequested) {
+        if (!remote && (CastService.running.get() || castRequested)) {
+            CastService.markVolumePending()
             setVolume(deviceId, clamped, confirmed = confirmed)
         }
     }
 
     private fun handleMasterVolumeReleased(target: Int) {
         val policy = settingsStore.volumeGuardPolicy()
-        val selectedCurrents = routeState.selectedSpeakerIds.map { id -> speakerVolume[id] ?: masterVolume }
-        when (val decision = VolumeSafetyGuard.evaluateGroup(policy, masterVolume, selectedCurrents, target)) {
+        val levels=roomLevels()
+        val plan=volumePlan(target)
+        val decision=if(plan.requiresConfirmation(policy,masterVolume,levels))
+            VolumeSafetyGuard.Decision.RequireConfirm(masterVolume,plan.volume,policy.normalizedSafeLimit)
+            else VolumeSafetyGuard.evaluateGroup(policy, masterVolume, levels.values, target)
+        when (decision) {
             is VolumeSafetyGuard.Decision.Allow -> commitMasterVolume(decision.volume, confirmed = false)
             is VolumeSafetyGuard.Decision.RequireConfirm -> {
                 revertMasterVolumeVisuals()

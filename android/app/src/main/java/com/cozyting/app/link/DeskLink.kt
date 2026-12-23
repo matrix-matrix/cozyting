@@ -7,11 +7,9 @@ import android.os.*
 import android.widget.Toast
 import com.cozyting.app.*
 import com.cozyting.app.cast.PrefsDiscoveredDeviceStore
-import com.cozyting.app.cast.CastVolumeSession
+import com.cozyting.app.cast.RoomBalance
+import com.cozyting.app.cast.VolumeEdits
 import com.cozyting.app.cast.SessionNotice
-import com.cozyting.app.cast.CastLevels
-import com.cozyting.app.cast.VolumeKeyCastSession
-import com.cozyting.app.cast.VolumeKeyServiceControl
 import com.cozyting.app.capture.PrefsTargetAppStore
 import com.cozyting.app.capture.CaptureScopeMode
 import com.cozyting.app.ui.PrefsCastSettingsStore
@@ -64,23 +62,52 @@ internal object DeskLink {
     fun audio(buf:ByteArray,n:Int){
         if(online && relay && !suspended && state.optBoolean("receiving"))service?.audio(buf,n)
     }
-    fun roomVolume(ip:String,level:Int)=send(packet("volume","id" to ip,"v" to level))
+    val sharedRooms get() = if (canControl) service?.selection?.selected else null
+    val desktopOnly: Boolean get() = pcLive && canControl && !CastService.running.get() &&
+        !relay && sharedRooms != null
+    fun pickRoom(id:String, on:Boolean): Boolean = service?.selection?.pick(id,on) == true
+    fun desktopLevels():Pair<Int,Map<String,Int>> {
+        val status=state
+        val master=status.optInt("master",35).coerceIn(0,100)
+        val chosen=sharedRooms.orEmpty()
+        return master to status.rooms().filter { it.optString("id") in chosen }
+            .associate { it.optString("id") to it.optInt("volume",master).coerceIn(0,100) }
+    }
+    // Activity callbacks and incoming state are dispatched on the main thread.
+    val volumeObservers = mutableSetOf<() -> Unit>()
+    val edits = VolumeEdits()
+    val waitingVolume get() = edits.pending(state.optInt("volumeAck"),SystemClock.elapsedRealtime())
+    fun roomVolume(ip:String,level:Int)=edits.send(SystemClock.elapsedRealtime()){ edit ->
+        send(packet("volume","id" to ip,"v" to level,"edit" to edit))
+    }
+    fun desktopBalance():RoomBalance? {
+        val packet=state
+        val origin=RoomBalance(packet.optInt("baseMaster",-1),packet.rooms().filter{it.optBoolean("on")}
+            .associate{it.optString("id") to it.optInt("basis",-1)})
+        val (master, levels)=desktopLevels()
+        return origin.takeIf { it.fits(master,levels) }
+    }
     fun clearAudio(){ service?.clearAudio() }
     fun invite(c:Context,text:String){
         invitation=text
         service?.refreshNotice()
         Toast.makeText(c,text,Toast.LENGTH_LONG).show()
     }
+    fun roomTrimCommand(id:String,ms:Int)=canControl && send(packet("trim","id" to id,"v" to ms))
     fun roomTrim(c:Context,id:String)=c.linkPrefs().getInt("trim_$id",0)
     fun setTrim(c:Context,id:String,ms:Int){c.linkPrefs().edit().putInt("trim_$id",ms.coerceIn(-2950,4950)).apply()}
-    fun sendJoin(){
+    fun sendJoin(transferDelay:Int=0){
         val c=service?:return
         val levels=PrefsCastSettingsStore(c)
         val entries=JSONArray()
+        val origin=levels.roomBalance
         CastService.activeReceiverIps().forEach{entries.put(JSONObject().put("id",it).put("trim",roomTrim(c,it))
-            .put("volume",levels.loadSpeakerVolumes()[it]?:levels.loadMasterVolume(35)))}
+            .put("basis",origin?.rooms?.get(it)?:-1).put("volume",levels.loadSpeakerVolumes()[it]?:levels.loadMasterVolume(35)))}
         requestAt=SystemClock.elapsedRealtime()
-        send(packet("join","rooms" to entries,"master" to levels.loadMasterVolume(35)))
+        // Bind the recovery window before Windows starts its room handshake.
+        // The first receiving status can itself be lost during a handoff.
+        mixSession=java.util.UUID.randomUUID().toString().replace("-","")
+        send(packet("join","transferDelay" to transferDelay,"baseMaster" to (origin?.master?:-1),"rooms" to entries,"master" to levels.loadMasterVolume(35),"joinRef" to mixSession))
     }
     fun desktopStats():String {
         val s=state
@@ -116,6 +143,11 @@ internal object DeskLink {
 
 internal class DeskService:Service(){
     val routes = LinkedRoutes(this)
+    val selection = RoomSelection()
+    private var lastRoomRevision = -1
+    private var appliedDirect: Set<String>? = null
+    private var phoneVolumeAck=0
+    private var reportDesiredUntil=0L
     private val main=Handler(Looper.getMainLooper())
     private val prefs by lazy{linkPrefs()}
     private val store by lazy {PrefsCastSettingsStore(this)}
@@ -125,36 +157,10 @@ internal class DeskService:Service(){
     @Volatile private var socket:Socket?=null
     @Volatile private var queue:TransmitQueue?=null
     @Volatile private var pairing:Pair<LinkWire.Host,String>?=null
-    private var peerSince=0L
     private var task:Thread?=null
-    private var remoteKeys:CastVolumeSession?=null
-    private var keysSession:VolumeKeyCastSession?=null
-    private var unwatch:(()->Unit)?=null
-    private fun usingRemoteKeys()=live && DeskLink.pcLive && DeskLink.canControl && !CastService.running.get() &&
-        store.remoteKeys && prefs.getBoolean("keys",false)
-    fun hasTemporaryKeys() = keysSession != null
-    fun armRemoteKeys(){
-        if(!usingRemoteKeys() || !store.volumeKeysOnDemand || keysSession!=null)return
-        runCatching {
-            val temp=VolumeKeyServiceControl.newSession(applicationContext)
-            unwatch=VolumeKeyServiceControl.observe(applicationContext,temp)
-            keysSession=temp
-            temp.onStreaming(true)
-        }
-    }
-    private fun releaseRemoteKeys(){
-        remoteKeys?.release();remoteKeys=null
-        runCatching { unwatch?.invoke() };unwatch=null
-        runCatching { keysSession?.finish() };keysSession=null
-    }
-    private fun updateRemoteKeys(){
-        if(!usingRemoteKeys()){releaseRemoteKeys();return}
-        val output=remoteKeys?:CastVolumeSession(this,::usingRemoteKeys){current,wanted,levels->
-            val safe=CastLevels.safe(current,levels.values,wanted,store.volumeGuardPolicy())
-            if(DeskLink.roomVolume("",safe))safe else null
-        }.also{remoteKeys=it}
-        output.sync(JSONObject(DeskLink.desktopStats()),true,DeskLink.state.optInt("master",35))
-    }
+
+    // A desktop-only stream has on-screen remote volume controls. It never
+    // registers a remote media session or acquires the phone volume keys.
     override fun onBind(intent:Intent?)=null
     override fun onCreate(){
         super.onCreate()
@@ -262,25 +268,36 @@ internal class DeskService:Service(){
                     }
                     prefs.edit().putString("address",host.address).apply()
                     val tx=TransmitQueue()
-                    queue=tx;DeskLink.host=host;DeskLink.online=true;DeskLink.status="已连接";peerSince=SystemClock.elapsedRealtime()
+                    queue=tx;DeskLink.host=host;DeskLink.online=true;DeskLink.status="已连接";DeskLink.receivedAt=SystemClock.elapsedRealtime()
                     val writer=thread(name="cozy-audio-tx"){
                         runCatching{
+                            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
                             while(live && queue===tx && !s.isClosed){
                                 val p=tx.next()?:continue
                                 if(!p.pcm || (DeskLink.relay && !DeskLink.suspended))LinkWire.write(out,p.bytes,p.pcm)
                             }
                         }
+                            .onFailure { if(live && !s.isClosed) android.util.Log.i("CozyLink","tx "+it.javaClass.simpleName) }
                         runCatching{s.close()}
                     }
                     try {
                         while(live && !s.isClosed){
                             val msg=LinkWire.read(input)
+                            DeskLink.receivedAt=SystemClock.elapsedRealtime()
+                            // Acknowledge on the transport thread, even while a
+                            // different thread is releasing a MiPlay session.
+                            if(msg.optString("op")=="ping"){
+                                tx.control(packet("pong"))
+                                continue
+                            }
                             main.post {if(live && queue===tx) handle(msg)}
                         }
                     }finally{writer.interrupt()}
                 }
             }catch(e:Exception){
                 if(live){
+                    if(DeskLink.online) android.util.Log.i("CozyLink","rx "+e.javaClass.simpleName+
+                        " idleMs="+(SystemClock.elapsedRealtime()-DeskLink.receivedAt))
                     if(!DeskLink.paired(this))DeskLink.status="配对失败，请核对地址、指纹和配对码"
                     else{
                         DeskLink.status="正在等待电脑重新连接"
@@ -298,6 +315,11 @@ internal class DeskService:Service(){
     }
     private fun lost(){
         routes.clear()
+        DeskLink.edits.reset()
+        phoneVolumeAck=0
+        selection.reset()
+        lastRoomRevision = -1
+        appliedDirect = null
         DeskLink.afterRelease=null;DeskLink.invitation=""
         if(DeskLink.relay)DeskLink.castAction?.invoke("lost")
         refreshNotice()
@@ -314,8 +336,12 @@ internal class DeskService:Service(){
         val control=prefs.getBoolean("control",false)
         val active=CastService.activeReceiverIps()
         if(control)deviceStore.loadDevices().filter{it.isCastSink}.take(63).forEach{d->
-            rooms.put(JSONObject().put("id",d.id).put("name",d.name.take(72)).put("on",active.contains(d.id))
-                .put("trim",DeskLink.roomTrim(this,d.id)).put("volume",states[d.id]?.optInt("volume_now",volumes[d.id]?:master)?:volumes[d.id]?:master))
+            val label=if(d.roomName.isBlank()) d.name else d.roomName+" · "+d.name
+            rooms.put(JSONObject().put("id",d.id).put("name",label.take(72)).put("on",active.contains(d.id))
+                .put("phase",if(direct)states[d.id]?.optString("ui_state").orEmpty() else "")
+                .put("trim",DeskLink.roomTrim(this,d.id)).put("volume",
+                    if(SystemClock.elapsedRealtime()<reportDesiredUntil || CastService.localVolumePending()) volumes[d.id]?:master
+                    else states[d.id]?.optInt("volume_now",volumes[d.id]?:master)?:volumes[d.id]?:master))
         }
         val sources=JSONArray()
         if(control && CastService.running.get() && CastService.activeScopeMode==CaptureScopeMode.SINGLE_APP){
@@ -324,10 +350,14 @@ internal class DeskService:Service(){
                 sources.put(JSONObject().put("id",it.packageName).put("name",label.take(50)))
             }
         }
-        return packet("state","routes" to true,"directRoutes" to true,"direct" to direct,"relay" to DeskLink.relay,"suspended" to DeskLink.suspended,
+        return packet("state","volumeAck" to phoneVolumeAck,"captureGap" to (queue?.captureGapMs?:0),"txSkip" to (queue?.skipped?:0),
+            "roomSync" to 1,"routes" to true,"directRoutes" to true,"direct" to direct,"relay" to DeskLink.relay,"suspended" to DeskLink.suspended,
             "paused" to CastService.paused,"control" to control,"rooms" to rooms,"sources" to sources,
+            "singleApp" to (control && CastService.running.get() && CastService.activeScopeMode==CaptureScopeMode.SINGLE_APP),
+            "sourceId" to (if(sources.length()>0)CastService.targetPackage else ""),
             "source" to if(!control || !CastService.running.get())"" else if(CastService.activeScopeMode==CaptureScopeMode.SINGLE_APP)CastService.targetLabel.take(64) else "全局媒体",
-            "master" to master,"delay" to (stats?.optJSONObject("latency")?.optInt("playback_delay_ms",store.delayMs)?:store.delayMs))
+            "master" to master,"delay" to (if(direct && store.delayMs>0)store.delayMs
+                else stats?.optJSONObject("latency")?.optInt("playback_delay_ms",store.delayMs)?:store.delayMs))
     }
     private val pulse=object:Runnable{
         override fun run(){
@@ -335,22 +365,70 @@ internal class DeskService:Service(){
             if(DeskLink.online){
                 routes.tick()
                 send(localState())
-                if(SystemClock.elapsedRealtime()-maxOf(DeskLink.receivedAt,peerSince)>7000)runCatching{socket?.close()}
+                // The socket has its own read deadline. A stalled main looper
+                // is not a signal that a healthy transport should be closed.
             }
-            runCatching{updateRemoteKeys()}.onFailure{releaseRemoteKeys()}
             refreshNotice()
             main.postDelayed(this,1000)
         }
     }
+    private fun syncSelection(msg:JSONObject) {
+        if (!prefs.getBoolean("control",false) || !msg.optBoolean("control") || !msg.optBoolean("roomReady")) {
+            selection.reset()
+            lastRoomRevision = -1
+            appliedDirect = null
+            return
+        }
+        val active = CastService.activeReceiverIps()
+        val known = deviceStore.loadDevices().filter { it.isCastSink && it.castable }.map { it.id }.toSet() + active
+        val confirmed = RoomSelection.from(msg, known) ?: return
+        val revision = msg.optInt("roomRevision")
+        val seen = lastRoomRevision
+        if (revision < seen) return
+        val changed = selection.accept(confirmed, msg.optInt("roomAck"), SystemClock.elapsedRealtime())
+        if (selection.pending) return
+        lastRoomRevision = revision
+        if (changed && confirmed.isNotEmpty()) deviceStore.saveLastSelectedSpeakerIds(confirmed)
+        if (!CastService.running.get() || DeskLink.relay) {
+            appliedDirect = null
+            return
+        }
+        // A shared preference alone must never start phone playback. During
+        // direct casting, join new rooms before dropping the old ones.
+        if (DeskLink.recovering || msg.optBoolean("busy") || active.isEmpty()) return
+        if (active == confirmed) { appliedDirect = confirmed; return }
+        if (appliedDirect == confirmed && !changed) return
+        if (confirmed.isEmpty() && seen < 0) return
+        fun applyRoom(op:String, ip:String="") {
+            val intent = Intent(this, CastService::class.java).setAction(op)
+            if (ip.isNotEmpty()) intent.putExtra(CastService.EXTRA_IP,ip)
+            if (op==CastService.ACTION_ADD) {
+                val volume=store.loadSpeakerVolumes()[ip] ?: store.loadMasterVolume(35)
+                val safe=if(store.volumeGuardEnabled) minOf(volume,store.volumeGuardSafeLimit) else volume
+                intent.putExtra(CastService.EXTRA_VOLUME,safe.coerceIn(0,100))
+            }
+            startService(intent)
+        }
+        runCatching {
+            if (confirmed.isEmpty()) applyRoom(CastService.ACTION_STOP)
+            else {
+                (confirmed-active).forEach { applyRoom(CastService.ACTION_ADD,it) }
+                (active-confirmed).forEach { applyRoom(CastService.ACTION_REMOVE,it) }
+            }
+            appliedDirect = confirmed
+        }
+    }
+
     private fun handle(msg:JSONObject){
-        DeskLink.receivedAt=SystemClock.elapsedRealtime()
         when(msg.optString("op")){
             "state"->{
                 DeskLink.state=msg
+                syncSelection(msg)
                 if (DeskLink.relay && msg.optBoolean("receiving")) {
                     DeskLink.mixSession = msg.optString("mixSession").take(64)
                 }
                 if(DeskLink.relay)DeskLink.castAction?.invoke("sync")
+                DeskLink.volumeObservers.toList().forEach { it() }
                 refreshNotice()
                 return
             }
@@ -404,15 +482,46 @@ internal class DeskService:Service(){
         if(DeskLink.relay)return
         when(command){
             "volume"->if((id.isEmpty()||active.contains(id)) && v in 0..100){
-                val permitted=if(store.volumeGuardEnabled)minOf(v,store.volumeGuardSafeLimit)else v
-                if(id.isEmpty())store.saveMasterVolume(permitted)
-                store.saveSpeakerVolumes(store.loadSpeakerVolumes()+active.filter{id.isEmpty()||it==id}.associateWith{permitted})
+                val edit=msg.optInt("edit")
+                if(edit>0 && edit<=phoneVolumeAck)return
+                val master=store.loadMasterVolume(35)
+                val saved=store.loadSpeakerVolumes()
+                val current=active.associateWith { saved[it]?:master }
+                val policy=store.volumeGuardPolicy()
+                if(id.isEmpty()){
+                    val result=RoomBalance.safe(master,current,v,policy,store.roomBalance)
+                    store.roomBalance=result.origin
+                    store.saveMasterVolume(result.volume)
+                    store.saveSpeakerVolumes(saved+result.levels)
+                    action(CastService.ACTION_VOLUME){
+                        putExtra(CastService.EXTRA_VOLUME,result.volume)
+                        putExtra(CastService.EXTRA_SPEAKER_VOLUMES,JSONObject(result.levels).toString())
+                    }
+                }else{
+                    val permitted=if(policy.enabled && (current[id]?:master)<=policy.normalizedSafeLimit)
+                        minOf(v,policy.normalizedSafeLimit) else v
+                    store.saveSpeakerVolume(id,permitted)
+                    store.roomBalance=null
+                    action(CastService.ACTION_VOLUME){putExtra(CastService.EXTRA_VOLUME,permitted);putExtra(CastService.EXTRA_IP,id)}
+                }
+                if(edit>0)phoneVolumeAck=edit
+                reportDesiredUntil=SystemClock.elapsedRealtime()+1600
                 CastService.levelsChanged()
-                action(CastService.ACTION_VOLUME){putExtra(CastService.EXTRA_VOLUME,permitted);putExtra(CastService.EXTRA_IP,id)}
+                DeskLink.volumeObservers.toList().forEach { it() }
+                send(localState())
+                return
             }
-            "delay"->if(v in 50..3000){store.delayMs=v;action(CastService.ACTION_SET_DELAY){putExtra(CastService.EXTRA_DELAY,v)}}
+            "delay"->if(v in 50..3000){
+                store.delayMs=v
+                action(CastService.ACTION_SET_DELAY){putExtra(CastService.EXTRA_DELAY,v)}
+                send(localState())
+            }
             "trim"->if(active.contains(id) && v in -2950..4950){
-                DeskLink.setTrim(this,id,v);NativeBridge.adjustRoom(CastService.handle,id,v)
+                val delay=store.delayMs.takeIf { it>0 } ?: CastService.autoDelayMs(this)
+                val ms=v.coerceIn(50-delay,5000-delay)
+                DeskLink.setTrim(this,id,ms)
+                NativeBridge.adjustRoom(CastService.handle,id,ms)
+                send(localState())
             }
             "room"->if(deviceStore.loadDevices().any{it.id==id && it.isCastSink}){
                 if(msg.optBoolean("on") || active.size>1)
@@ -437,7 +546,6 @@ internal class DeskService:Service(){
     override fun onDestroy(){
         live=false
         SessionNotice.shared.finish(this)
-        releaseRemoteKeys()
         runCatching{socket?.close()};task?.interrupt();main.removeCallbacks(pulse)
         if(DeskLink.service===this){
             DeskLink.online=false;DeskLink.service=null;DeskLink.host=null;DeskLink.state=JSONObject()

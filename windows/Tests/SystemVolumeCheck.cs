@@ -27,9 +27,10 @@ internal static class SystemVolumeCheck
             if (!mix.Apply(null,next,true,60,_=>false,stream.Volume)) throw new Exception("unexpected prompt");
             return mix.Master!.Value;
         }
-        async Task WaitFor(int value) {
-            for (int i=0; i<150 && (a.Volume!=value||b.Volume!=value); i++) await Task.Delay(40);
-            check(a.Volume==value && b.Volume==value && mix.Master==value,"Windows reached both receivers at "+value);
+        async Task WaitFor(int value,int? second=null) {
+            int roomB=second??value;
+            for (int i=0; i<150 && (a.Volume!=value||b.Volume!=roomB); i++) await Task.Delay(40);
+            check(a.Volume==value && b.Volume==roomB && mix.Master==value,"Windows reached both receivers at "+value);
         }
         using (var volume = new SystemVolume(cable, muted=>stream.OutputMuted=muted, Submit)) {
             volume.Mirror(mix.Master!.Value);
@@ -47,14 +48,14 @@ internal static class SystemVolumeCheck
             cable.SetMute(false);volume.Poll();
             check(!stream.OutputMuted && a.Volume==45 && b.Volume==33 && changes==0,"unmute preserves room differences");
             cable.SetVolume(.46f);cable.SetVolume(.47f);volume.Poll();volume.Poll();
-            await WaitFor(47);
+            await WaitFor(47,35);
             check(changes==1,"coalesce repeated notifications");
             mix.Apply(null,49,true,60,_=>false,stream.Volume);
             volume.Mirror(49);volume.Poll();
-            await WaitFor(49);
+            await WaitFor(49,37);
             check(cable.State.Percent==49 && changes==1,"remote or app master mirrored without feedback");
             cable.SetVolume(.92f);volume.Poll();volume.Poll();
-            await WaitFor(60);
+            await WaitFor(60,48);
             check(cable.State.Percent==60 && changes==2,"guard also corrects the system slider");
             cable.SetVolume(0);volume.Poll();
             await WaitFor(0);
@@ -83,7 +84,11 @@ internal static class SystemVolumeCheck
         }
         var high=new RoomMix(78);
         high.Load([("a",74),("b",51)]);
-        check(SystemVolume.SafeTarget(82,high,true,60)==60,"quieter member protected even with a high master");
+        check(SystemVolume.SafeTarget(82,high,true,60)==82,"no unrelated clamp if the quieter room stays safe");
+        check(SystemVolume.SafeTarget(98,high,true,60)==87,"quieter room stops exactly at threshold");
+        var louder=new RoomMix(40);
+        louder.Load([("a",55),("b",30)]);
+        check(SystemVolume.SafeTarget(55,louder,true,60)==45,"cap by loudest room even below master threshold");
         check(SystemVolume.SafeTarget(100,high,false,60)==100,"disabled guard accepts full range");
     }
 }

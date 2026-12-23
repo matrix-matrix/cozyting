@@ -52,7 +52,11 @@ internal sealed class RelayWindow
 {
     public string Session {get;private set;}="";
     long deadline;
-    public void Join() { Session=Guid.NewGuid().ToString("N"); deadline=0; }
+    public bool Interrupted=>deadline!=0;
+    public void Join(string proposed="") {
+        Session=Guid.TryParseExact(proposed,"N",out var key) && key!=Guid.Empty ? key.ToString("N") : Guid.NewGuid().ToString("N");
+        deadline=0;
+    }
     public void Lost(long now) { if(Session!="") deadline=now+16000; }
     public void Clear() { Session=""; deadline=0; }
     public bool Resume(string id,long now,bool live,bool allowed) {
@@ -86,7 +90,9 @@ internal sealed partial class MainForm
             lastEpoch=config.Delay;
             lastSample=now;
             var q=mixer.Incoming;
-            TraceRoute($"sample group={config.Delay} linked={feeding} rooms={live.Length} written={r.Written} timers={r.Timers} reconnect={r.Reconnects} drop={session.Dropped} delayAck={r.TimingAcks} estimate={r.Estimate} ahead={r.Ahead} ingress={q.Buffered} phoneWait={q.WaitMs} packets={q.Packets} sound={q.SoundPackets} under={q.Underruns} trim={q.Trims} pcExtra={config.Link.PcDelay} phoneExtra={config.Link.PhoneDelay} target={q.TargetMs} audibleFrames={session.Active} muted={session.OutputMuted}");
+            var peaks=q.SamplePeaks();
+            int captureGap=Phone.Number("captureGap"),txSkip=Phone.Number("txSkip");
+            TraceRoute($"sample group={config.Delay} linked={feeding} rooms={live.Length} written={r.Written} timers={r.Timers} reconnect={r.Reconnects} drop={session.Dropped} delayAck={r.TimingAcks} estimate={r.Estimate} ahead={r.Ahead} ingress={q.Buffered} phoneWait={q.WaitMs} packets={q.Packets} sound={q.SoundPackets} under={q.Underruns} trim={q.Trims} pcExtra={config.Link.PcDelay} phoneExtra={config.Link.PhoneDelay} target={q.TargetMs} captureMax={captureGap} txSkip={txSkip} arrivalMax={peaks.Arrival} mixMax={peaks.Read} stretched={q.ShortBlocks} audibleFrames={session.Active} muted={session.OutputMuted}");
         }
         var estimate=r.Estimate is int ms ? $"发送端估算 {ms} ms" : "等待时间戳";
         if(config.Delay<150)estimate="实验值 · 断音请调高";

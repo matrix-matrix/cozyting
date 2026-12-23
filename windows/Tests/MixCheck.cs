@@ -64,6 +64,63 @@ internal static class MixCheck
         };
         for(int i=0;i<4;i++)for(int k=0;k<4;k++)
             Check(RoutePolicy.Next(choices[i],choices[k])==expected[i,k],$"route {choices[i]} to {choices[k]}");
+        var shared=new RoomSync();
+        var living=new Speaker("127.0.0.2","screen","a");
+        var bedroom=new Speaker("127.0.0.3","screen","b");
+        var rooms=new System.Text.Json.Nodes.JsonArray(
+            new System.Text.Json.Nodes.JsonObject{["id"]=living.Id,["on"]=true},
+            new System.Text.Json.Nodes.JsonObject{["id"]=bedroom.Id,["on"]=true});
+        Check(!shared.Next(2),"no unnegotiated room writes");
+        shared.Begin();shared.Publish([living.Id,bedroom.Id]);int rev=shared.Revision;
+        shared.Publish([bedroom.Id,living.Id]);
+        Check(rev==shared.Revision && shared.Next(2) && !shared.Next(1),"stable room order and acknowledgement");
+        Check(RoomSync.Match(rooms,[bedroom,living],true)?.Count==2,"phone group matches independently discovered PC devices");
+        Check(RoomSync.Match(rooms,[living],true)==null,"unknown room cannot silently replace the active group");
+        rooms[1]!["on"]=false;
+        Check(RoomSync.Match(rooms,[living],true)?.Count==1,"known active subset accepted");
+        shared.Reset();Check(shared.Ack==0 && !shared.Ready,"discard old connection edit acknowledgements");
+        const string exe="app.exe";
+        string Rule(int proto,string ip)=>$"v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol={proto}|Profile=Private|App={exe}|RA4={ip}|";
+        var tcp=Rule(6,living.Id);var udp=Rule(17,living.Id);
+        var ids=new[]{living.Id,bedroom.Id};
+        Check(SpeakerFirewall.Missing(ids,exe,tcp,udp).SequenceEqual([bedroom.Id]),"detect missing bedroom");
+        tcp+="RA4="+bedroom.Id+"|";
+        Check(SpeakerFirewall.Missing(ids,exe,tcp,udp).SequenceEqual([bedroom.Id]),"UDP coverage also required");
+        udp+="RA4="+bedroom.Id+"|";
+        Check(SpeakerFirewall.Missing(ids,exe,tcp,udp).Length==0,"existing pair needs no authorization");
+        Check(SpeakerFirewall.Missing(ids,"other",tcp,udp).Length==2 &&
+            SpeakerFirewall.Missing(ids,exe,tcp,udp.Replace("Private","Public")).Length==2,"ignore unrelated and public rules");
+        Check(SpeakerFirewall.Missing(["127.0.0.4"],exe,tcp,udp).Length==1,"DHCP changes invalidate coverage");
+        var recover=new RelayWindow();var refId=Guid.NewGuid().ToString("N");
+        recover.Join(refId);recover.Lost(100);
+        Check(recover.Interrupted && !recover.Resume("other",200,true,true) &&
+            recover.Resume(refId,200,true,true),"same pending mix can resume after lost first acknowledgement");
+        var balance=new RoomMix(50);
+        balance.Load([("a",30),("b",50)]);
+        int Change(string? room,int value) {
+            int count=0;
+            balance.Apply(room,value,false,60,_=>true,(id,v,c)=>{count++;return v;});
+            return count;
+        }
+        bool Pair(int a,int b)=>balance.Levels["a"]==a && balance.Levels["b"]==b;
+        Check(Change(null,55)==2 && Pair(35,55),"master 50 -> 55 preserves initial room delta");
+        balance.Load([("a",30),("b",50)]);
+        Check(Pair(35,55),"out-of-order pre-edit echo ignored");
+        for(int i=54;i>=30;--i)Change(null,i);
+        Check(Pair(10,30),"equal to baseline minimum remains relative");
+        Change(null,25);
+        Check(Pair(25,25),"strictly below original 30 merges at 25");
+        Change(null,31);Check(Pair(31,31),"raise after merge stays together");
+        Change("a",20);Change(null,36);Check(Pair(25,36),"single edit captures new baseline");
+        Change(null,0);Change(null,50);Check(Pair(50,50),"zero clears balance");
+        Change("a",85);Change(null,90);Check(Pair(100,90),"upper clip");
+        Change(null,50);Check(Pair(85,50),"upper clipping is reversible");
+        Change("a",30);
+        for(int i=0;i<50;i++){Change(null,56);Change(null,41);Change(null,55);}
+        Check(Pair(35,55),"fast alternating commits have no cumulative drift");
+        var restored=new RoomMix(55,balance.Origin);
+        restored.Load([("a",35),("b",55)]);
+        Check(restored.Preview(33).Select(g=>g.To).SequenceEqual([13,33]),"handoff preserves original merge point");
         var net=new NetworkAudio();
         var f=new float[Aac.Samples];
         var pcm=new short[Aac.Samples];
@@ -79,24 +136,28 @@ internal static class MixCheck
         fast.Read(f);
         Check(f.All(v=>Math.Abs(v-.5f)<.001f),"no forced silent block when changing preset");
         fast.Read(f);
-        Check(fast.Underruns==1 && fast.TargetMs==85 && fast.WaitMs==-1,"starvation grows the phone buffer only");
-        for(int i=0;i<3;i++)fast.Push(frame);
-        fast.Read(f);Check(f.All(v=>v==0),"wait for the adaptive buffer");
+        Check(fast.Underruns==1 && fast.TargetMs==64 && fast.WaitMs==-1,"starvation leaves the latency budget unchanged");
+        for(int i=0;i<2;i++)fast.Push(frame);
+        fast.Read(f);
+        Check(fast.TargetMs==64 && f.All(v=>Math.Abs(v-.5f)<.001f),"short burst resumes one block early");
         fast.Push(frame);fast.Read(f);
         Check(f.All(v=>Math.Abs(v-.5f)<.001f),"speech resumes after jitter");
         for(int i=0;i<2200;i++){fast.Push(frame);fast.Read(f);}
-        Check(fast.TargetMs==64 && fast.Underruns==1,"stable audio relaxes extra buffering");
+        Check(fast.TargetMs==64 && fast.Underruns==1,"stable audio stays at the baseline");
         for(int i=0;i<6;i++){
             for(int k=0;k<7;k++)fast.Push(frame);
             for(int k=0;k<14;k++)fast.Read(f);
         }
-        Check(fast.TargetMs==128,"repeated jitter has a bounded wait");
+        Check(fast.TargetMs==64,"jitter never increases the 250 ms preset queue");
         fast.Clear();Check(fast.Buffered==0 && fast.WaitMs<0 && fast.TargetMs==64,"new session resets adaptive buffer");
         fast.Tune(150);
         fast.Push(frame);fast.Push(frame);fast.Read(f);fast.Read(f);
         long prior=fast.Underruns;
-        fast.Push(frame.AsSpan(0,frame.Length-32));fast.Read(f);
+        fast.Push(frame.AsSpan(0,frame.Length-144));fast.Read(f);
         Check(fast.Underruns==prior && f.All(v=>Math.Abs(v-.5f)<.001f),"short clock-adjusted block still plays");
+        Check(fast.ShortBlocks>0,"sub-millisecond deficit corrected at the same target");
+        fast.Push(frame.AsSpan(0,frame.Length/2));fast.Read(f);
+        Check(fast.TargetMs==42 && f[80]>.4f && f[^1]==0 && f[1000]<f[800],"real loss preserves valid tail with stereo fade");
         net.Push(frame);net.Read(f);
         Check(f.All(v=>v==0) && net.Buffered==21,"network prebuffer");
         for(int i=0;i<25;i++)net.Push(frame);

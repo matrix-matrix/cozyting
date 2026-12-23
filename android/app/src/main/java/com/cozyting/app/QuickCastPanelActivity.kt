@@ -68,6 +68,7 @@ import com.cozyting.app.ui.PrefsCastSettingsStore
 import com.cozyting.app.ui.UiComponents
 import com.cozyting.app.ui.UiPalette
 import com.cozyting.app.ui.VolumeSafetyGuard
+import com.cozyting.app.cast.RoomBalance
 import org.json.JSONObject
 import java.util.UUID
 
@@ -121,6 +122,7 @@ class QuickCastPanelActivity : Activity() {
                 !dismissing &&
                     ::routeState.isInitialized &&
                     ::volumeBar.isInitialized &&
+                    !DeskLink.desktopOnly &&
                     (routeState.selectedSpeakerIds.isNotEmpty() || (CastService.running.get() && !stopRequested)) &&
                     volumeConfirmDialog?.isShowing != true
             },
@@ -128,10 +130,7 @@ class QuickCastPanelActivity : Activity() {
             onPreview = { next ->
                 volumeBar.progress = next
                 applyMasterVolumeVisual(next)
-                routeState.selectedSpeakerIds.forEach { id ->
-                    speakerVolumeViews[id]?.first?.progress = next
-                    applySpeakerVolumeVisual(id, next)
-                }
+                previewGroup(next)
             },
             onCommit = { target -> handleMasterVolumeReleased(target) },
         )
@@ -251,11 +250,51 @@ class QuickCastPanelActivity : Activity() {
         }
     }
 
+    private var desktopVolumeMode = false
+    private val volumeObserver: () -> Unit = { syncRemoteKeys() }
+    private val desktopOutput get() = DeskLink.desktopOnly || (DeskLink.relay && DeskLink.canControl)
+    private fun volumeIds(): Set<String> = if(desktopOutput)
+        DeskLink.sharedRooms ?: routeState.selectedSpeakerIds else routeState.selectedSpeakerIds
+
+    private fun roomLevels() = volumeIds().associateWith { speakerVolume[it] ?: masterVolume }
+
+    private fun volumePlan(target: Int): RoomBalance.Plan {
+        val origin = if (desktopOutput && !DeskLink.waitingVolume) DeskLink.desktopBalance()
+            else settingsStore.roomBalance
+        return RoomBalance.plan(masterVolume,roomLevels(),target,origin)
+    }
+
+    private fun previewGroup(target: Int) {
+        volumePlan(target).levels.forEach { (id,level) ->
+            speakerVolumeViews[id]?.first?.progress = level
+            applySpeakerVolumeVisual(id,level)
+        }
+    }
+
     private var seenRemoteRevision = CastService.remoteVolumeRevision
     private fun syncRemoteKeys() {
         val revision = CastService.remoteVolumeRevision
-        if (revision == seenRemoteRevision || !::volumeBar.isInitialized ||
-            volumeBar.isPressed || draggingSpeakerVolume || volumeConfirmDialog?.isShowing == true) return
+        if (!::volumeBar.isInitialized || volumeBar.isPressed || volumeKeyController.previewing ||
+            draggingSpeakerVolume || volumeConfirmDialog?.isShowing == true) return
+        val pcOnly = DeskLink.desktopOnly
+        val modeChanged = desktopVolumeMode != pcOnly
+        desktopVolumeMode = pcOnly
+        if (modeChanged) {
+            volumeControlStream = if (pcOnly) android.media.AudioManager.STREAM_MUSIC
+                else android.media.AudioManager.USE_DEFAULT_STREAM_TYPE
+        }
+        if (pcOnly || (DeskLink.relay && DeskLink.state.optBoolean("receiving"))) {
+            if (DeskLink.waitingVolume) return
+            val levels = DeskLink.desktopLevels()
+            if (modeChanged || masterVolume!=levels.first || levels.second.any { speakerVolume[it.key]!=it.value }) {
+                masterVolume=levels.first
+                speakerVolume.putAll(levels.second)
+                masterVolumeConfirmedHigh=false
+                revertMasterVolumeVisuals()
+            }
+            return
+        }
+        if (!modeChanged && revision == seenRemoteRevision) return
         seenRemoteRevision = revision
         masterVolume=settingsStore.loadMasterVolume(masterVolume)
         speakerVolume.putAll(settingsStore.loadSpeakerVolumes())
@@ -264,6 +303,7 @@ class QuickCastPanelActivity : Activity() {
     }
 
     override fun onResume() {
+        DeskLink.volumeObservers.add(volumeObserver)
         super.onResume()
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(true)
         if (!::settingsStore.isInitialized) return
@@ -287,6 +327,7 @@ class QuickCastPanelActivity : Activity() {
     }
 
     override fun onPause() {
+        DeskLink.volumeObservers.remove(volumeObserver)
         com.cozyting.app.cast.VolumeKeyAccessibilityService.localControlsVisible(false)
         volumeKeyController.cancel()
         super.onPause()
@@ -519,10 +560,7 @@ class QuickCastPanelActivity : Activity() {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                     applyMasterVolumeVisual(p)
                     if (fromUser) {
-                        routeState.selectedSpeakerIds.forEach { id ->
-                            speakerVolumeViews[id]?.first?.progress = p
-                            applySpeakerVolumeVisual(id, p)
-                        }
+                        previewGroup(p)
                     }
                 }
                 override fun onStartTrackingTouch(s: SeekBar?) {}
@@ -531,7 +569,9 @@ class QuickCastPanelActivity : Activity() {
                 }
             })
         }
-        volRow.addView(volumeBar)
+        UiComponents.addVolumeSteps(volRow, volumeBar, palette, getString(R.string.link_volume_master)) {
+            handleMasterVolumeReleased(it)
+        }
         volRow.addView(volumePctView)
         card.addView(volRow)
 
@@ -671,6 +711,10 @@ class QuickCastPanelActivity : Activity() {
 
     private fun updateChoices() {
         if (!::choices.isInitialized) return
+        if (::deviceList.isInitialized && (displayedRoomIds != DeskLink.sharedRooms ||
+                displayedRoomCasting != (CastService.running.get() || DeskLink.desktopOnly))) {
+            if (draggingSpeakerVolume) pendingDeviceListRender = true else renderDevices()
+        }
         val controls = RouteControls.live()
         if (awaiting != null && (awaiting == controls.selected || android.os.SystemClock.elapsedRealtime() > expires)) {
             if (awaiting != controls.selected) showAlert(getString(R.string.route_failed))
@@ -828,6 +872,9 @@ class QuickCastPanelActivity : Activity() {
         }
     }
 
+    private var displayedRoomIds: Set<String>? = null
+    private var displayedRoomCasting = false
+
     private fun renderDevices() {
         if (!::deviceList.isInitialized) return
         pendingDeviceListRender = false
@@ -836,6 +883,8 @@ class QuickCastPanelActivity : Activity() {
         speakerSubtitles.clear()
         speakerVolumeViews.clear()
         suppressRoute = true
+        displayedRoomIds = DeskLink.sharedRooms
+        displayedRoomCasting = CastService.running.get() || DeskLink.desktopOnly
         val visible = CastRouteSelection.filterVisibleDevices(
             routeState.devices,
             settingsStore.showAllDiscovered,
@@ -858,6 +907,7 @@ class QuickCastPanelActivity : Activity() {
 
     private fun updateRestoreLastButton() {
         val btn = restoreLastBtn ?: return
+        if (DeskLink.sharedRooms != null) { btn.visibility = View.GONE; return }
         val isCasting = (CastService.running.get() && !stopRequested) ||
             castRequested ||
             routeState.selectedSpeakerIds.isNotEmpty()
@@ -897,7 +947,7 @@ class QuickCastPanelActivity : Activity() {
     }
 
     private fun deviceRow(d: CastRouteSelection.Device, isLast: Boolean): View {
-        val selected = d.selected
+        val selected = if (d.isCastSink) displayedRoomIds?.contains(d.id) ?: d.selected else d.selected
         val bgColor = when {
             selected && palette.isDark -> Color.argb(228, 238, 244, 251)
             selected -> Color.argb(235, 235, 243, 255)
@@ -1047,7 +1097,7 @@ class QuickCastPanelActivity : Activity() {
         }
         box.addView(row)
 
-        if (d.isCastSink && selected && d.castable) {
+        if (d.isCastSink && selected && d.castable && (displayedRoomIds == null || displayedRoomCasting)) {
             val initialVol = speakerVolume[d.id] ?: masterVolume
             val policy = settingsStore.volumeGuardPolicy()
             val warning = VolumeSafetyGuard.isInHighVolumeZone(policy, initialVol)
@@ -1095,7 +1145,10 @@ class QuickCastPanelActivity : Activity() {
                 })
             }
             speakerVolumeViews[d.id] = vol to pctView
-            volLine.addView(vol)
+            val roomLabel = d.roomName.ifBlank { d.name }
+            UiComponents.addVolumeSteps(volLine, vol, palette, roomLabel, selected = true) {
+                handleSpeakerVolumeReleased(d.id, d.name, it)
+            }
             volLine.addView(pctView)
             box.addView(volLine)
         }
@@ -1104,6 +1157,11 @@ class QuickCastPanelActivity : Activity() {
 
     private fun onDeviceClicked(d: CastRouteSelection.Device) {
         if (suppressRoute) return
+        val shared = DeskLink.sharedRooms
+        if (d.isCastSink && d.castable && shared != null) {
+            if (DeskLink.pickRoom(d.id, d.id !in shared)) renderDevices()
+            return
+        }
         val transition = when (d.kind) {
             Kind.THIS_DEVICE -> {
                 val t = CastRouteSelection.selectThisDevice(routeState)
@@ -1370,7 +1428,7 @@ class QuickCastPanelActivity : Activity() {
     private fun revertMasterVolumeVisuals() {
         volumeBar.progress = masterVolume
         applyMasterVolumeVisual(masterVolume)
-        routeState.selectedSpeakerIds.forEach { id ->
+        volumeIds().forEach { id ->
             val prev = speakerVolume[id] ?: masterVolume
             speakerVolumeViews[id]?.first?.progress = prev
             applySpeakerVolumeVisual(id, prev)
@@ -1384,31 +1442,28 @@ class QuickCastPanelActivity : Activity() {
     }
 
     private fun commitMasterVolume(target: Int, confirmed: Boolean) {
-        val clamped = target.coerceIn(0, 100)
-        val policy = settingsStore.volumeGuardPolicy()
-        masterVolume = clamped
+        val plan = volumePlan(target)
+        val remote = desktopOutput
+        if (remote && (plan.levels.isEmpty() || !DeskLink.roomVolume("",plan.volume))) {
+            revertMasterVolumeVisuals()
+            return
+        }
+        masterVolume = plan.volume
+        speakerVolume.putAll(plan.levels)
+        masterVolumeConfirmedHigh = VolumeSafetyGuard.isInHighVolumeZone(settingsStore.volumeGuardPolicy(), masterVolume) &&
+            (confirmed || masterVolumeConfirmedHigh)
         if (!BuildConfig.IS_ACCEPTANCE) {
-            settingsStore.saveMasterVolume(clamped)
+            settingsStore.saveMasterVolume(masterVolume)
+            settingsStore.saveSpeakerVolumes(settingsStore.loadSpeakerVolumes()+plan.levels)
+            settingsStore.roomBalance = plan.origin
         }
-        masterVolumeConfirmedHigh = when {
-            !VolumeSafetyGuard.isInHighVolumeZone(policy, clamped) -> false
-            confirmed -> true
-            else -> masterVolumeConfirmedHigh
-        }
-        volumeBar.progress = clamped
-        applyMasterVolumeVisual(clamped)
-        routeState.selectedSpeakerIds.forEach { id ->
-            speakerVolume[id] = clamped
-            speakerVolumeViews[id]?.first?.progress = clamped
-            applySpeakerVolumeVisual(id, clamped)
-        }
-        if (!BuildConfig.IS_ACCEPTANCE && routeState.selectedSpeakerIds.isNotEmpty()) {
-            settingsStore.saveSpeakerVolumes(speakerVolume)
-        }
-        if (CastService.running.get() || castRequested) {
+        revertMasterVolumeVisuals()
+        if (!remote && (CastService.running.get() || castRequested)) {
+            CastService.markVolumePending()
             startService(
                 Intent(this, CastService::class.java).setAction(CastService.ACTION_VOLUME)
-                    .putExtra(CastService.EXTRA_VOLUME, clamped)
+                    .putExtra(CastService.EXTRA_VOLUME, masterVolume)
+                    .putExtra(CastService.EXTRA_SPEAKER_VOLUMES, JSONObject(plan.levels).toString())
                     .putExtra(CastService.EXTRA_VOLUME_CONFIRMED, confirmed),
             )
             QuickSettingsTileCompat.requestListeningState(this)
@@ -1417,13 +1472,20 @@ class QuickCastPanelActivity : Activity() {
 
     private fun commitSpeakerVolume(deviceId: String, target: Int, confirmed: Boolean) {
         val clamped = target.coerceIn(0, 100)
+        val remote=desktopOutput
+        if (remote && (deviceId !in volumeIds() || !DeskLink.roomVolume(deviceId,clamped))) {
+            revertSpeakerVolumeVisual(deviceId)
+            return
+        }
         speakerVolume[deviceId] = clamped
         if (!BuildConfig.IS_ACCEPTANCE) {
             settingsStore.saveSpeakerVolume(deviceId, clamped)
+            settingsStore.roomBalance=null
         }
         speakerVolumeViews[deviceId]?.first?.progress = clamped
         applySpeakerVolumeVisual(deviceId, clamped)
-        if (CastService.running.get() || castRequested) {
+        if (!remote && (CastService.running.get() || castRequested)) {
+            CastService.markVolumePending()
             startService(
                 Intent(this, CastService::class.java).setAction(CastService.ACTION_VOLUME)
                     .putExtra(CastService.EXTRA_IP, deviceId)
@@ -1436,8 +1498,12 @@ class QuickCastPanelActivity : Activity() {
 
     private fun handleMasterVolumeReleased(target: Int) {
         val policy = settingsStore.volumeGuardPolicy()
-        val selectedCurrents = routeState.selectedSpeakerIds.map { id -> speakerVolume[id] ?: masterVolume }
-        when (val decision = VolumeSafetyGuard.evaluateGroup(policy, masterVolume, selectedCurrents, target)) {
+        val levels=roomLevels()
+        val plan=volumePlan(target)
+        val decision=if(plan.requiresConfirmation(policy,masterVolume,levels))
+            VolumeSafetyGuard.Decision.RequireConfirm(masterVolume,plan.volume,policy.normalizedSafeLimit)
+            else VolumeSafetyGuard.evaluateGroup(policy, masterVolume, levels.values, target)
+        when (decision) {
             is VolumeSafetyGuard.Decision.Allow -> commitMasterVolume(decision.volume, confirmed = false)
             is VolumeSafetyGuard.Decision.RequireConfirm -> {
                 revertMasterVolumeVisuals()

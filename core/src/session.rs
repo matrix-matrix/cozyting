@@ -38,6 +38,27 @@ pub fn should_attempt_reconnect(attempts_so_far: u32, max_attempts: u32) -> bool
     attempts_so_far < max_attempts
 }
 
+// A room that was unreachable during a short Wi-Fi outage should be
+// able to rejoin the *same* active group. Keep the normal retry ceiling
+// for protocol failures and for the last speaker in a session.
+fn recovery_delay(failures: u32, another_room: bool, err: &Error) -> Option<Duration> {
+    use std::io::ErrorKind;
+    if !another_room { return None; }
+    let transient = match err {
+        Error::Io(e) => matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock |
+            ErrorKind::HostUnreachable | ErrorKind::NetworkUnreachable | ErrorKind::ConnectionRefused |
+            ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::NotConnected),
+        Error::Timeout(_) => true,
+        _ => false,
+    };
+    if !transient { return None; }
+    match failures.checked_sub(MAX_RECONNECT_ATTEMPTS) {
+        Some(0) => Some(Duration::from_secs(20)),
+        Some(1) => Some(Duration::from_secs(45)),
+        _ => None,
+    }
+}
+
 /// 仅强制静音保护（`Some(0)`）需要独立的 `premute` 8899 短连接预先把音箱压到 0 并校验；
 /// 普通目标音量（`> 0`）直接复用单条 8899 长连接在 `PLAY` 就绪后设音量，与官方单连接行为一致，
 /// 避免每次建连/重连都对音箱执行「建连 → SetVolume → CLOSE → 300ms → 再建连」。
@@ -1685,7 +1706,7 @@ impl CastSession {
 }
 
 /// 监督线程：每秒检查成员健康；15 s 没收到控制帧或连接出错 → 尽力发送 CLOSE 并强制关闭全部连接，
-/// 按中途加入的方式退避重连，连续失败达到 `MAX_RECONNECT_ATTEMPTS` 后自动熔断，防止反复拍打音箱导致其离线。
+/// 常规重试耗尽后，仅对仍有其他成员播放的组内网络故障安排两次低频恢复。
 fn supervise(inner: Arc<Inner>) {
     let mut backoff: std::collections::HashMap<Ipv4Addr, (Instant, u32)> = Default::default();
     while !inner.stop.load(Ordering::Relaxed) {
@@ -1721,20 +1742,34 @@ fn supervise(inner: Arc<Inner>) {
         for ip in due {
             if inner.removed.lock().unwrap().contains(&ip) { backoff.remove(&ip); continue }
             let prior = inner.pending.lock().unwrap().iter().find(|(i, _)| *i == ip).map(|(_, s)| s.clone());
+            if prior.is_none() || inner.stop.load(Ordering::Relaxed) {
+                backoff.remove(&ip);
+                continue;
+            }
             log::info!("[{ip}] reconnecting");
             match inner.add_receiver(ip, prior.clone()) {
                 Ok(s) => { log::info!("[{ip}] reconnected: {}", s.to_json()); backoff.remove(&ip); inner.pending.lock().unwrap().retain(|(i, _)| *i != ip); }
                 Err(e) => {
+                    if inner.removed.lock().unwrap().contains(&ip) || inner.stop.load(Ordering::Relaxed) {
+                        backoff.remove(&ip);
+                        continue;
+                    }
                     let (_, n) = backoff[&ip];
                     let next_attempts = n + 1;
                     let mut next_pending = prior.unwrap_or_else(|| ReceiverStats { ip: ip.to_string(), ..Default::default() });
                     next_pending.reconnects += 1;
                     next_pending.error = Some(e.to_string());
-                    if should_attempt_reconnect(next_attempts, MAX_RECONNECT_ATTEMPTS) {
+                    let retry = if should_attempt_reconnect(next_attempts, MAX_RECONNECT_ATTEMPTS) {
+                        Some(Duration::from_secs((2u64 << n.min(4)).min(30)))
+                    } else {
+                        let has_other = inner.receivers.lock().unwrap().iter()
+                            .any(|r| r.ip != ip && r.alive.load(Ordering::Relaxed));
+                        recovery_delay(next_attempts, has_other, &e)
+                    };
+                    if let Some(wait) = retry {
                         next_pending.phase = "reconnecting".into();
                         pending_insert(&inner, ip, next_pending);
-                        let wait = Duration::from_secs((2u64 << n.min(4)).min(30));
-                        log::warn!("[{ip}] reconnect failed ({next_attempts}/{MAX_RECONNECT_ATTEMPTS}): {e}; retry in {wait:?}");
+                        log::warn!("[{ip}] reconnect failed (attempt {next_attempts}): {e}; retry in {wait:?}");
                         backoff.insert(ip, (Instant::now() + wait, next_attempts));
                     } else {
                         next_pending.phase = "failed".into();
@@ -1810,6 +1845,18 @@ impl Drop for CastSession {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn network_only_recovery_is_bounded_to_live_group() {
+        use super::{recovery_delay, Duration, Error, MAX_RECONNECT_ATTEMPTS};
+        let n = MAX_RECONNECT_ATTEMPTS;
+        let error = Error::Io(std::io::ErrorKind::HostUnreachable.into());
+        assert_eq!(recovery_delay(n, true, &error), Some(Duration::from_secs(20)));
+        assert_eq!(recovery_delay(n+1, true, &error), Some(Duration::from_secs(45)));
+        assert_eq!(recovery_delay(n+2, true, &error), None);
+        assert_eq!(recovery_delay(n, false, &error), None);
+        assert_eq!(recovery_delay(n, true, &Error::Protocol("rejected".into())), None);
+    }
+
     #[test]
     fn per_room_anchor_is_bounded_and_relative_to_the_group() {
         let base = 9_000_000;

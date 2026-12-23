@@ -65,7 +65,7 @@ internal class CastVolumeSession(
         }
         if (session != null && levels.keys == fresh.keys && SystemClock.elapsedRealtime()-lastRequest < 1600) return
         levels=fresh
-        val value=(fresh.values.singleOrNull() ?: fallback).coerceIn(0,100)
+        val value=fallback.coerceIn(0,100)
         if (session == null) open(value) else publish(value)
     }
 
@@ -125,11 +125,13 @@ internal class CastVolumeSession(
         localChange("",applied)
     }
 
-    fun localChange(ip:String,level:Int) {
+    fun localChange(ip:String,level:Int,updated:Map<String,Int>?=null) {
         if (session==null) return
         lastRequest=SystemClock.elapsedRealtime()
-        levels=levels.mapValues { (id, v) -> if (ip.isEmpty() || id==ip) level else v }
-        if(ip.isEmpty() || levels.size==1) publish(level)
+        levels=if(ip.isEmpty()) updated ?: RoomBalance.plan(current,levels,level,
+            com.cozyting.app.ui.PrefsCastSettingsStore(context).roomBalance).levels
+        else levels.mapValues { (id, v) -> if (id==ip) level else v }
+        if(ip.isEmpty()) publish(level)
     }
 
     private fun publish(value:Int) {

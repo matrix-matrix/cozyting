@@ -13,7 +13,8 @@ import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
-import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -104,18 +105,50 @@ internal object LinkWire {
 
 internal class TransmitQueue {
     data class Packet(val bytes:ByteArray,val pcm:Boolean=false,val time:Long=System.nanoTime())
-    private val controls=ArrayBlockingQueue<Packet>(32)
-    private val frames=ArrayBlockingQueue<Packet>(7)
-    fun control(j:JSONObject)=controls.offer(Packet(j.toString().toByteArray()))
+    private val guard = ReentrantLock()
+    private val available = guard.newCondition()
+    private val controls = ArrayDeque<Packet>()
+    private val frames = ArrayDeque<Packet>()
+    @Volatile var skipped = 0
+        private set
+    @Volatile var captureGapMs = 0
+        private set
+    private var lastNanos = 0L
+
+    fun control(j:JSONObject): Boolean {
+        val packet = Packet(j.toString().toByteArray())
+        return guard.withLock {
+            if (controls.size >= 32) return false
+            controls.addLast(packet)
+            available.signal()
+            true
+        }
+    }
     fun push(buffer:ByteArray,n:Int){
         if(n !in 4..minOf(buffer.size,16384) || n%4!=0)return
         val p=Packet(buffer.copyOf(n),true)
-        if(!frames.offer(p)){frames.poll();frames.offer(p)}
+        guard.withLock {
+            if (lastNanos!=0L) captureGapMs=maxOf(captureGapMs,((p.time-lastNanos)/1_000_000L).coerceAtMost(9999).toInt())
+            lastNanos=p.time
+            if(frames.size>=7){frames.removeFirst();skipped++}
+            frames.addLast(p)
+            available.signal()
+        }
     }
-    fun clearAudio()=frames.clear()
-    fun next():Packet?{
-        controls.poll()?.let{return it}
-        val p=frames.poll(15,TimeUnit.MILLISECONDS)?:return null
-        return p.takeIf{System.nanoTime()-it.time<210_000_000}
+    fun clearAudio()=guard.withLock {
+        frames.clear()
+        lastNanos=0L
+        captureGapMs=0
+        skipped=0
+    }
+    fun next():Packet? = guard.withLock {
+        if (controls.isEmpty() && frames.isEmpty()) available.await(500,TimeUnit.MILLISECONDS)
+        if (controls.isNotEmpty()) return controls.removeFirst()
+        while (frames.isNotEmpty()) {
+            val frame=frames.removeFirst()
+            if(System.nanoTime()-frame.time<210_000_000L) return frame
+            skipped++
+        }
+        null
     }
 }

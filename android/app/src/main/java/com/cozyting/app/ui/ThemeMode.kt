@@ -182,6 +182,10 @@ class PrefsCastSettingsStore(context: Context) {
         return if (raw == UNSET_VOLUME) defaultVolume.coerceIn(0, 100) else raw.coerceIn(0, 100)
     }
 
+    internal var roomBalance: com.cozyting.app.cast.RoomBalance?
+        get() = com.cozyting.app.cast.RoomBalance.decode(prefs.getString("link_room_balance",null))
+        set(value) { prefs.edit().putString("link_room_balance",value?.json()?.toString()).apply() }
+
     fun saveMasterVolume(volume: Int) {
         prefs.edit().putInt(KEY_MASTER_VOLUME, volume.coerceIn(0, 100)).apply()
     }

@@ -39,6 +39,18 @@ internal static class LayoutCheck
             foreach(Control c in parent.Controls) Realize(c);
         }
         Realize(form);
+        using(var testFader=new Fader("test",207)){
+            var actions=testFader.Controls.OfType<ActionButton>().OrderBy(b=>b.Left).ToArray();
+            var commits=new List<int>();
+            testFader.Committed+=commits.Add;
+            testFader.Display(50,true,null);
+            actions[1].PerformClick();actions[0].PerformClick();
+            testFader.Display(0,true,null);actions[0].PerformClick();
+            testFader.Display(100,true,null);actions[1].PerformClick();
+            testFader.Display(30,false,null);actions[0].PerformClick();
+            if(!commits.SequenceEqual([51,50]))throw new InvalidOperationException("Volume step");
+            Console.WriteLine("PASS volume buttons commit one point with limits and disabled state");
+        }
         var preset=Field<ComboBox>("preset");
         var delay=Field<NumericUpDown>("delay");
         foreach(var ms in new[]{800,250,150,50,400}){
@@ -75,6 +87,33 @@ internal static class LayoutCheck
             playback.Any(b=>playback.Any(other=>other!=b && other.Bounds.IntersectsWith(b.Bounds))))
             throw new InvalidOperationException("Phone player actions");
         Console.WriteLine("PASS remote phone has three equal media keys and no duplicate cast actions");
+        if(phone.Controls.OfType<Fader>().Any() || phone.Controls.OfType<CheckBox>().Any())
+            throw new InvalidOperationException("Duplicate remote speaker controls");
+        var state=new System.Text.Json.Nodes.JsonObject();
+        state["sources"]=new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject {["id"]="music"});
+        if(LinkPanel.OfferSources(state,true))throw new InvalidOperationException("Global source list");
+        state["singleApp"]=true;
+        if(LinkPanel.OfferSources(state,false) || !LinkPanel.OfferSources(state,true))
+            throw new InvalidOperationException("Active single-app source list");
+        state["sources"]=new System.Text.Json.Nodes.JsonArray();
+        if(LinkPanel.OfferSources(state,true))throw new InvalidOperationException("Empty source list");
+        Console.WriteLine("PASS sources appear only for active single-app casting with saved sources");
+        if(phone.Controls.OfType<NumericUpDown>().Any() || phone.Controls.OfType<ComboBox>().Count()!=1)
+            throw new InvalidOperationException("Duplicate remote timing or device fields");
+        foreach(Control c in phone.Controls) if(!phone.ClientRectangle.Contains(c.Bounds) ||
+            phone.Controls.Cast<Control>().Any(x=>x!=c && x.Bounds.IntersectsWith(c.Bounds)))
+            throw new InvalidOperationException($"Phone controls overlap {c.Bounds}");
+        Console.WriteLine("PASS phone remote uses only the player and optional favorite sources");
+        var directState=new System.Text.Json.Nodes.JsonObject{["delay"]=250,["rooms"]=new System.Text.Json.Nodes.JsonArray(
+            new System.Text.Json.Nodes.JsonObject{["id"]=a.Id,["on"]=true,["trim"]=-25},
+            new System.Text.Json.Nodes.JsonObject{["id"]=b.Id,["on"]=true,["trim"]=75})};
+        if(RoomSync.PhoneDelay(directState,800)!=250 || RoomSync.PhoneTrim(directState,a.Id,250)!=-25 ||
+           RoomSync.PhoneTrim(directState,b.Id,250)!=75 || RoomSync.PhoneTrim(directState,"unknown",250)!=null)
+            throw new InvalidOperationException("Timing route");
+        directState["delay"]=0;
+        if(RoomSync.PhoneDelay(directState,800)!=800 || RoomSync.PhoneTrim(directState,a.Id,50)!=0)
+            throw new InvalidOperationException("Timing bounds");
+        Console.WriteLine("PASS main timing follows the active phone, identifies individual rooms and bounds effective delay");
         if(!tiles.Select(t=>t.AccessibleName).SequenceEqual(new[]{
             "双端投送 · 手机和电脑到音箱","仅电脑投送 · 手机本机播放","仅手机投送 · 电脑本机播放","各自本地 · 停止音箱投送"}))
             throw new InvalidOperationException("Home route wording changed");
@@ -139,7 +178,7 @@ internal static class LayoutCheck
             throw new InvalidOperationException("Room edits");
         Call("ChangeVolume",null,38);
         prefs=Settings.Load();
-        if(prefs.Targets?.Count!=2 || prefs.SavedLevel(a)!=38 || prefs.SavedLevel(b)!=38)
+        if(prefs.Targets?.Count!=2 || prefs.SavedLevel(a)!=38 || prefs.SavedLevel(b)!=23)
             throw new InvalidOperationException("Master");
         Console.WriteLine("PASS form layout, multi-select, per-room edit, independent timing and second master change");
         return 0;

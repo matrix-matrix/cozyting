@@ -119,6 +119,7 @@ internal sealed class Settings
     public bool Protect {get;set;}=true;
     public int Threshold {get;set;}=60;
     public int? Master {get;set;}
+    public Balance? GroupOrigin {get;set;}
     public LinkSettings Link {get;set;}=new();
     public List<RoomLevel> Volumes {get;set;}=new();
     public int? SavedLevel(Speaker s)=>Volumes.FirstOrDefault(x=>x.Device.Id==s.Id && x.Device.Name==s.Name)?.Volume;

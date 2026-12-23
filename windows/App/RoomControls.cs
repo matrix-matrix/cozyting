@@ -5,8 +5,12 @@ internal sealed class Fader:Panel
 {
     readonly TrackBar track;
     readonly Label percent;
-    readonly System.Windows.Forms.Timer quiet=new(){Interval=220};
+    readonly ActionButton minus,plus;
+    readonly System.Windows.Forms.Timer quiet=new(){Interval=70};
     bool editing;
+    public bool Editing=>editing;
+    public int Value=>track.Value;
+    public event Action<int>? Preview;
     public event Action<int>? Committed;
     public Fader(string title,int width)
     {
@@ -14,13 +18,32 @@ internal sealed class Fader:Panel
         BackColor=White;
         track=new TrackBar {Minimum=0,Maximum=100,SmallChange=1,LargeChange=5,TickStyle=TickStyle.None,
             BackColor=White,AutoSize=false,AccessibleName=title,Cursor=Cursors.Hand};
-        track.SetBounds(0,4,width-54,29);
         percent=new Label {Font=Face(9.5f,true),TextAlign=ContentAlignment.MiddleRight,ForeColor=Blue,Text="—"};
-        percent.SetBounds(width-56,0,56,30);
-        Controls.AddRange([track,percent]);
+        ActionButton Step(string text,int delta,int x) {
+            var button=new ActionButton {Text=text,Font=Face(11,true),
+                AccessibleName=title+(delta<0?" 减 1%":" 加 1%")};
+            button.SetBounds(x,1,27,29);
+            button.Style(Soft,Blue,Soft);
+            button.Click+=(_,_)=>{
+                if(!track.Enabled)return;
+                int next=Math.Clamp(track.Value+delta,track.Minimum,track.Maximum);
+                if(next==track.Value)return;
+                track.Value=next;
+                percent.Text=$"{next}%";
+                editing=true;
+                Commit();
+            };
+            return button;
+        }
+        minus=Step("−",-1,0);
+        plus=Step("+",1,width-73);
+        track.SetBounds(27,4,width-100,29);
+        percent.SetBounds(width-45,0,45,30);
+        Controls.AddRange([minus,track,plus,percent]);
         track.Scroll+=(_,_)=>{
             editing=true;
             percent.Text=$"{track.Value}%";
+            Preview?.Invoke(track.Value);
             quiet.Stop();quiet.Start();
         };
         track.MouseUp+=(_,_)=>{if(editing) Commit();};
@@ -28,10 +51,10 @@ internal sealed class Fader:Panel
     }
     public void Display(int? level,bool enabled,int? threshold)
     {
-        if(editing && enabled) return;
+        if((editing || track.Capture) && enabled) return;
         editing=false;
         quiet.Stop();
-        track.Enabled=enabled;
+        minus.Enabled=plus.Enabled=track.Enabled=enabled;
         track.Value=Math.Clamp(level??0,0,100);
         percent.Text=level==null?"—":$"{level}%";
         percent.ForeColor=!enabled?Muted:level>threshold?Danger:Blue;
@@ -60,10 +83,10 @@ internal sealed class SpeakerLine:Panel
         BackColor=White;
         Pick=new CheckBox{Text=d.ToString(),Checked=selected,Font=Face(9.7f,true),AutoEllipsis=true,
             UseMnemonic=false,ForeColor=Primary,AccessibleName=d.ToString(),Cursor=Cursors.Hand};
-        Pick.SetBounds(3,5,238,29);
+        Pick.SetBounds(3,5,215,29);
         State=new Label{Font=Face(8.7f),ForeColor=Muted,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true};
-        State.SetBounds(20,31,235,23);
-        Gain=new Fader($"{d} 音量",187){Location=new Point(238,14)};
+        State.SetBounds(20,31,197,23);
+        Gain=new Fader($"{d} 音量",207){Location=new Point(218,14)};
         Timing=new ActionButton {Font=Face(9,true),AccessibleName=$"{d} 延迟补偿"};
         Timing.SetBounds(435,12,109,36);
         Controls.AddRange([Pick,State,Gain,Timing]);

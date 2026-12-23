@@ -47,6 +47,14 @@ internal static class PeerCheck
             System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes,-4096);
             await io.WriteAsync(bytes,ct);
             Assert(await pcm.Task.WaitAsync(ct)==4096,"stereo PCM frame");
+            await Send(io,new{op="state",roomSync=1});
+            for(int i=0;i<5;i++){
+                var pulse=Wire.Parse((await Wire.Read(io,ct)).data);
+                Assert(pulse.Text("op")=="ping" && host.Online,"keepalive while UI handoff is pending "+i);
+                await Send(io,new{op="pong"});
+            }
+            Assert(host.Send(new{op="done"}) && Wire.Parse((await Wire.Read(io,ct)).data).Text("op")=="done",
+                "same transport survives a handoff longer than the old read deadline");
         }
         while(host.Online)await Task.Delay(40,ct);
         host.Dispose();

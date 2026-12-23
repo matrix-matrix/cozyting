@@ -773,4 +773,13 @@
     <string name="home_scope_loading">録音範囲を切り替えています…</string>
     <string name="home_scope_no_media">再生中のメディアはありません</string>
     <string name="home_scope_notify_hint">通知へのアクセスを許可して曲情報と再生操作を表示</string>
+    <string name="link_volume_master">全体音量</string>
+    <string name="link_volume_down">%1$s、音量を 1 下げる</string>
+    <string name="link_volume_up">%1$s、音量を 1 上げる</string>
+    <string name="link_room_trim">%1$s · 遅延補正</string>
+    <string name="link_trim_short">補正 %1$d ms</string>
+    <string name="link_trim_input">個別補正（ミリ秒）</string>
+    <string name="link_trim_reset">リセット</string>
+    <string name="link_trim_hint">グループの遅延は %1$d ms です。この部屋の音が早い場合は値を増やし、遅い場合は減らします。範囲は %2$d～%3$d ms です。</string>
+    <string name="link_trim_range">%1$d～%2$d ms で入力してください</string>
 </resources>

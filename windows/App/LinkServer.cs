@@ -90,6 +90,17 @@ internal sealed class LinkServer : IDisposable
         public void Dispose(){Tx.Writer.TryComplete();Tcp.Dispose();}
     }
     volatile Client? active;
+    internal event Action<string>? Diagnostic;
+    static readonly byte[] Heartbeat=JsonSerializer.SerializeToUtf8Bytes(new{op="ping"});
+    static async Task KeepAlive(Client client,CancellationToken token){
+        using var timer=new PeriodicTimer(TimeSpan.FromMilliseconds(1550));
+        try {
+            while(await timer.WaitForNextTickAsync(token)){
+                // Never block playback or fill the queue with redundant probes.
+                if(!client.Tx.Reader.TryPeek(out _))client.Tx.Writer.TryWrite(Heartbeat);
+            }
+        } catch(OperationCanceledException) when(token.IsCancellationRequested){}
+    }
     public bool Online=>active!=null;
     public bool Paired=>peer!=null;
     public string Address=>address;
@@ -219,9 +230,14 @@ internal sealed class LinkServer : IDisposable
             life.CancelAfter(Timeout.Infinite);
             lock(gate){if(ct.IsCancellationRequested)return; active=client;}
             error="";Connection?.Invoke(true);
+            bool supportsPing=false;
+            Task heartbeat=Task.CompletedTask;
             var writer=Task.Run(async()=>{
                 try{await foreach(var data in client.Tx.Reader.ReadAllAsync(life.Token))await Wire.Write(io,data,life.Token);}
-                catch{client.Dispose();}
+                catch(Exception ex){
+                    if(!life.IsCancellationRequested)Diagnostic?.Invoke("tx="+ex.GetType().Name);
+                    client.Dispose();
+                }
             });
             try{
                 var clock=Environment.TickCount64;int count=0,bytes=0;
@@ -229,12 +245,22 @@ internal sealed class LinkServer : IDisposable
                     var frame=await Wire.Read(io,life.Token);
                     if(Environment.TickCount64-clock>1000){clock=Environment.TickCount64;count=bytes=0;}
                     bytes+=frame.data.Length;
-                    if(++count>300 || bytes>900000)break;
+                    if(++count>300 || bytes>900000){Diagnostic?.Invoke("frame-limit");break;}
                     if(frame.audio)Pcm?.Invoke(frame.data);
-                    else Message?.Invoke(Wire.Parse(frame.data));
+                    else {
+                        var message=Wire.Parse(frame.data);
+                        if(message.Text("op")=="pong")continue;
+                        if(!supportsPing && message.Text("op")=="state" && message.Number("roomSync")==1){
+                            supportsPing=true;
+                            heartbeat=KeepAlive(client,life.Token);
+                        }
+                        Message?.Invoke(message);
+                    }
                 }
-            }finally{life.Cancel();client.Dispose();await writer;}
-        }catch(Exception){if(!ct.IsCancellationRequested && !Paired && attempts>0 && attempts<5)error="请核对配对码后重试";}
+            }finally{life.Cancel();client.Dispose();await writer;await heartbeat;}
+        }catch(Exception ex){
+            if(!ct.IsCancellationRequested && active==client)Diagnostic?.Invoke("rx="+ex.GetType().Name);
+            if(!ct.IsCancellationRequested && !Paired && attempts>0 && attempts<5)error="请核对配对码后重试";}
         finally{
             if(Interlocked.CompareExchange(ref active,null,client)==client)Connection?.Invoke(false);
         }
@@ -244,7 +270,7 @@ internal sealed class LinkServer : IDisposable
         var client=active;
         if(client==null)return false;
         if(client.Tx.Writer.TryWrite(JsonSerializer.SerializeToUtf8Bytes(msg)))return true;
-        client.Dispose(); return false;
+        Diagnostic?.Invoke("control-queue-full");client.Dispose(); return false;
     }
     public void Dispose(){Stop();if(identity.IsValueCreated)identity.Value.Dispose();}
 }

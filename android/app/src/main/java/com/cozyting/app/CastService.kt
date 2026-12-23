@@ -29,7 +29,7 @@ import com.cozyting.app.capture.SmartMuteProbe
 import com.cozyting.app.cast.CastVolumeSession
 import com.cozyting.app.cast.VolumeKeyCastSession
 import com.cozyting.app.cast.VolumeKeyServiceControl
-import com.cozyting.app.cast.CastLevels
+import com.cozyting.app.cast.RoomBalance
 import com.cozyting.app.capture.CaptureTargetResolver
 import com.cozyting.app.capture.CaptureTargetResult
 import com.cozyting.app.capture.MediaProjectionBackend
@@ -139,6 +139,9 @@ class CastService : Service() {
         @Volatile var remoteVolumeRevision = 0L
             private set
         internal fun levelsChanged() { remoteVolumeRevision++ }
+        @Volatile private var volumePendingUntil=0L
+        internal fun localVolumePending()=android.os.SystemClock.elapsedRealtime()<volumePendingUntil
+        internal fun markVolumePending(){ volumePendingUntil=android.os.SystemClock.elapsedRealtime()+1600 }
         @Volatile var lastFailMessage: String = ""
         private val hotSwitchFeedback = AtomicReference("")
         /** 最近一次捕获 PCM 探针摘要（验收变体用于 A/B 量化；静音时不可证明过滤） */
@@ -426,11 +429,19 @@ class CastService : Service() {
                 val confirmed = intent.getBooleanExtra(EXTRA_VOLUME_CONFIRMED, false)
                 val ip = intent.getStringExtra(EXTRA_IP).orEmpty().trim()
                 if (h != 0L && running.get()) {
-                    VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
-                    val res = NativeBridge.queueSetVolumeChecked(h, ip, v, confirmed)
-                    val applied = runCatching { JSONObject(res).optInt("volume",-1) }.getOrDefault(-1)
-                    if (applied in 0..100) remoteVolume?.localChange(ip,applied)
-                    event("协调音量(${ip.ifEmpty { "全组" }}, $v, confirmed=$confirmed): $res")
+                    val targets=if(ip.isNotEmpty()) mapOf(ip to v) else {
+                        val payload=runCatching { JSONObject(intent.getStringExtra(EXTRA_SPEAKER_VOLUMES).orEmpty()) }.getOrNull()
+                        val saved=settingsStore.loadSpeakerVolumes()
+                        val current=settingsStore.loadMasterVolume(v)
+                        val rooms=activeReceiverIps().associateWith{saved[it]?:current}
+                        val fallback=RoomBalance.plan(current,rooms,v,settingsStore.roomBalance)
+                        rooms.mapValues { (id,_) ->
+                            payload?.optInt(id,-1)?.takeIf { it in 0..100 } ?: fallback.levels.getValue(id)
+                        }
+                    }
+                    val applied=applyDirectLevels(h,targets,confirmed)
+                    if (ip.isEmpty()) remoteVolume?.localChange("",v,applied)
+                    else applied[ip]?.let { remoteVolume?.localChange(ip,it) }
                     QuickSettingsTileCompat.requestListeningState(this)
                 }
                 return START_NOT_STICKY
@@ -728,6 +739,8 @@ class CastService : Service() {
             NativeBridge.setAuthMode(authReq)
             VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
             initialIps.forEach{NativeBridge.adjustRoom(sessionHandle,it,DeskLink.roomTrim(this,it))}
+            val initialLevel=if(premute>=0 && initialIps.size>1)
+                initialIps.minOfOrNull { speakerVolumesMap[it]?:premute }?:premute else premute
             val st = if(mixRequested){
                 if (!DeskLink.canMix) {
                     stopCast(CastStopDiagnostics.TRIGGER_CONNECT_FAILED);stopSelf();return@bg
@@ -739,8 +752,8 @@ class CastService : Service() {
                 sessionHandle,
                 ips,
                 delay,
-                premute,
-                premute,
+                initialLevel,
+                initialLevel,
                 ref,
                 Build.MODEL ?: "Android",
                 volumeConfirmed,
@@ -752,8 +765,9 @@ class CastService : Service() {
             if (st.contains("\"error\"") && !st.contains("\"receivers\"")) {
                 stopCast(CastStopDiagnostics.TRIGGER_CONNECT_FAILED); stopSelf(); return@bg
             }
+            if(!mixRequested) markVolumePending()
             if(!mixRequested) speakerVolumesMap.forEach { (ip, vol) ->
-                if (vol != premute) {
+                if (vol != initialLevel) {
                     NativeBridge.queueSetVolumeChecked(sessionHandle, ip, vol, volumeConfirmed)
                 }
             }
@@ -824,32 +838,70 @@ class CastService : Service() {
     private var statsTick = 0
     @Volatile private var yieldRequested:Boolean?=null
 
+    private fun applyDirectLevels(h:Long, targets:Map<String,Int>, confirmed:Boolean):Map<String,Int> {
+        val ids=activeReceiverIps()
+        val saved=settingsStore.loadSpeakerVolumes()
+        val accepted=linkedMapOf<String,Int>()
+        VolumeSafetyGuard.syncToNative(settingsStore.volumeGuardPolicy())
+        markVolumePending()
+        for((id,level) in targets){
+            if(id !in ids) continue
+            val reply=runCatching { JSONObject(NativeBridge.queueSetVolumeChecked(h,id,level,confirmed)) }.getOrNull()
+            val actual=reply?.optInt("volume",-1)?:-1
+            if(reply?.optBoolean("queued")==true && actual in 0..100) accepted[id]=actual
+        }
+        if(accepted.any { saved[it.key]!=it.value }){
+            settingsStore.saveSpeakerVolumes(saved+accepted)
+            levelsChanged()
+        }
+        return accepted
+    }
+
+    private fun acceptDeviceLevels(stats:JSONObject) {
+        if(DeskLink.relay || DeskLink.recovering || localVolumePending())return
+        val receivers=stats.optJSONArray("receivers")?:return
+        val ids=activeReceiverIps()
+        val saved=settingsStore.loadSpeakerVolumes()
+        val changed=mutableMapOf<String,Int>()
+        for(i in 0 until receivers.length()){
+            val room=receivers.optJSONObject(i)?:continue
+            val ip=room.optString("ip")
+            val v=room.optInt("volume_now",-1)
+            if(ip in ids && room.optString("phase")=="streaming" && v in 0..100 && saved[ip]!=v)changed[ip]=v
+        }
+        if(changed.isNotEmpty()){
+            settingsStore.saveSpeakerVolumes(saved+changed)
+            settingsStore.roomBalance=null
+            levelsChanged()
+        }
+    }
+
     private fun updateRemoteVolume(h: Long, stats: JSONObject) {
         if (!running.get() || handle != h || source != "app" || BuildConfig.IS_ACCEPTANCE) return
         runCatching {
+            acceptDeviceLevels(stats)
             val volume = remoteVolume ?: CastVolumeSession(this, enabledForCast = {
                 running.get() && handle == h && !paused && settingsStore.remoteKeys
             }) { current,wanted,levels ->
                 if (!running.get() || handle != h || paused || !settingsStore.remoteKeys ||
                     levels.isEmpty()) return@CastVolumeSession null
                 val policy=settingsStore.volumeGuardPolicy()
-                val target=CastLevels.safe(current,levels.values,wanted,policy)
-                if (target==current) return@CastVolumeSession current
-                VolumeSafetyGuard.syncToNative(policy)
-                if(DeskLink.relay) {
-                    if(!DeskLink.roomVolume("",target))return@CastVolumeSession null
-                    return@CastVolumeSession target
-                }
-                val reply=runCatching {
-                    JSONObject(NativeBridge.queueSetVolumeChecked(h,"",target,false))
-                }.getOrNull() ?: return@CastVolumeSession null
-                val applied=reply.optInt("volume",-1)
-                if (!reply.optBoolean("queued") || applied !in 0..100) return@CastVolumeSession null
-                settingsStore.saveMasterVolume(applied)
-                settingsStore.saveSpeakerVolumes(settingsStore.loadSpeakerVolumes() + levels.mapValues { applied })
+                val origin=if(DeskLink.relay && !DeskLink.waitingVolume) DeskLink.desktopBalance()
+                    else settingsStore.roomBalance
+                val limit=if(policy.enabled && current>policy.normalizedSafeLimit) minOf(wanted,current) else wanted
+                val plan=RoomBalance.safe(current,levels,limit,policy,origin)
+                if (plan.volume==current) return@CastVolumeSession current
+                val applied=if(DeskLink.relay) {
+                    if(!DeskLink.roomVolume("",plan.volume))return@CastVolumeSession null
+                    plan.levels
+                }else applyDirectLevels(h,plan.levels,false)
+                if(applied.isEmpty())return@CastVolumeSession null
+                settingsStore.saveMasterVolume(plan.volume)
+                settingsStore.roomBalance=plan.origin
+                if(DeskLink.relay)settingsStore.saveSpeakerVolumes(settingsStore.loadSpeakerVolumes()+applied)
                 remoteVolumeRevision++
-                AppLog.i(TAG,"REMOTE_VOLUME before=$current target=$wanted applied=$applied")
-                applied
+                AppLog.i(TAG,"REMOTE_VOLUME before=$current target=$wanted applied=${plan.volume}")
+                plan.volume
             }.also { remoteVolume=it }
             volume.sync(stats,settingsStore.remoteKeys && !paused,settingsStore.loadMasterVolume(30))
             if (volume.acceptsKeys() &&
@@ -944,6 +996,9 @@ class CastService : Service() {
                 if(selected.isEmpty())return
                 val ids=selected.map{it.optString("id")}
                 if(activeInitialIps!=ids){activeInitialIps=ids;setActiveReceiverIps(ids)}
+                if(DeskLink.waitingVolume)return
+                val origin=DeskLink.desktopBalance()
+                if(settingsStore.roomBalance!=origin)settingsStore.roomBalance=origin
                 val master=state.optInt("master",35).coerceIn(0,100)
                 val volumes=settingsStore.loadSpeakerVolumes()
                 val changes=selected.associate { it.optString("id") to it.optInt("volume",master).coerceIn(0,100) }
@@ -969,9 +1024,12 @@ class CastService : Service() {
                 if(fresh==0L)return
                 val ids=activeReceiverIps()
                 if(ids.isEmpty()){NativeBridge.stop(fresh);return}
+                val transferDelay=settingsStore.delayMs.takeIf { it in 50..3000 } ?: autoDelayMs(this)
                 activeInitialIps=ids.toList()
                 remoteVolume?.release()
                 remoteVolume=null
+                DeskLink.clearAudio()
+                DeskLink.mixSession=""
                 DeskLink.relay=true
                 DeskLink.suspended=false
                 handle=fresh
@@ -980,7 +1038,7 @@ class CastService : Service() {
                     NativeBridge.stop(old)
                     if(handle==fresh && running.get() && DeskLink.relay){
                         if(DeskLink.canMix) {
-                            DeskLink.sendJoin()
+                            DeskLink.sendJoin(transferDelay)
                             scheduleJoinTimeout(fresh)
                         }else main.post{if(handle==fresh)endRelay()}
                     }
@@ -1015,7 +1073,14 @@ class CastService : Service() {
         val h=handle
         val ids=activeInitialIps
         if(ids.isEmpty()){stopCast();stopSelf();return}
-        val delay=settingsStore.delayMs.let { if (it > 0) it else autoDelayMs(this) }
+        val delay=DeskLink.state.optInt("delay").takeIf { it in 50..3000 }
+            ?: settingsStore.delayMs.takeIf{it>0} ?: autoDelayMs(this)
+        settingsStore.delayMs=delay
+        val policy=settingsStore.volumeGuardPolicy()
+        val saved=settingsStore.loadSpeakerVolumes()
+        val master=settingsStore.loadMasterVolume(35)
+        val levels=ids.associateWith { VolumeSafetyGuard.clampForColdStartRestore(policy,saved[it]?:master) }
+        val initial=levels.values.minOrNull()?:0
         DeskLink.recovering=true
         DeskLink.mixSession=""
         DeskLink.relay=false
@@ -1027,7 +1092,8 @@ class CastService : Service() {
         bg("desktop-to-phone"){
             val result=runCatching{
                 ids.forEach{NativeBridge.adjustRoom(h,it,DeskLink.roomTrim(this,it))}
-                NativeBridge.connectWithVolumeConfirm(h,ids.joinToString(","),delay,-1,-1,
+                VolumeSafetyGuard.syncToNative(policy)
+                NativeBridge.connectWithVolumeConfirm(h,ids.joinToString(","),delay,initial,initial,
                     if(ids.size>1)"multi_room" else "single_room",Build.MODEL?:"Android",false)
             }
             main.post{
@@ -1040,6 +1106,7 @@ class CastService : Service() {
                     stopSelf()
                 }else{
                     lastStats=data
+                    applyDirectLevels(h,levels,false)
                     if(paused)bg("pause-return"){NativeBridge.pause(h)}
                     updateNotification(force=true)
                     QuickSettingsTileCompat.requestListeningState(this)

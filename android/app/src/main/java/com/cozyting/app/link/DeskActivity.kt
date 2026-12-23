@@ -10,7 +10,6 @@ import android.widget.*
 import com.cozyting.app.*
 import com.cozyting.app.ui.*
 import com.cozyting.app.compat.WindowInsetsApplyCompat
-import org.json.JSONObject
 
 class DeskActivity:Activity() {
     private val main=Handler(Looper.getMainLooper())
@@ -34,11 +33,11 @@ class DeskActivity:Activity() {
             val state=DeskLink.state
             val sig=listOf(DeskLink.online,DeskLink.host,DeskLink.status,DeskLink.invitation,DeskLink.relay,
                 DeskLink.suspended,DeskLink.recovering,CastService.running.get(),DeskLink.paired(this@DeskActivity),
-                state.optString("rooms"),state.optInt("master"),state.optInt("delay"),state.optBoolean("accept"),
+                state.optBoolean("accept"),
                 state.optBoolean("control"),state.optBoolean("active"),state.optBoolean("duck"),state.optBoolean("limit"),
                 state.optBoolean("hasPc"),state.optBoolean("hasPhone"),state.optInt("mode"),state.optInt("pc"),
                 state.optBoolean("busy"),state.optBoolean("receiving"),state.optBoolean("ready"),state.optInt("mobile"),state.optInt("dpc"),state.optInt("dmobile"),state.optInt("idle"),DeskLink.service!=null).joinToString("/")
-            if(sig!=signature && !editing && SystemClock.elapsedRealtime()-lastEdit>600){
+            if(sig!=signature && !editing && SystemClock.elapsedRealtime()-lastEdit>200){
                 signature=sig;render()
             }
             main.postDelayed(this,600)
@@ -101,7 +100,15 @@ class DeskActivity:Activity() {
                 }
             })
         }
-        p.addView(seek,LinearLayout.LayoutParams(-1,dp(38)))
+        if (unit=="%" && minVal==0 && maxVal==100) {
+            val controls=row(p)
+            controls.layoutParams=LinearLayout.LayoutParams(-1,-2)
+            UiComponents.addVolumeSteps(controls,seek,palette,label){
+                seek.progress=it
+                lastEdit=SystemClock.elapsedRealtime()
+                act(it);signature=""
+            }
+        } else p.addView(seek,LinearLayout.LayoutParams(-1,dp(38)))
     }
     private fun command(op:String,vararg fields:Pair<String,Any?>){
         if(!DeskLink.send(packet(op,*fields))) Toast.makeText(this,"电脑未连接",Toast.LENGTH_SHORT).show()
@@ -111,18 +118,6 @@ class DeskActivity:Activity() {
         DeskLink.state.optBoolean("receiving")
     )
 
-    private fun trimDialog(room:JSONObject,delay:Int){
-        val v=EditText(this).apply{
-            inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
-            setText(room.optInt("trim").toString());selectAll()
-        }
-        AlertDialog.Builder(this).setTitle("单台延迟补偿 · 毫秒").setMessage("先响就增加，后响就减少。输入 0 可归零。")
-            .setView(v).setNegativeButton("取消",null).setPositiveButton("应用"){_,_->
-                v.text.toString().toIntOrNull()?.let{
-                    command("trim","id" to room.optString("id"),"v" to it.coerceIn(50-delay,5000-delay))
-                }
-            }.show()
-    }
     private fun render(){
         val pos=scroll.scrollY
         root.removeAllViews()
@@ -196,21 +191,6 @@ class DeskActivity:Activity() {
                         command("mix","k" to "mode","v" to which)
                     }.show()
                 }
-                val rooms=card("电脑输出设备")
-                val delay=s.optInt("delay",400)
-                slider(rooms,"总音量",s.optInt("master")){command("volume","id" to "","v" to it)}
-                slider(rooms,"全组缓冲",delay,50,3000," ms"){command("delay","v" to it)}
-                for(d in s.rooms()){
-                    val id=d.optString("id")
-                    toggle(rooms,d.optString("name")+" · "+(if(d.optString("phase")=="streaming")"播放中" else id),d.optBoolean("on")){
-                        command("room","id" to id,"on" to it)
-                    }
-                    if(d.optBoolean("on")){
-                        slider(rooms,"设备音量",d.optInt("volume")){command("volume","id" to id,"v" to it)}
-                        button(rooms,"延迟补偿    "+d.optInt("trim")+" ms"){trimDialog(d,delay)}
-                    }
-                }
-                button(rooms,"重新搜索音箱"){command("discover")}
             }
             if (DeskLink.online && !DeskLink.canControl) label(current,getString(R.string.route_no_control),13f)
             val privacy=card("授权与连接")
@@ -219,13 +199,7 @@ class DeskActivity:Activity() {
                 prefs.edit().putBoolean("control",it).apply()
             }
             label(privacy,getString(R.string.link_control_scope),12f)
-            if(DeskLink.online){
-                toggle(privacy,"遥控电脑时使用手机音量键",prefs.getBoolean("keys",false)){
-                    prefs.edit().putBoolean("keys",it).apply()
-                    if(it)DeskLink.service?.armRemoteKeys()
-                }
-                label(privacy,"仅遥控时不打开录音或无线调试。启用时如电脑正在播放且你允许按需开启辅助，将临时使用音量键辅助。",12f)
-            }
+            label(privacy,"仅电脑投送时，手机侧键调手机本地音量。各房间音量可在手机页面上调整。",12f)
             if(DeskLink.service!=null)button(privacy,"断开协同"){DeskLink.service?.disconnect(false);signature=""}
             button(privacy,"解除配对"){
                 AlertDialog.Builder(this).setTitle("解除此电脑的配对？").setNegativeButton("取消",null).setPositiveButton("解除"){_,_->

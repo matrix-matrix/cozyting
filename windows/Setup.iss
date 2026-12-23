@@ -1,5 +1,5 @@
 #define MyApp "CozyTing"
-#define MyVersion "0.7.12"
+#define MyVersion "0.7.13"
 #define Build "..\.local\published"
 [Setup]
 AppId=CozyTing.Windows

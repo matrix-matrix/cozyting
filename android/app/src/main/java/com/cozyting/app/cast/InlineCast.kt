@@ -56,6 +56,10 @@ internal object InlineCast {
     }
 
     fun destination(known: List<CastRouteSelection.Device>, saved: List<String>, controls: RouteControls): Set<String> {
+        if (controls.linked) DeskLink.sharedRooms?.let { requested ->
+            if (requested.isEmpty()) return emptySet()
+            return destination(known, saved, requested.toList())
+        }
         val pcRooms = if (controls.linked) DeskLink.state.rooms().filter { it.optBoolean("on") }
             .map { it.optString("id") }.filter { it.isNotBlank() } else emptyList()
         return destination(known, saved, pcRooms)
