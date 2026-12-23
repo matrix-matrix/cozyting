@@ -1,15 +1,15 @@
-# 构建与校验 · v0.7.13
+# 构建与校验 · v0.7.14
 
-[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.13) · [修改范围](changes.md)
+[项目主页](../../README.md) · [发布文件](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.14) · [修改范围](changes.md)
 
-本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.13`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
+本次发布提供 Windows x64 安装程序、Android ARM64 APK、两个平台的源码包、更新清单和 SHA-256 校验值。也可在仓库检出 `v0.7.14`。平台源码包只保留各自的构建材料，共用的 Rust 核心随两包提供。完整代码及上游记录请查看 Git 标签。
 
 ## 安装前校验
 
-在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/SHA256SUMS.txt) 的同名文件逐字比较。
+在下载目录打开 PowerShell，分别执行下列命令，将输出与 [SHA256SUMS.txt](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.14/SHA256SUMS.txt) 的同名文件逐字比较。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.13-x64-Setup.exe
+Get-FileHash -Algorithm SHA256 .\CozyTing-Windows-0.7.14-x64-Setup.exe
 Get-FileHash -Algorithm SHA256 .\CozyTing-Link-Android-0.7.13-arm64-v8a.apk
 ```
 
@@ -63,11 +63,11 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 
 ## 分平台维护更新清单
 
-发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次 Windows 为 0.7.13，Android 为 0.7.13。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
+发布 Windows 版本时，使用 [Windows 构建说明](../../windows/BUILD.md)中的脚本更新 JSON 顶层的 windows 记录。Android 保留 channels.stable 及其独立的版本和下载地址。本次 Windows 为 0.7.14，Android 为 0.7.13。若只更新 Android，保留上一版已签名的 windows 对象。不要将总发布标签直接写到两个平台。
 
 ## 版本核对
 
-本次重新构建 Android、Windows 及两端的 Rust 音频核心。
+本次重新构建 Windows 客户端和 Windows 使用的 Rust 音频核心。Android 安装包及源码包沿用 v0.7.13，逐文件核对 SHA-256。下表的 Android 测试结果来自该版本。
 
 | 项目 | 结果 |
 | --- | --- |
@@ -76,10 +76,12 @@ APK 位于 `app/build/outputs/apk/standard/release`。没有配置发布签名�
 | 安装器端点识别与恢复 | 26 项通过，覆盖检测、归属、改名、隐藏、取消、恢复及网络重试 |
 | 混音、播放去向和发现 | 101 项通过，覆盖播放去向、接管判断、断线重入、缓冲变化与音源混合 |
 | 配对与传输 | 14 项通过 |
-| 界面 | 21 项通过，包括条件显示、独立设置、托盘选择、遥控三键、双栏与窄屏 |
+| 界面 | 27 项通过，包括音源名称和播放去向、长名称、卡片间距、多设备滚动、托盘、独立设置与窄屏 |
 | 两个模拟接收端与系统音量 | 47 项通过，覆盖接管、分音量、静音、保护阈值、恢复和重连 |
 | Android 标准调试版单元测试 | 357 项通过，无失败或跳过 |
 | Android Lint | 0 个错误，85 条警告，包含本地化和证书校验等提示 |
+
+**0.7.14 Windows 实测**　在单 App 模式下用手机向两台家庭屏直投番茄小说，覆盖安装后配对和房间选择保留。Windows 显示「单APP模式 · 番茄小说 · 手机直投」，恢复双端投送后显示「单APP模式 · 番茄小说 · 混音中」。全组缓冲保留在 250 毫秒。列表另用 2、4、5、12 台模拟设备验证，5 台起出现纵向滚动条，能滚动至最后一台并返回第一台，总音量保持固定。
 
 **0.7.13 双房间实测**　使用两台小米智能家庭屏 10。检查专用网络中两个地址的 TCP、UDP 规则，手机独立直投两台，电脑与手机分别调整所选房间，随后切回双端投送。检查实际传输计数、手机输入、设备回应和分房间音量。实机小幅调节与连续反向操作，低音量合并和边界值另用自动化测试覆盖。250 毫秒档输入目标为 64 毫秒。设备升级和网络中断仍会影响收听。仅手机投送时，用电脑左侧将全组缓冲从 250 改到 260 再恢复 250 毫秒，手机日志确认生效。给其中一台增加 10 毫秒补偿后，两台发送端延迟估算相差 10 毫秒，归零后相同。直投切回双端时保持原协同连接。连接保活、首条混音确认丢失及受限重试另有模拟测试。未测量实际扬声器出声时间。
 

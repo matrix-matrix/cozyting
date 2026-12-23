@@ -8,9 +8,9 @@
 
 | 平台 | 安装文件 | 运行条件 |
 | --- | --- | --- |
-| Windows | [下载 0.7.13 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/CozyTing-Windows-0.7.13-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
-| Android | [下载 0.7.13 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/CozyTing-Link-Android-0.7.13-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
-| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/CozyTing-Windows-0.7.13-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/CozyTing-Android-0.7.13-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.13) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/SHA256SUMS.txt) |
+| Windows | [下载 0.7.14 x64 安装程序](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.14/CozyTing-Windows-0.7.14-x64-Setup.exe) | Windows 10 2004 及以上或 Windows 11，安装 [.NET 8 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/8.0) |
+| Android | [下载 0.7.13 APK](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.14/CozyTing-Link-Android-0.7.13-arm64-v8a.apk) | Android 10 及以上，64 位 ARM 手机。单 App 隔离推荐 Android 13 及以上 |
+| 开发者 | [Windows 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.14/CozyTing-Windows-0.7.14-source.zip) · [Android 源码](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.14/CozyTing-Android-0.7.13-source.zip) | [完整源码](https://github.com/matrix-matrix/cozyting/tree/v0.7.14) · [SHA-256 校验值](https://github.com/matrix-matrix/cozyting/releases/download/v0.7.14/SHA256SUMS.txt) |
 
 Windows 安装程序未经商业代码签名，请先核对文件哈希。使用虚拟声卡时，驱动由 [VB-Audio](https://vb-audio.com/Cable/) 独立提供。使用系统回环时无需安装驱动。
 
@@ -105,7 +105,11 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 - 开启双向遥控后，点手机首页「输出设备」旁的刷新键，手机和电脑会分别搜索同一网络里的音箱。电脑没有连接时，仍可单独刷新手机。
 - 投送时，点手机首页右上角的延迟档位，或调整 Windows 左下角的档位和毫秒数。两端控制当前正在投送的那一组。仅手机投送与双端混音直接交接时会沿用当前缓冲。
 - 只调一个房间时，点手机首页已选音箱右侧的「补偿」，或点电脑左侧对应房间的「延迟」。先响的房间增加补偿，后响的房间减少补偿。手机支持手动输入、每次增减 10 毫秒和归零。上方数字是延迟估算，补偿值是加在全组缓冲上的微调量。
-- 协同页保留播放器控制、混音和连接设置。Windows 仅在手机使用单 App 模式投送且有常用音源时显示「手机常用音源」。全局媒体下无需指定应用。
+- 协同页保留播放器控制、混音和连接设置。Windows「遥控手机」显示当前的采集模式、应用名称和播放去向。例如「单APP模式 · 番茄小说 · 混音中」。切到仅手机投送时，末尾显示「手机直投」。
+- 手机使用单 App 模式且有常用音源时，可以在「选择投送音源App」下拉框里切换应用。全局媒体模式下隐藏此选项。
+- Windows「输出设备」列表能完整显示 4 台。第 5 台起可用滚轮或右侧滚动条查看其他房间，列表外的总音量保持固定。
+
+![Windows 遥控手机和选择投送音源App](docs/link/windows-source.png)
 
 ## 一起播放
 

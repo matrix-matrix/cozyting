@@ -44,6 +44,7 @@ internal sealed class LinkPanel: Panel
     readonly NumericUpDown pcDelay,mobileDelay;
     readonly Fader pc,mobile;
     readonly ActionButton[] transport;
+    const string SourcePrompt="选择投送音源App";
     readonly Label sourceTitle;
     bool binding,working;
     JsonObject? phone;
@@ -78,40 +79,44 @@ internal sealed class LinkPanel: Panel
         TextAt(this,"在「输出设备」选房间、调音量和延迟",23,39,470,22,false,9).ForeColor=Muted;
         summary=TextAt(this,"",239,12,344,32,true,10);
         summary.TextAlign=ContentAlignment.MiddleRight;
-        var a=Add(this,new Card(),22,554,564,184);
-        address=Add(a,new ComboBox{Text=link.Address,AccessibleName="自动发现的手机或手动输入 IP",Font=Face(9.6f),DropDownStyle=ComboBoxStyle.DropDown,DropDownWidth=340},16,13,234,30);
-        scan=ButtonAt(a,"搜索手机",257,9,94,async()=>await Search());
-        pair=ButtonAt(a,"开始配对",358,9,94,async()=>await Pair());
-        drop=ButtonAt(a,"解除配对",459,9,90,async()=>await Forget());
-        pairText=TextAt(a,"",13,44,537,29,true,10);
-        desc=TextAt(a,"",13,72,536,26,false,9);
-        control=Check(a,"允许手机遥控电脑",17,101,173,v=>{settings.Control=v;owner.LinkChanged();});
-        accept=Check(a,"允许接收手机声音",190,101,168,v=>{settings.Accept=v;owner.LinkChanged();});
-        TextAt(a,"空闲停投",358,101,73,29,false,9);
-        var idle=Ms(a,432,101,67,0,60,v=>{settings.IdleMinutes=v;owner.LinkChanged();});
-        idle.Increment=1;idle.Value=settings.IdleMinutes;idle.AccessibleName="空闲停投分钟数，零为关闭";
-        TextAt(a,"分钟",503,101,43,29,false,9);help.SetToolTip(idle,"两路均无声时释放音箱，0 表示不自动停止。");
-        help.SetToolTip(control,"允许已配对的手机启动和停止本机投送、切换到虚拟声卡、控制播放器和音量。");
-        foreach(Control item in a.Controls)item.Top+=40;
+        const int cardGap=12;
+        const int routesTop=74, routesHeight=112;
+        const int mixerTop=routesTop+routesHeight+cardGap, mixerHeight=182;
+        const int remoteTop=mixerTop+mixerHeight+cardGap, remoteHeight=128;
+        const int pairTop=remoteTop+remoteHeight+cardGap;
+        var a=Add(this,new Card(),22,pairTop,564,738-pairTop);
         TextAt(a,"连接与权限",14,7,220,36,true,11);
-        var routes=Add(this,new Card(),22,74,564,107);
-        TextAt(routes,"播放去向",15,3,103,32,true,11);
-        routeHint=TextAt(routes,"",121,5,429,29,false,9);
+        address=Add(a,new ComboBox{Text=link.Address,AccessibleName="自动发现的手机或手动输入 IP",Font=Face(9.6f),DropDownStyle=ComboBoxStyle.DropDown,DropDownWidth=340},16,55,234,30);
+        scan=ButtonAt(a,"搜索手机",257,51,94,async()=>await Search());
+        pair=ButtonAt(a,"开始配对",358,51,94,async()=>await Pair());
+        drop=ButtonAt(a,"解除配对",459,51,90,async()=>await Forget());
+        pairText=TextAt(a,"",13,92,537,29,true,10);
+        desc=TextAt(a,"",13,125,536,26,false,9);
+        control=Check(a,"允许手机遥控电脑",17,162,173,v=>{settings.Control=v;owner.LinkChanged();});
+        accept=Check(a,"允许接收手机声音",190,162,168,v=>{settings.Accept=v;owner.LinkChanged();});
+        TextAt(a,"空闲停投",358,162,73,29,false,9);
+        var idle=Ms(a,432,162,67,0,60,v=>{settings.IdleMinutes=v;owner.LinkChanged();});
+        idle.Increment=1;idle.Value=settings.IdleMinutes;idle.AccessibleName="空闲停投分钟数，零为关闭";
+        TextAt(a,"分钟",503,162,43,29,false,9);help.SetToolTip(idle,"两路均无声时释放音箱，0 表示不自动停止。");
+        help.SetToolTip(control,"允许已配对的手机启动和停止本机投送、切换到虚拟声卡、控制播放器和音量。");
+        var routes=Add(this,new Card(),22,routesTop,564,routesHeight);
+        TextAt(routes,"播放去向",15,5,103,32,true,11);
+        routeHint=TextAt(routes,"",121,7,429,29,false,9);
         for(int i=0;i<choices.Length;i++){
             var route=(OutputChoice)i;
             int x=15+135*i;
-            var tile=ButtonAt(routes,routeNames[i],x,36,129,async()=>{
+            var tile=ButtonAt(routes,routeNames[i],x,40,129,async()=>{
                 await owner.ChooseOutput(route);
                 if(!IsDisposed)RefreshState();
             });
             choices[i]=tile;
             tile.AccessibleName=routeNames[i]+" · "+routeDetails[i];
-            var note=TextAt(routes,routeDetails[i],x,70,129,28,false,8.5f);
+            var note=TextAt(routes,routeDetails[i],x,74,129,28,false,8.5f);
             note.TextAlign=ContentAlignment.MiddleCenter;
             note.Cursor=Cursors.Hand;
             note.Click+=(_,_)=>tile.PerformClick();
         }
-        var b=Add(this,new Card(),22,193,564,170);
+        var b=Add(this,new Card(),22,mixerTop,564,mixerHeight);
         TextAt(b,"音源混音",14,8,103,37,true,11);
         mode=Choice(b,121,13,161);
         mode.AccessibleName="投送冲突时";
@@ -122,35 +127,36 @@ internal sealed class LinkPanel: Panel
         TextAt(b,"电脑",15,51,50,31,true);
         pc=Add(b,new Fader("电脑音源音量",300),61,51,300,34);
         pc.Committed+=v=>{settings.Pc=v;owner.LinkChanged();};
-        TextAt(b,"手机",15,91,50,31,true);
-        mobile=Add(b,new Fader("手机音源音量",300),61,91,300,34);
+        TextAt(b,"手机",15,96,50,31,true);
+        mobile=Add(b,new Fader("手机音源音量",300),61,96,300,34);
         mobile.Committed+=v=>{settings.Phone=v;owner.LinkChanged();};
-        TextAt(b,"延迟",366,52,42,29);TextAt(b,"延迟",366,92,42,29);
+        TextAt(b,"延迟",366,52,42,29);TextAt(b,"延迟",366,97,42,29);
         pcDelay=Ms(b,413,53,87,0,1000,v=>{settings.PcDelay=v;owner.LinkChanged();});
-        mobileDelay=Ms(b,413,93,87,0,1000,v=>{settings.PhoneDelay=v;owner.LinkChanged();});
-        TextAt(b,"ms",505,52,40,29);TextAt(b,"ms",505,92,40,29);
-        duck=Check(b,"手机出声时自动压低电脑音量",17,131,293,v=>{settings.Duck=v;owner.LinkChanged();});
-        limit=Check(b,"混音限幅",341,131,204,v=>{settings.Limit=v;owner.LinkChanged();});
+        mobileDelay=Ms(b,413,98,87,0,1000,v=>{settings.PhoneDelay=v;owner.LinkChanged();});
+        TextAt(b,"ms",505,52,40,29);TextAt(b,"ms",505,97,40,29);
+        duck=Check(b,"手机出声时自动压低电脑音量",17,139,293,v=>{settings.Duck=v;owner.LinkChanged();});
+        limit=Check(b,"混音限幅",341,139,204,v=>{settings.Limit=v;owner.LinkChanged();});
         var gainMenu=new ContextMenuStrip();
         gainMenu.Items.Add("电脑音源静音",null,(_,_)=>{settings.Pc=0;owner.LinkChanged();});
         gainMenu.Items.Add("恢复电脑音源 100%",null,(_,_)=>{settings.Pc=100;owner.LinkChanged();});
         pc.ContextMenuStrip=gainMenu;
         help.SetToolTip(pc,"拖动调整电脑声音，右键静音或恢复。");
-        var c=Add(this,new Card(),22,375,564,167);
+        var c=Add(this,new Card(),22,remoteTop,564,remoteHeight);
         TextAt(c,"遥控手机",14,7,99,36,true,11);
-        remoteState=TextAt(c,"",15,48,534,32);
-        sourceTitle=TextAt(c,"手机常用音源",261,7,103,34);
-        sources=Choice(c,366,11,180);
-        sources.AccessibleName="手机常用音源";
+        remoteState=TextAt(c,"",15,43,534,28);
+        sourceTitle=TextAt(c,SourcePrompt,194,7,140,34);
+        sourceTitle.TextAlign=ContentAlignment.MiddleRight;
+        sources=Choice(c,344,11,202);
+        sources.AccessibleName=SourcePrompt;
         sources.DropDownWidth=260;
         sources.SelectionChangeCommitted+=(_,_)=>{
             if(sources.Enabled && phone.Yes("singleApp") && sources.SelectedItem is DeviceOption d)
                 link.Send(new{op="source",id=d.Id});
         };
         transport=[
-            ButtonAt(c,"上一曲",15,102,170,()=>SendMedia("prev")),
-            ButtonAt(c,"播放 / 暂停",195,102,170,()=>SendMedia("toggle")),
-            ButtonAt(c,"下一曲",375,102,170,()=>SendMedia("next"))
+            ButtonAt(c,"上一曲",15,80,170,()=>SendMedia("prev")),
+            ButtonAt(c,"播放 / 暂停",195,80,170,()=>SendMedia("toggle")),
+            ButtonAt(c,"下一曲",375,80,170,()=>SendMedia("next"))
         ];
         routes.TabIndex=0;b.TabIndex=1;c.TabIndex=2;a.TabIndex=3;
         a.AccessibleName="手机连接与权限";
@@ -171,7 +177,7 @@ internal sealed class LinkPanel: Panel
     record DeviceOption(string Id,string Name){public override string ToString()=>Name;}
     static List<JsonObject> Items(JsonObject? data,string key)=>data?[key] is JsonArray arr?arr.OfType<JsonObject>().Take(63).ToList():[];
     static void UpdateList(ComboBox box,List<JsonObject> items,ref string cache,string empty){
-        string ids=string.Join(",",items.Select(i=>i.Text("id")));
+        string ids=string.Join("\n",items.Select(i=>i.Text("id")+"\t"+i.Text("name")));
         if((box.Items.Count>0 && ids==cache)||box.DroppedDown)return;
         cache=ids;
         string? current=(box.SelectedItem as DeviceOption)?.Id;
@@ -199,6 +205,49 @@ internal sealed class LinkPanel: Panel
     }
     internal static bool OfferSources(JsonObject? state,bool casting) =>
         casting && state.Yes("singleApp") && Items(state,"sources").Any(x=>x.Text("id").Length>0);
+
+    // Keep the capture mode and route visible even for long Android labels.
+    string CastStatus(JsonObject? state,bool direct){
+        var route=direct?"手机直投":"混音中";
+        if(!state.Yes("singleApp"))return "全局媒体 · "+route;
+        var app=state.Text("source").Trim();
+        if(app.Length==0 && state.Text("sourceId").Length>0)
+            app=Items(state,"sources").FirstOrDefault(x=>x.Text("id")==state.Text("sourceId")).Text("name").Trim();
+        if(app.Length==0)app="未知应用";
+        app=app.ReplaceLineEndings(" ").Replace('\t',' ');
+        string Line(string name)=>$"单APP模式 · {name} · {route}";
+        bool Fits(string text)=>TextRenderer.MeasureText(text,remoteState.Font,Size.Empty,
+            TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix).Width<=remoteState.ClientSize.Width;
+        var full=Line(app);
+        if(Fits(full))return full;
+        var offsets=System.Globalization.StringInfo.ParseCombiningCharacters(app);
+        int lo=0,hi=offsets.Length;
+        while(hi-lo>1){
+            int mid=(lo+hi)/2;
+            if(Fits(Line(app[..offsets[mid]]+"…")))lo=mid;else hi=mid;
+        }
+        return Line(app[..offsets[lo]]+"…");
+    }
+
+    internal void RenderRemote(JsonObject? state,bool online){
+        bool granted=online && state.Yes("control");
+        bool direct=granted && state.Yes("direct");
+        bool cast=direct || (granted && state.Yes("relay"));
+        remoteState.Text=!online ? "请先连接手机"
+            : !granted ? "请在手机上授权电脑控制"
+            : !cast ? "已连接，可控制手机播放器"
+            : state.Yes("paused") || state.Yes("suspended") ? "传输已暂停，可在手机通知控制卡恢复"
+            : CastStatus(state,direct);
+        var offer=OfferSources(state,cast);
+        sourceTitle.Visible=sources.Visible=sources.Enabled=offer;
+        foreach(var key in transport)key.Enabled=granted;
+        var apps=offer?Items(state,"sources"):[];
+        UpdateList(sources,apps,ref lastSources,SourcePrompt);
+        if(offer && !sources.DroppedDown){
+            int index=apps.FindIndex(x=>x.Text("id")==state.Text("sourceId"));
+            if(index!=sources.SelectedIndex)sources.SelectedIndex=index;
+        }
+    }
 
     internal void RefreshState(){
         if(IsDisposed || Disposing)return;
@@ -236,20 +285,7 @@ internal sealed class LinkPanel: Panel
                 tile.Style(active?Blue:White,active?White:Blue,active?Blue:Edge);
                 tile.AccessibleDescription=active?"当前播放去向":routeDetails[i];
             }
-            bool granted=link.Online && phone.Yes("control"),direct=granted && phone.Yes("direct");
-            bool cast=direct || (granted && phone.Yes("relay"));
-            remoteState.Text=!link.Online?"请先连接手机":!granted?"请在手机上授权电脑控制":(cast?phone.Text("source")+"  ·  "+(direct?"手机直投":"混音中"):"已连接，可控制手机播放器");
-            if(cast && (phone.Yes("paused") || phone.Yes("suspended")))
-                remoteState.Text="传输已暂停，可在手机通知控制卡恢复";
-            var offer=OfferSources(phone,cast);
-            sourceTitle.Visible=sources.Visible=sources.Enabled=offer;
-            foreach(var key in transport)key.Enabled=granted;
-            var apps=offer?Items(phone,"sources"):[];
-            UpdateList(sources,apps,ref lastSources,"手机常用音源");
-            if(offer && !sources.DroppedDown){
-                int index=apps.FindIndex(x=>x.Text("id")==phone.Text("sourceId"));
-                if(index!=sources.SelectedIndex)sources.SelectedIndex=index;
-            }
+            RenderRemote(phone,link.Online);
         }finally{binding=false;}
     }
     async Task Search(){

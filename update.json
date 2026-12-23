@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-23T09:12:04Z",
+  "generated_at": "2026-12-23T09:49:47Z",
   "repo": "matrix-matrix/cozyting",
   "channels": {
     "stable": {
@@ -26,14 +26,14 @@
     }
   },
   "windows": {
-    "version": "0.7.13",
-    "tag": "v0.7.13",
+    "version": "0.7.14",
+    "tag": "v0.7.14",
     "arch": "x64",
-    "name": "CozyTing-Windows-0.7.13-x64-Setup.exe",
-    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.13/CozyTing-Windows-0.7.13-x64-Setup.exe",
-    "size_bytes": 3155452,
-    "sha256": "b22f5b4eddad379fa69241dc14b47baa4f7ba15571f224a753fd3ff6ec556b04",
-    "notes": "双向选房，按差值联动各房间音量。增加 ±1% 按钮，减少快速调音回弹，精简遥控区，主页可调当前投送端延迟。新音箱缺少专用网络规则时提示确认。改进协同保活和混音短包恢复，保持固定输入缓冲目标。",
-    "signature": "1OpbMie/LrynRrSJr8jFeDOg/Qw79ngKXfPDXosTyXxXFGn3Yb8pm4U3RkrpFEB8Xrii4P1qCHQU8l188fWdZw=="
+    "name": "CozyTing-Windows-0.7.14-x64-Setup.exe",
+    "download_url": "https://github.com/matrix-matrix/cozyting/releases/download/v0.7.14/CozyTing-Windows-0.7.14-x64-Setup.exe",
+    "size_bytes": 3155750,
+    "sha256": "8335b241a6baa49bbc7efdc4f19be8875820b166c6adb0d102fa7885dc82489a",
+    "notes": "遥控手机显示单APP模式、当前应用和播放去向。音源下拉框改为「选择投送音源App」。收紧遥控区间距，修复多台音箱时出现多余横向滚动条的问题。",
+    "signature": "jN8quwqCUICu1tOgmYSLWrFPSh5r1b9/xzXzt2NQghBa8AOwrvmYd9sW3xbAezSkqFe9uGjUZufRoBaS2+w1Bw=="
   }
 }

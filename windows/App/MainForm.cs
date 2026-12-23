@@ -289,14 +289,22 @@ internal sealed partial class MainForm : Form
     }
     void DisplayList()
     {
+        list.AutoScrollPosition=Point.Empty;
         list.SuspendLayout();
         foreach(var old in lines) old.Dispose();
         lines.Clear();
         var display=destinations.Concat(Selected).DistinctBy(d=>d.Id).ToList();
         float scale=DeviceDpi/96f;
+        // Reserve the native scrollbar before layout. If the rows are even a
+        // few pixels wider, WinForms adds an unnecessary horizontal bar too.
+        int rowWidth=list.Width-SystemInformation.GetVerticalScrollBarWidthForDpi(DeviceDpi)-1;
         foreach(var d in display) {
             var line=new SpeakerLine(d,Chosen(d));
             if(scale!=1) line.Scale(new SizeF(scale,scale));
+            if(line.Width>rowWidth){
+                line.Width=rowWidth;
+                line.Timing.Width=Math.Min(line.Timing.Width,rowWidth-line.Timing.Left-1);
+            }
             line.Location=new Point(0,(int)Math.Round(lines.Count*65*scale));
             line.Pick.CheckedChanged+=(_,_)=>ChangeSelection(line);
             line.Gain.Committed+=v=>ChangeVolume(d.Id,v);

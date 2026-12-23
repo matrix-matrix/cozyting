@@ -1,4 +1,4 @@
-# CozyTing Windows 0.7.13
+# CozyTing Windows 0.7.14
 
 本地构建基于 JasirVoriya/cozyting 的 a0e3357。Windows 客户端和安装脚本位于 windows 目录。单台设备的延迟补偿需要本地配套的 Rust C ABI 扩展和对应的动态库。主程序与安装程序共用 windows/Cozy.ico，由 Android Link 浅蓝色自适应图标渲染为多种尺寸后打包。上游代码和本地修改沿用 AGPL-3.0-only。NAudio 的许可见 NAudio-LICENSE.txt。
 
@@ -50,10 +50,10 @@ Windows 源码包内含可直接编译的 Cozy.ico。若在完整仓库中修改
 
 新 Windows 安装包编译完成后，先用 PowerShell 7.5 及以上执行签名脚本。发布专用的 P-256 密钥由签名用户在本机用 Windows DPAPI 保护。签名覆盖目标仓库、标签、平台、版本、文件名、下载地址、字节数、哈希和更新说明。客户端只内置公钥，校验采用 ECDSA/SHA-256。此签名用于应用内更新清单，安装包没有商业 Authenticode 证书。发布密钥不随源码分发。
 
-    .\windows\New-WindowsUpdate.ps1 -Installer .\.local\setup\CozyTing-Windows-0.7.13-x64-Setup.exe -Manifest .\update.json -SigningKey $keyPath -Notes 'Windows 手动检查更新'
+    .\windows\New-WindowsUpdate.ps1 -Installer .\.local\setup\CozyTing-Windows-0.7.14-x64-Setup.exe -Manifest .\update.json -SigningKey $keyPath -Notes 'Windows 手动检查更新'
 
 发布时将相同的清单放到仓库根目录和 Release 附件，重新生成 SHA256SUMS.txt。发布新 Windows 二进制时必须使用更高的三段版本号。其他 Fork 需改为自己的仓库标识、公钥和签名密钥。
 
 ## 房间和传输诊断
 
---mix 覆盖两端选房顺序、未知地址拒绝、私有网络规则覆盖、短包恢复和固定缓冲。--peer 用配对测试连接模拟超过原读取期限的交接。--layout 检查音量加减键和边界。日志只输出计数与时间。captureMax 为手机上行采集最大间隔，txSkip 为手机发送队列跳过的包数，arrivalMax 和 mixMax 为最近统计窗口内最大收包与混音间隔，单位为毫秒。under 统计输入队列耗尽或不足一个可恢复块的次数，包括静音期间。连续调节音量时，uiWaitMax 和 applyMax 分别表示该轮指令在电脑界面队列中的最长等待时间和最长处理时间，单位为毫秒。日志无法测量音箱实际出声时间。
+--mix 覆盖两端选房顺序、未知地址拒绝、私有网络规则覆盖、短包恢复和固定缓冲。--peer 用配对测试连接模拟超过原读取期限的交接。--layout 检查音量加减键和边界、手机音源名称及去向、长名称截断、卡片间距和 2、4、5、12 台设备时的滚动范围。日志只输出计数与时间。captureMax 为手机上行采集最大间隔，txSkip 为手机发送队列跳过的包数，arrivalMax 和 mixMax 为最近统计窗口内最大收包与混音间隔，单位为毫秒。under 统计输入队列耗尽或不足一个可恢复块的次数，包括静音期间。连续调节音量时，uiWaitMax 和 applyMax 分别表示该轮指令在电脑界面队列中的最长等待时间和最长处理时间，单位为毫秒。日志无法测量音箱实际出声时间。
