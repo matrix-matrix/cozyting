@@ -102,7 +102,17 @@ Windows 安装程序未经商业代码签名，请先核对文件哈希。使用
 | 在另一个房间遥控 | 手机可控制电脑的播放器、输出设备和音箱组。电脑可控制手机播放器、手机音源和手机直投时的音箱音量。 |
 | 锁屏或阅读时调音量 | 用手机音量键调整当前音箱组。可选按需开启无线调试和音量键辅助，正常停投后恢复之前的开关状态。 |
 
-![手机声音和电脑全局声音在 Windows 混合，向客厅家庭屏和卧室智能音箱分发同一份立体声](docs/link/signal.svg)
+<p align="center">
+  <a href="https://matrix-matrix.github.io/cozyting-link/#demo">
+    <picture>
+      <source media="(max-width: 660px)" srcset="https://raw.githubusercontent.com/matrix-matrix/cozyting-link/main/docs/assets/playback-mobile.svg">
+      <img src="https://raw.githubusercontent.com/matrix-matrix/cozyting-link/main/docs/assets/playback.svg" width="100%" alt="窝爱听 Link 播放去向动画，展示双端投送、仅电脑、仅手机和各自本地。点击进入互动演示。">
+    </picture>
+  </a>
+</p>
+<p align="center">
+  <a href="https://matrix-matrix.github.io/cozyting-link/?mode=both#demo">双端投送</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=pc#demo">仅电脑</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=phone#demo">仅手机</a> · <a href="https://matrix-matrix.github.io/cozyting-link/?mode=local#demo">各自本地</a>
+</p>
 
 ### 在主页管理房间和延迟
 
