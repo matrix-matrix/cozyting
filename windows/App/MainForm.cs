@@ -202,9 +202,8 @@ internal sealed partial class MainForm : Form
 
     // Fit both columns at the current DPI. A narrow desktop gets a single scrollable
     // page with the same controls and live connection, never a second form.
-    void FitWorkspace(Rectangle area)
+    internal (Size Client, bool Narrow) MeasureWorkspace(Rectangle area)
     {
-        if(IsDisposed || Disposing)return;
         var chrome=Size-ClientSize;
         int maxWidth=Math.Max(1,area.Width-chrome.Width);
         int maxHeight=Math.Max(1,area.Height-chrome.Height);
@@ -214,9 +213,16 @@ internal sealed partial class MainForm : Form
         bool narrow=required>maxWidth;
         int width=narrow?Math.Max(desktop.Width,linkView.Width)+bar:required;
         int height=narrow?desktop.Height+linkView.Height:desktop.Height;
+        return (new Size(Math.Min(width,maxWidth),Math.Min(height,maxHeight)),narrow);
+    }
+
+    void FitWorkspace(Rectangle area)
+    {
+        if(IsDisposed || Disposing)return;
+        var (client,narrow)=MeasureWorkspace(area);
         columns.AutoScrollPosition=Point.Empty;
         columns.FlowDirection=narrow?FlowDirection.TopDown:FlowDirection.LeftToRight;
-        ClientSize=new Size(Math.Min(width,maxWidth),Math.Min(height,maxHeight));
+        ClientSize=client;
         Location=new Point(area.Left+(area.Width-Width)/2,area.Top+(area.Height-Height)/2);
     }
 

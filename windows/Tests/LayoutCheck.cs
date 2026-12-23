@@ -19,10 +19,6 @@ internal static class LayoutCheck
         config.SetTrim(b,120);
         config.Save();
         using var form=new MainForm(stop,open,false);
-        // A hosted Windows desktop can be only 1024x768. Windows clamps a top-level
-        // window to that monitor even for our simulated 1920x1200 viewport.
-        // Exercise the same WinForms layout and assertions on a hidden child form.
-        form.TopLevel=false;
         var hwnd=form.Handle;
         const BindingFlags hidden=BindingFlags.Instance|BindingFlags.NonPublic;
         var formType=typeof(MainForm);
@@ -36,7 +32,25 @@ internal static class LayoutCheck
         if(lines.Any(l=>l.Bottom>list.ClientSize.Height || l.Right>list.ClientSize.Width))
             throw new InvalidOperationException("Room list does not fit");
         int Dip(int value)=>(int)Math.Round(value*form.DeviceDpi/96d);
-        Call("FitWorkspace",new Rectangle(0,0,Dip(1920),Dip(1200)));
+        var columns=Field<FlowLayoutPanel>("columns");
+        void FitViewport(Rectangle area){
+            columns.Dock=DockStyle.Fill;
+            var (client,narrow)=form.MeasureWorkspace(area);
+            if(client.Width+form.Width-form.ClientSize.Width>area.Width ||
+               client.Height+form.Height-form.ClientSize.Height>area.Height)
+                throw new InvalidOperationException("Requested client exceeds work area");
+            Call("FitWorkspace",area);
+            if(form.ClientSize!=client){
+                // WinForms caps a top-level form to the actual CI monitor even when
+                // simulating a large screen. Test its real content at the requested size.
+                columns.Dock=DockStyle.None;
+                columns.Size=client;
+            }
+            columns.PerformLayout();
+            if(columns.Size!=client || (columns.FlowDirection==FlowDirection.TopDown)!=narrow)
+                throw new InvalidOperationException("Failed to size the simulated viewport");
+        }
+        FitViewport(new Rectangle(0,0,Dip(1920),Dip(1200)));
         using var image=new Bitmap(form.Width,form.Height);
         static void Realize(Control parent){
             _=parent.Handle;
@@ -79,9 +93,8 @@ internal static class LayoutCheck
         image.Save(Path.Combine(Settings.Folder,"layout.png"));
         var collaboration=Field<LinkPanel>("linkView");
         var desktop=Field<Panel>("desktop");
-        var columns=Field<FlowLayoutPanel>("columns");
         if(collaboration.Parent!=columns || desktop.Parent!=columns || collaboration.Left<desktop.Right ||
-            collaboration.Top!=desktop.Top || collaboration.Right>form.ClientSize.Width || collaboration.Bottom>form.ClientSize.Height)
+            collaboration.Top!=desktop.Top || collaboration.Right>columns.ClientSize.Width || collaboration.Bottom>columns.ClientSize.Height)
             throw new InvalidOperationException($"Desktop must contain both panels: {desktop.Bounds} {collaboration.Bounds} {form.ClientSize}");
         var tiles=(ActionButton[])typeof(LinkPanel).GetField("choices",hidden)!.GetValue(collaboration)!;
         if(tiles.Length!=4 || tiles.Any(t=>t.Left<0 || t.Right>t.Parent!.ClientSize.Width ||
@@ -226,8 +239,7 @@ internal static class LayoutCheck
         snapshot.Save(Path.Combine(Settings.Folder,"link-panel.png"));
         Console.WriteLine("PASS four distinct output buttons embedded in main window");
         foreach (var area in new[]{new Rectangle(0,0,Dip(960),Dip(660)),new Rectangle(0,0,Dip(1366),Dip(720)),new Rectangle(0,0,Dip(1920),Dip(1040))}) {
-            Call("FitWorkspace",area);
-            columns.PerformLayout();
+            FitViewport(area);
             if(!area.Contains(form.Bounds) || desktop.Bounds.IntersectsWith(collaboration.Bounds) ||
                 (area.Width<Dip(1000) && collaboration.Top<desktop.Bottom) ||
                 (area.Width>Dip(1200) && collaboration.Left<desktop.Right) ||
