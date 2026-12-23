@@ -1,80 +1,28 @@
-# 参与贡献（Contributing Guide）
+# 参与窝爱听 Link 开发
 
-感谢你关注 **窝爱听（CozyTing）**（基于 MiPlay 协议的纯局域网音频投送应用）！无论是上报真机/音箱实测结果、反馈 Bug、完善文档，还是提交 Rust 核心与 Android/iOS 代码 PR，都非常欢迎。
+这里是 [matrix-matrix/cozyting](https://github.com/matrix-matrix/cozyting) 的独立维护分支 **cozyting-link**。基于 [JasirVoriya/cozyting](https://github.com/JasirVoriya/cozyting) 的 [a0e3357](https://github.com/JasirVoriya/cozyting/tree/a0e3357e9baa71d9eb1594a17f46366be7857fbb)。感谢上游贡献者。Link 的用户支持和代码评审由本项目自行管理。
 
----
+## 先找到对应入口
 
-## 一、最快参与方式
+- [故障报告和功能建议](https://github.com/matrix-matrix/cozyting-link/issues/new/choose) · [设备实测](https://github.com/matrix-matrix/cozyting-link/issues/new?template=04-device.yml) · [使用咨询](https://github.com/matrix-matrix/cozyting-link/discussions)
+- 需要保密的问题请查看 [SECURITY.md](SECURITY.md)，不要在公开记录里发送地址、配对信息、私人音频或完整日志。
+- 产品介绍网站与兼容表请在[独立门户](https://github.com/matrix-matrix/cozyting-link) 修改。
 
-1. **上报音箱 / 手机兼容实测**：前往 [设备兼容实测模板](https://github.com/JasirVoriya/cozyting/issues/new?template=device_compatibility.yml) 提交你的测试结果（可用或不可用都同样宝贵），帮助完善 [设备兼容矩阵](docs/COMPATIBILITY.md)。
-2. **反馈 Bug 或排查协议**：使用 [Bug 反馈模板](https://github.com/JasirVoriya/cozyting/issues/new?template=bug_report.yml)，如方便请附带 `files/cast_ops.log` 或只读命令 `cozyting-cli inspect <IP> --auth legacy` 的脱敏输出。
-3. **提交功能建议**：使用 [功能建议模板](https://github.com/JasirVoriya/cozyting/issues/new?template=feature_request.yml) 描述真实使用场景。
-4. **提交代码或文档 PR**：按下方指南配好开发环境后发起 Pull Request。
+## 提交代码
 
----
+1. 从 `matrix-matrix/cozyting` 的 `cozyting-link` 分支创建功能分支。这里的 `main` 是保留的上游基线。
+2. 一次提交聚焦一个问题。为改动添加或更新回归测试，给出验证命令和未覆盖的范围。涉及权限、音源或配对的变动，请说明用户可见提示和撤销路径。
+3. 创建 Pull Request 时核对 **base repository 为 matrix-matrix/cozyting，base branch 为 cozyting-link**。GitHub 可能默认选择上游。界面变动请附去除私人信息的截图。
+4. 查看 [Link CI](https://github.com/matrix-matrix/cozyting/actions/workflows/link-ci.yml) 和评审意见。模拟测试不代表具体音箱实测。没有硬件时可以明确写出未测项目。
 
-## 二、开发环境要求
+## 在本机验证
 
-- **JDK**：17+
-- **Android SDK**：`platforms;android-36`、`build-tools;36.0.0` 及 NDK（推荐 r27c / `27.2.12479018`）
-- **Rust**：`≥ 1.75`（Edition 2021），安装 `aarch64-linux-android` target 与 `cargo-ndk`
+- 共享代码使用 Rust stable，运行 `cargo test --locked --workspace -- --test-threads=1`。多项诊断测试共用进程状态，串行运行便于复现。
+- Android 使用 JDK 17、API 36 与 arm64-v8a JNI。按[构建指南](docs/link/build.md)准备原生库，在 `android/` 执行 `./gradlew :app:testStandardDebugUnitTest :app:lintStandardDebug :app:assembleStandardDebug`。
+- Windows 使用 .NET 8 SDK 和 Rust。按 [Windows 构建说明](windows/BUILD.md)运行更新、驱动选项、音源混音、配对、布局及模拟接收端检查。
+- 用 `python scripts/check_link_feed.py` 核对两个平台独立的版本、包名和下载地址。另可传入一个含正式安装包的目录核对大小和 SHA-256。该脚本不能替代安装包签名验证。
+- 跨端改动建议核对手机直投、电脑投送、双端混音以及切回本地。检查选房、分音量、锁屏恢复和停止后的系统音量、权限状态。
 
-```bash
-export ANDROID_HOME=/path/to/android-sdk
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/<version>"
-rustup target add aarch64-linux-android
-cargo install cargo-ndk --locked
-```
+## 发布边界
 
----
-
-## 三、本地构建与自检命令
-
-提交 PR 前，请至少在本地运行以下验证（GitHub Actions CI 默认在代码或构建文件变更时触发，纯文档/设计稿改动会自动跳过云端编译）：
-
-```bash
-# 1. Rust 核心与 CLI 单元测试
-cargo test --workspace
-
-# 2. 若修改了 C ABI 头文件（core/include/cozyting_core.h），校验 C11 语法
-clang -std=c11 -Wall -Wextra -Werror -fsyntax-only core/include/cozyting_core.h
-
-# 3. 编译 16KB 页对齐 arm64-v8a 原生库 + 运行 Android JVM 单测、Lint 与 Debug 构建
-./scripts/build-debug.sh
-
-# 或分步运行 Android 单测与 Lint（NewApi 为 fatal 硬门槛）
-cd android && ./gradlew --no-daemon test lintStandardDebug
-
-# 4. Android UI 快速本地预览（JVM Robolectric Native Graphics 渲染深/浅色多态 PNG，无需 APK 或真机）
-./scripts/ui-preview.sh
-# macOS 生成后自动打开深/浅并排总览图
-./scripts/ui-preview.sh --open
-```
-
----
-
-## 四、必须守住的工程红线
-
-- **纯局域网 · 零云端**：不引入任何云端 API、账号登录、统计上报或第三方追踪 SDK。
-- **严格单 App 捕获（Fail-Closed）**：不得破坏单 UID + `USAGE_MEDIA/GAME/UNKNOWN` 白名单校验；校验失败必须显式拒绝，绝不静默退化为全系统录屏或麦克风采集。
-- **API 29 真实兼容**：`minSdk = 29`，Android Lint 已将 `NewApi` 设为 `fatal`，高版本系统 API 必须隔离在 `compat/` 封装层内。
-- **16KB ELF 页对齐**：所有 `arm64-v8a` `.so` 编译需保留 `-C link-arg=-Wl,-z,max-page-size=16384`，确保 Android 15+ 16KB 页设备兼容。
-- **诚实测试边界**：PR 中如实写明「已验证项」与「未测项」；编译通过 ≠ 全机型兼容，协议估算延迟 ≠ 声学实测。
-- **敏感信息零入库**：严禁提交 `.keystore` / `.jks` / `keystore.properties` / `local.properties` / 签名口令 / 私有设备序列号 / 原始 `.pcapng` 抓包文件。
-- **Android & iOS 双端同步**：任何协议/状态机/UI 改动必须同时兼顾 Android 与 iOS 两套工程——平台无关逻辑优先下沉 L1 `core/` 并同步维护 JNI 与 C ABI（`ffi_c.rs`/`cozyting_core.h`），UI/交互改动同步更新 `design/` 规范并写明 iOS 对应实现与平台边界（详见 [AGENTS.md](AGENTS.md)）。
-- **个人开发环境隔离（`.local/`）**：个人机器路径、NAS/ADB 调试偏好、家庭局域网真实 IP、真实人名、设备尾号及临时调试/AI 会话计划**严禁提交入库**，统一放在已被 `.gitignore` 忽略的 `.local/` 目录内；每次开发前先查本地 `.local/`，每次提交前检查 diff 确保单测与文档仅使用 RFC 5737（`192.0.2.x`）或通用示例 IP（`192.168.1.x`）及匿名设备名（详见项目级规范 [AGENTS.md](AGENTS.md)）。
-
----
-
-## 五、架构分层约定
-
-- **L1 公共核心层（`core/`）**：平台无关协议、mDNS 发现、认证、多箱同步、路由与协调状态机、统一延迟状态；通过 `ffi.rs`（Android JNI）与 `ffi_c.rs`（iOS C ABI）对外暴露薄接口。
-- **L2 / L3 平台实现层（`android/` 及规划中的 iOS）**：仅保留 OS 强相关能力（音频捕获、硬件编码、前台服务、原生 UI 与本地持久化）。
-
-如需先摸清全仓模块上下游，推荐浏览 [在线交互式架构浏览器](https://jasirvoriya.github.io/cozyting/architecture.html)（本地源码位于 [docs/architecture.html](docs/architecture.html)）。
-
----
-
-## 六、开源许可证
-
-本项目基于 **[GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE)** 开源。提交 Pull Request 即表示你同意你的贡献按相同许可证对外发布。
+Link CI 仅做检查，没有发布或签名权限。正式版由维护者从已测试的提交生成，核对两个平台各自的版本、源码、签名及校验清单。不要提交密钥、签名配置、真实设备标识或用户日志。保留 [AGPL-3.0-only](LICENSE) 和第三方许可。上游自己的贡献规范见[上游历史版本](https://github.com/JasirVoriya/cozyting/blob/a0e3357e9baa71d9eb1594a17f46366be7857fbb/CONTRIBUTING.md)。

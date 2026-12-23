@@ -2,6 +2,8 @@
 
 [返回项目主页](../../README.md) · [下载配套客户端](https://github.com/matrix-matrix/cozyting/releases/tag/v0.7.13)
 
+[Link 问题反馈](https://github.com/matrix-matrix/cozyting-link/issues/new/choose) · [使用咨询](https://github.com/matrix-matrix/cozyting-link/discussions) · [私密安全报告](https://github.com/matrix-matrix/cozyting-link/security/advisories/new)
+
 **快捷导航**　[手动路径](#手动路径) · [免电脑授权](#在手机上授权) · [USB 备用方法](#通过电脑授权) · [权限范围](#授权前要知道什么) · [撤销权限](#撤销权限) · [常见报错](#常见报错)
 
 ## 选择和调整多个房间

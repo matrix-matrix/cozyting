@@ -242,8 +242,8 @@
     <string name="about_check_updates_title">检查更新</string>
     <string name="about_beta_updates_title">接收测试版更新</string>
     <string name="about_beta_updates_sub">开启后将优先获取先行预览版（RC）以提前体验新功能</string>
-    <string name="about_feedback_title">双端协同版 · 项目主页</string>
-    <string name="about_feedback_sub">查看使用说明、常见问题和源码</string>
+    <string name="about_feedback_title">问题反馈与设备实测</string>
+    <string name="about_feedback_sub">打开 Link 的 GitHub 表单，不自动上传日志</string>
     <string name="about_releases_title">版本发布与更新日志</string>
     <string name="about_releases_sub">GitHub · %1$s</string>
     <string name="feedback_dialog_title">提交反馈</string>

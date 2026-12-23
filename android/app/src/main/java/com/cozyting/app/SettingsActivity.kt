@@ -1447,14 +1447,13 @@ class SettingsActivity : Activity() {
             setPadding(dp(10), dp(12), dp(10), dp(12))
             isClickable = true
             isFocusable = true
-            // The upstream feedback gateway files issues in a different project.
-            // This fork only links to its documentation and never forwards a report.
+            // Open the public chooser without pre-filling logs or device identifiers.
             setOnClickListener {
-                val repo = com.cozyting.app.update.UpdateConfig.PUBLIC_RELEASE_REPO
+                val support = com.cozyting.app.update.UpdateConfig.SUPPORT_URL
                 runCatching {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/$repo#readme")))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(support)))
                 }.onFailure {
-                    android.widget.Toast.makeText(context, "github.com/$repo", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(context, support, android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }

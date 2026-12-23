@@ -1,4 +1,8 @@
-# 窝爱听 Link · Windows 与 Android 多房间投音
+# 窝爱听 Link（CozyTing Link）· Windows 与 Android 小米妙播
+
+[项目网站](https://matrix-matrix.github.io/cozyting-link/) · [安装指南](https://github.com/matrix-matrix/cozyting-link/blob/main/INSTALL.md) · [兼容性实测](https://github.com/matrix-matrix/cozyting-link/blob/main/COMPATIBILITY.md) · [反馈问题](https://github.com/matrix-matrix/cozyting-link/issues/new/choose) · [使用交流](https://github.com/matrix-matrix/cozyting-link/discussions) · [私密安全报告](https://github.com/matrix-matrix/cozyting-link/security/advisories/new)
+
+[![Link CI](https://github.com/matrix-matrix/cozyting/actions/workflows/link-ci.yml/badge.svg?branch=cozyting-link)](https://github.com/matrix-matrix/cozyting/actions/workflows/link-ci.yml)
 
 **手机读番茄小说，电脑放背景音乐，让客厅和卧室一起听。** 窝爱听 Link 通过家庭局域网，把手机、电脑或两端混合的声音送到支持小米妙播（MiPlay）的家庭屏和智能音箱。
 

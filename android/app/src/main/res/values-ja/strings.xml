@@ -242,8 +242,8 @@
     <string name="about_check_updates_title">アップデートを確認</string>
     <string name="about_beta_updates_title">ベータ版アップデートを受け取る</string>
     <string name="about_beta_updates_sub">正式版に先駆けてプレリリース（RC）版を受け取ります</string>
-    <string name="about_feedback_title">CozyTing Link · プロジェクト</string>
-    <string name="about_feedback_sub">使い方、よくある質問とソースコード</string>
+    <string name="about_feedback_title">不具合と機器の動作報告</string>
+    <string name="about_feedback_sub">GitHub の Link 報告フォームを開きます。ログは自動送信されません。</string>
     <string name="about_releases_title">リリースと更新履歴</string>
     <string name="about_releases_sub">GitHub · %1$s</string>
     <string name="feedback_dialog_title">フィードバックを送る</string>

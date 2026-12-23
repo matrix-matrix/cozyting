@@ -10,6 +10,7 @@ import java.net.URI
  */
 object UpdateConfig {
     const val PUBLIC_RELEASE_REPO = "matrix-matrix/cozyting"
+    const val SUPPORT_URL = "https://github.com/matrix-matrix/cozyting-link/issues/new/choose"
 
     /** The published release is authoritative. The branch can briefly lead the release. */
     const val MANIFEST_PRIMARY_URL =

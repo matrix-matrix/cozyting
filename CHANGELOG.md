@@ -1,3 +1,11 @@
+# 窝爱听 Link 版本记录
+
+[Link 更新内容与版本号](docs/link/changes.md) · [下载和源码](https://github.com/matrix-matrix/cozyting/releases) · [使用反馈](https://github.com/matrix-matrix/cozyting-link/issues/new/choose)
+
+以下为原项目历史记录。Link 的两个客户端独立发布，当前版本请以上面的下载页面为准。
+
+---
+
 # 更新日志（Changelog）
 
 本文件面向用户与开发者记录主要版本变更，遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 约定。

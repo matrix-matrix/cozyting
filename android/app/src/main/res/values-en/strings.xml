@@ -242,8 +242,8 @@
     <string name="about_check_updates_title">Check for Updates</string>
     <string name="about_beta_updates_title">Receive Beta Updates</string>
     <string name="about_beta_updates_sub">Get early access to preview (RC) builds before stable release</string>
-    <string name="about_feedback_title">CozyTing Link · Project</string>
-    <string name="about_feedback_sub">Setup, troubleshooting and source code</string>
+    <string name="about_feedback_title">Feedback and device reports</string>
+    <string name="about_feedback_sub">Open Link forms on GitHub. No logs are sent automatically.</string>
     <string name="about_releases_title">Releases &amp; Changelog</string>
     <string name="about_releases_sub">GitHub · %1$s</string>
     <string name="feedback_dialog_title">Send Feedback</string>

@@ -19,6 +19,10 @@ internal static class LayoutCheck
         config.SetTrim(b,120);
         config.Save();
         using var form=new MainForm(stop,open,false);
+        // A hosted Windows desktop can be only 1024x768. Windows clamps a top-level
+        // window to that monitor even for our simulated 1920x1200 viewport.
+        // Exercise the same WinForms layout and assertions on a hidden child form.
+        form.TopLevel=false;
         var hwnd=form.Handle;
         const BindingFlags hidden=BindingFlags.Instance|BindingFlags.NonPublic;
         var formType=typeof(MainForm);
